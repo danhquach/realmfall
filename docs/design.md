@@ -1,223 +1,563 @@
 # Realmfall — Design
 
-Status: draft. Every number below comes from the first playable prototype and
-is a starting point for balancing, not a final value. World map numbers (§8)
-haven't been prototyped yet.
+Status: draft, rewritten for the new game (#101). **Every number below is a
+starting value and untested** until the balance runner (§18) checks it. The
+systems of the previous game that aren't part of this one are kept word for
+word in §20 *Parked*.
 
 ## 1. Vision
 
-A text-based idle kingdom builder. You start with a handful of peasants and a
-thin granary, grow a realm, and conquer the kingdoms and lands around you. Conquest,
-milestones, challenges and the market earn traits, and you choose three to run,
-so every realm grows into something different.
+A text-first idle village game. You are the lord of the land. You place
+nothing: you give commands and your people carry them out. They pick their own
+jobs and build their own Houses, Farms and Woodcutter's camps when they need
+them. For anything more they petition you, and every answer has a price.
 
 ### Pillars
 
-1. **Every gain has a cost.** Every resource is both produced and consumed.
-   More soldiers means fewer workers, more food eaten, more gold spent.
-2. **Conquest changes you.** Beating a rival is a permanent change to how your
-   kingdom plays, not just a bigger number.
-3. **The world pushes back, but never while you're away.** Rivals raid you
-   when you're weak and compete for the same land, and their strength is set
-   by their level, not by the clock (§7). Time away only makes your next
-   decision bigger, never worse (§10).
-4. **The story writes itself.** The Chronicle turns the simulation into a
-   history of your realm.
-5. **Text first.** Numbers, buttons and prose. The world map is a simple graph
-   of named places and roads, not a tile grid.
+1. **You rule, they build.** The lord never places a building or moves a
+   worker. Every decision is a Grant, a Refuse or a Command (§8, §9).
+2. **Every yes has a cost, every no has a price.** Granting takes wood and
+   workers from something else; refusing or ignoring costs mood (§7). Granting
+   everything is not safe.
+3. **People speak for themselves.** A petition always starts from a real
+   shortage and shows how many people back it ("14 of 32").
+4. **Time away never makes things worse.** While you're away the village only
+   grows; nothing that needs your answer happens (§11).
+5. **The story writes itself.** The Chronicle turns the simulation into a
+   history of your realm (§13).
+6. **Text first, picture second.** The pixel village is a picture of the
+   realm, not a control; every decision is made in the panels (§14).
 
 ## 2. Core loop
 
 ```
-peasants ─► jobs ─► food / wood / iron / gold ─► buildings + soldiers
-    ▲                                                    │
-    │                                                    ▼
-    └── annexed people, sites, traits ◄── claim sites / conquer rivals on the map
+people ─► pick jobs ─► grain / flour / wood / ore / tools
+   ▲                                   │
+   │                                   ▼
+   │        people build basic needs (House, Farm, Woodcutter's camp)
+   │                                   │
+   │               shortage ─► petition ─► Grant / Refuse / ignore
+   │                                   │
+   └──── mood (growth, work speed) ◄───┘   Commands: order anything
 ```
 
-Grow → arm → expand across the map → absorb rivals' traits → push into
-stronger rings, endlessly.
+Grow → a shortage appears → people petition → you answer → mood and the
+village change → the next shortage. A realm with no people has fallen; that
+is the only way to lose (§4).
 
-## 3. Resources
+## 3. Goods
 
-| Resource | Produced by | Consumed by |
+| Good | Produced by | Used by |
 |---|---|---|
-| Food | Farmers (1.5/s each), Fertile plains, loot | Every civilian (0.5/s), every soldier (1/s; cavalry 1.5/s), wagons (0.5/s) |
-| Wood | Woodcutters (0.8/s each), Forests, loot | Buildings, archers, wagons |
-| Iron | Miners (0.4/s each), Iron mines, loot | Spearmen, cavalry, Forges (weapons), Forge, Wall |
-| Gold | Tax (0.25/s per employed worker), Markets (+1/s each), Gold veins, loot | Soldier upkeep (0.5/s each; cavalry 1/s; wagons 0.25/s), training units, buildings, scouting, tribute |
-| Weapons | Forges (1 per 5 s each, from 2 iron) | Arm soldiers (§6); lost with soldiers who fall in battle |
+| Grain | Farmers (1.5/s each) | Eating, millers, Taverns |
+| Flour | Millers (1.5 grain → 1.5 flour per s each) | Eating, Taverns |
+| Wood | Woodcutters (0.8/s each) | Every building, smiths |
+| Ore | Miners (0.4/s each) | Blacksmith, Storehouse levels 2+, smiths |
+| Tools | Smiths (1 per 5 s each, from 1 ore and 1 wood) | Workers (§5 *Tools*) |
 
-Every store has a cap set by the Storehouse level (§5). A store stops filling at
-its cap and anything over it is lost, whatever the source (production, loot,
-events, offline time). A cost larger than the cap can't be paid until the
-Storehouse is upgraded.
+There is no gold and no tax.
+
+- **Eating:** every person eats 0.5 food per second. Grain is worth 1 food,
+  flour 3, so a person eats 0.5 grain/s or 1/6 flour/s. People eat flour
+  first and grain when flour runs out; a second where flour covers only part
+  of the need takes the rest from grain.
+- **Caps:** every good has a cap set by the Storehouse level (§5). A store
+  stops filling at its cap and anything over it is lost, whatever the source
+  (work, events, time away, a refund). A cost larger than the cap can't be
+  paid until the Storehouse is raised.
+- Stores are whole numbers on screen and fractions in the simulation.
 
 ### Starting state
 
 | | |
 |---|---|
-| Stores | 80 food, 40 wood, 10 iron, 40 gold, 0 weapons |
-| People | 3 idle, 4 farmers, 2 woodcutters, 0 miners, 1 builder, 0 soldiers |
-| Housing cap | 15 |
-| Store caps | 200 food, 200 wood, 50 iron, 150 gold, 20 weapons (Storehouse level 0) |
+| Stores | 100 grain, 0 flour, 60 wood, 0 ore, 0 tools |
+| People | 10 |
+| Buildings | 3 Houses, 2 Farms, 1 Woodcutter's camp; Storehouse level 0 |
+| Housing | 15 |
+| Store caps | 300 grain, 150 flour, 200 wood, 100 ore, 30 tools (Storehouse level 0) |
+| Mood | 60 (Content) |
 | Realm | Hearthmoor |
-| Map | Your capital only, nearby places and every rival capital visible |
 
-The opening food balance is +1.0/s on purpose: the first decision is how many
-more farmers you need before anything else.
+The opening is fed with room to spare: food first needs 4 farmers (6 grain/s against 5 eaten), and the two spare farm places take two more (§4 *Jobs*).
 
 ## 4. People
 
-- **Growth:** +1 idle peasant every 4 s while food > 5 and population < cap.
-- **Jobs:** idle peasants are assigned to Farmer, Woodcutter, Miner or Builder
-  (§5) and can be moved back at any time. Idle peasants eat but pay no tax.
-- **Starvation:** see below.
-- **Housing cap:** raised by Huts (+5) and conquest (+10). Soldiers live in
-  the same housing as everyone else; training one moves a peasant into the army
-  without changing the population.
+Population is everyone in the realm. The lord never assigns anyone.
+
+### Jobs and workplaces
+
+Each workplace has a fixed number of worker places, and output comes only from
+filled places (§5). Builders are the one job without a building: there are
+2 + ⌊population / 10⌋ builder places, filled only while a building site is
+being worked (§6).
+
+Once a second people re-sort into places in this order, food first. Each step
+takes from the people the earlier steps left over:
+
+1. **Millers:** mill places, up to the number needed to make flour for everyone and the Taverns (⌈(population ÷ 6 + Tavern flour) ÷ miller output⌉).
+2. **Farmers:** enough to grow 1.1 × the grain needed this second (grain eaten
+   after flour, grain the millers grind, grain the Taverns use), up to the
+   farm places.
+3. **Builders:** builder places, while a site is being worked or any site in the queue can start (its cost is in store, §6).
+4. **Woodcutters:** every camp place.
+5. **Tavern keepers, then smiths, then miners:** every place.
+6. **Farmers again:** any farm places still empty.
+7. Anyone left over is **idle**: they eat and do nothing.
+
+"Output" here includes tools and the mood work factor (§7). The same seed and
+the same decisions always give the same assignment. The People line shows who
+does what ("6 farmers, 2 woodcutters, 2 idle" at the start).
+
+### Growth
+
++1 person every 4 s × the mood band's growth factor (§7) while grain plus
+flour is over 5 and population is under housing.
 
 ### Starvation
 
-Hunger is gradual, so a realm hit by a raid has time to rebuild its food before
-it empties.
+As before, measured against grain plus flour.
 
-- **Shortfall:** while food is at 0, shortfall s = (food eaten − food produced)
-  ÷ food eaten, per second. If production covers consumption, s = 0 and no one
-  is hungry.
-- **People leave:** hunger builds at s per second; each 4 points of hunger, one
-  person leaves. At s = 1 (no food at all) that is one person every 4 s; at
-  s = 0.1, one every 40 s. Hunger resets to 0 once food is above 0 again.
-- **Who leaves first:** idle peasants, then builders, miners, woodcutters and
-  farmers (in that order, so farmers stay longest), then recruits in training
-  (§6), then soldiers and wagons. A recruit who leaves takes their paid train
-  cost with them.
-- **Penalty:** while s > 0, wood, iron, tax and build work are multiplied by (1 − s), and
-  the realm does not grow. Food output is not reduced, so starvation can't feed
-  on itself.
+- **Shortfall:** while grain and flour are both at 0, shortfall s = (food
+  needed − food made) ÷ food needed, per second, in food units (§3). If
+  production covers eating, s = 0.
+- **People leave:** hunger builds at s per second; each 4 points of hunger,
+  one person leaves. Hunger resets to 0 once grain or flour is above 0.
+- **Who leaves first:** idle people, then miners, smiths, Tavern keepers, woodcutters, builders, millers and farmers, in that order, so farmers stay longest.
+- **Penalty:** while s > 0 every job except farming works at (1 − s), and the
+  realm does not grow. Farming is not reduced, so starvation can't feed on
+  itself.
 
 ### Fallen realm
 
 A realm with no one left has fallen, and the run is over.
 
-- **When:** the population is 0: no idle peasants, no workers and no
-  soldiers (later also no recruits in training, wagons or armies in the
-  field). While anyone at all is left, a lone soldier included, the realm
-  stands.
-- **The realm stands still:** from the moment it falls, time stops for it.
-  No growth, raids, events, rival growth or offline progress, and it takes no
-  more player actions. Nothing can bring it back.
+- **When:** the population is 0.
+- **The realm stands still:** from the moment it falls, time stops for it:
+  no growth, events, petitions or time away. It takes no more player actions
+  and nothing can bring it back.
 - **Chronicle:** one line, "Hearthmoor has fallen: everyone has left." (kind
-  Realm, §12), written once when it falls. Reloads, offline catch-up and a
-  background tab coming back never write it again, and a realm that had
-  already fallen gets no "Away" line. A realm that falls while away stops
-  there; its "Away" line covers the time up to the fall.
+  Realm, §13), written once. Reloads, offline catch-up and a background tab
+  coming back never write it again, and a realm that had already fallen gets
+  no "Away" line. A realm can't fall while away: no one leaves while you're away (§11).
 - **Notice:** from the first frame the realm is fallen (also right after a
-  load or offline catch-up), a notice under the status bar says "Hearthmoor
-  has fallen." with a **Start a new game** button (§14). The Build, Army,
-  Rivals and Traits panels are locked and dimmed; the Chronicle stays
-  readable.
+  load or offline catch-up), a notice under the stores bar says "Hearthmoor
+  has fallen." with a **Start a new realm** button (§11). Petitions,
+  Commands and Goals are locked and dimmed; the Chronicle stays readable.
 
 ## 5. Buildings
 
-Building more of something and upgrading something are different:
+**Build more** of a building: every one costs the same and takes the same
+build work as the first, however many stand. **Upgrade** (the Storehouse
+only): each level costs more and does more.
 
-- **Build more** (Hut, Market, Forge): every one costs the same and takes the
-  same build work as the first, however many you own. You choose how many to
-  build (1–10); they go into the queue as one order with the cost and build
-  work × that number.
-- **Upgrade:** raised level by level, each level costing more and doing more.
-  Cost and build work grow with n = the level being ordered, minus 1, rounded
-  up to a whole number, and each level can be queued only after the one below
-  it is built or queued.
-  - **Huts, Markets and Forges** each have one level for all of that kind,
-    from 1 up to 5. Each level past 1 adds +50% of the level-1 effect (§5
-    Upgrades).
-  - **Storehouse, Wall and Defence tower** are built once and then upgraded.
+| Building | Cost | Build work | Needs | Worker places | Gives |
+|---|---|---|---|---|---|
+| House | 25 wood | 20 | — | — | +5 housing |
+| Farm | 30 wood | 20 | — | 3 farmers | Grain |
+| Woodcutter's camp | 20 wood | 15 | — | 2 woodcutters | Wood |
+| Mill | 60 wood | 40 | — | 2 millers | Flour; each Mill makes enough for 18 people |
+| Mine | 80 wood | 60 | — | 3 miners | Ore |
+| Blacksmith | 60 wood, 20 ore | 60 | A Mine | 1 smith | Tools |
+| Tavern | 70 wood | 50 | — | 1 keeper | Mood for up to 30 people (§7) |
+| Storehouse level n | see below | 30 × 2ⁿ⁻¹ | Level n − 1; a Mine from level 2 | — | Bigger caps |
 
-The build panel shows both on each row: Build with a count for Huts, Markets
-and Forges, and Upgrade to the next level wherever there is one.
+House, Farm and Woodcutter's camp are the **basic buildings**: people start
+them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building.
 
-| Building | Cost | Build work | Needs | Effect |
-|---|---|---|---|---|
-| Hut | 25 wood | 20 | — | +5 housing |
-| Market | 40 wood, 30 gold | 40 | Storehouse level 1 | +1 gold/s |
-| Barracks | 50 wood, 20 gold | 40 | 15 people | Trains Spearmen (§6) |
-| Archery range | 60 wood, 30 gold | 50 | Barracks | Trains Archers |
-| Stable | 80 wood, 10 iron, 40 gold | 60 | Barracks, a Horse pasture held (§8) | Trains Cavalry |
-| Forge | 60 wood, 20 iron | 60 | Barracks | Makes weapons (§6): 1 per 5 s from 2 iron |
-| Wall (levels 1–5) | 50 × 2ⁿ wood, 15 × 2ⁿ iron | 40 × 2ⁿ | Barracks | Capital defence +20% per level (§7) |
-| Defence tower (levels 1–3) | 40 × 2ⁿ wood, 20 × 2ⁿ gold | 40 × 2ⁿ | Wall level 1 | Each level allows one more scout level (§7) |
-
-Barracks, Archery range and Stable are built once each.
-
-### Upgrades
-
-| Upgrade | Cost (level n + 1) | Build work | Needs | Each level past 1 |
-|---|---|---|---|---|
-| Huts (levels 1–5) | 75 × 2ⁿ wood, 25 × 2ⁿ gold | 30 × 2ⁿ | A Hut | +2.5 housing per Hut |
-| Markets (levels 1–5) | 100 × 2ⁿ wood, 75 × 2ⁿ gold | 40 × 2ⁿ | A Market | +0.5 gold/s per Market |
-| Forges (levels 1–5) | 75 × 2ⁿ wood, 30 × 2ⁿ iron | 40 × 2ⁿ | A Forge | Armed soldiers +50% (§6) |
-
-Level 2 is the first one you buy: Huts level 2 costs 150 wood and 50 gold.
-Housing from Huts is rounded down for the realm as a whole.
-
-### Builders and construction
-
-Nothing is built instantly. Builders do the work.
-
-- **Builders** are peasants given the Builder job (§4). Like any worker they
-  pay tax and can be moved back at any time.
-- **Ordering:** the cost is paid when you order a building, and the order joins
-  the construction queue (up to 5 orders). The cost and build work are fixed at
-  that moment.
-- **Build work** is measured in builder-seconds. All builders work on the first
-  order in the queue, so it advances by (number of builders) per second. A Hut
-  (20) takes 20 s with one builder and 5 s with four.
-- **Done:** when its work is complete the building takes effect and the next
-  order starts.
-- **No builders:** the queue waits.
-- **Cancel:** any order can be cancelled; the refund is exactly what was paid.
-  A refund over the store cap is lost (§3). Cancelling a level also cancels any
-  higher level of the same building queued after it.
-- **Requirements** are checked when you order and must be built, not just
-  queued. "People" counts the whole population: workers, idle, builders,
-  recruits and soldiers. Locked buildings stay in the
-  build list, greyed out, with what they still need ("Needs: Barracks"). A
-  building whose requirement is later lost keeps working, except the Stable
-  without a Horse pasture (§6).
-- **Stone quarry** (§8) lowers costs, not build work.
-
-The build panel shows the queue with each order's progress and time left at the
-current number of builders. Orders started, finished and cancelled go to the
-Chronicle.
+A building whose requirement is later lost keeps working (nothing is ever
+destroyed in the first build).
 
 ### Storehouse
 
-The capital has one Storehouse, upgraded level by level. Each level raises the
-cap on every store and protects a fixed amount of each from raids (§7). Caps
-differ by resource because a realm needs far more wood than iron.
+The realm has one Storehouse, raised level by level. Each level raises the cap
+on every good.
 
-| Level | Food cap / safe | Wood cap / safe | Iron cap / safe | Gold cap / safe | Upgrade cost |
-|---|---|---|---|---|---|
-| 0 (start) | 200 / 0 | 200 / 0 | 50 / 0 | 150 / 0 | — |
-| 1 | 500 / 50 | 600 / 60 | 120 / 12 | 400 / 40 | 60 wood |
-| 2 | 1,500 / 200 | 2,000 / 250 | 400 / 50 | 1,200 / 150 | 200 wood, 30 iron |
-| 3 | 5,000 / 750 | 6,000 / 900 | 1,200 / 180 | 4,000 / 600 | 600 wood, 120 iron, 100 gold |
+| Level | Grain | Flour | Wood | Ore | Tools | Cost |
+|---|---|---|---|---|---|---|
+| 0 (start) | 300 | 150 | 200 | 100 | 30 | — |
+| 1 | 800 | 400 | 500 | 250 | 75 | 120 wood |
+| 2 | 2,000 | 1,000 | 1,500 | 600 | 180 | 360 wood, 40 ore |
+| 3 | 5,000 | 2,500 | 4,000 | 1,500 | 450 | 1,080 wood, 120 ore |
 
-Each level past 3 multiplies the previous level's caps, safe amounts and
-upgrade cost by 3.
+Each level past 3 multiplies the previous level's caps and cost by 3, so a
+level's cost always fits under the caps of the level below. The new caps apply
+when the level is built.
 
-Each upgrade is a construction order with build work 30 × 2ⁿ (30, 60, 120…).
-The new caps apply when it is done.
+### Tools
 
-The safe amount is a number, not a percentage: at level 1 with 120 food, 50 is
-safe and a raid can only take from the other 70. Holding less than the safe
-amount means all of it is safe.
+- Tools sit in the tools store. Each whole tool equips one worker, handed out
+  in the sort order of §4 *Jobs* (millers and farmers first); idle people
+  get none.
+- A worker with a tool works **+50%** faster: farmers, woodcutters, millers,
+  miners, smiths and builders.
+- **Wear:** every tool in use wears out after 10 years in use: the store
+  loses (tools in use ÷ 80) per second.
+- A smith makes one tool every 5 s from 1 ore and 1 wood, and stops while
+  either runs out or the tools store is full.
+- The People line shows how many workers have tools ("12 of 30 workers have
+  tools").
 
-## 6. Army
+## 6. Building
 
-### Unit types
+### The build queue
+
+- **One queue** holds every building waiting to be built, at most **5**
+  sites. Each new command goes to the very front (§9); granted petitions join behind the last command, in the order granted; the people's own basic buildings go at the back, in the order started.
+- **One site is worked at a time:** a site already started, or else the first in the queue whose cost is in store; a started site is always finished before another starts. All builders work
+  on it, so it advances by (builders × tool and mood factors) builder-seconds
+  per second. A House (20) takes 20 s with one builder and about 7 s with
+  three.
+- **The cost is taken when work starts**, not when the site is queued. If the first site's cost can't be paid yet, it waits and the Chronicle says so once ("The Mill waits for wood: 42 / 60."). While it waits, the next site in the queue whose cost is in store is worked instead; still one site at a time. A site that
+  has started is finished before a new command can go in front of it.
+- **Done:** the building takes effect and the next site starts.
+- **Cancel:** any site can be cancelled. Goods already taken come back, up to
+  the cap (§3). Cancelling a granted petition's site counts as refusing it (§8): the grant's mood lift is taken back and the refusal's drop and cool-off
+  apply.
+- Sites started, finished, waiting for their cost and cancelled are written to the Chronicle.
+
+### What people build on their own
+
+Checked once a second; people queue at most one site of each basic building,
+and only while the queue has room.
+
+| Building | People start one when |
+|---|---|
+| House | Housing is nearly full: population ≥ housing − 2 |
+| Farm | Every farm place is filled and grain plus flour fell over the last second |
+| Woodcutter's camp | Every camp place is filled and wood is under 30% of its cap |
+
+If several hold at once they are queued in the order Farm, House,
+Woodcutter's camp. Building more of the same always costs the same.
+
+## 7. Mood
+
+One realm-wide number from 0 to 100. It moves toward a **target** by 0.5
+points per second (4 a year).
+
+**Target** = 50, plus each term below, limited to 0–100:
+
+| Term | Effect on the target |
+|---|---|
+| Food quality | +20 × the share of food eaten as flour (by food units) |
+| Hunger | −40 × shortfall s (§4) |
+| Crowding | −10 while population ≥ housing |
+| Realm size | −1 per 10 people past the first 30, at most −30 |
+| Waiting petitions | −20 × backer share, for each open petition (§8) |
+| Taverns | +20 × the share of people served by supplied Taverns |
+
+Backer share = backers ÷ population. A Tavern serves up to 30 people while its
+keeper's place is filled and it is supplied: it uses 0.2 flour/s, or 0.6
+grain/s when there is no flour, taken after eating. An unsupplied Tavern
+serves no one.
+
+**Bands:**
+
+| Band | Mood | Growth | Work speed | Other |
+|---|---|---|---|---|
+| Joyful | 80 and over | × 1.5 | × 1.1 | — |
+| Content | 50 to under 80 | × 1 | × 1 | — |
+| Unhappy | 25 to under 50 | × 0.5 | × 0.85 | — |
+| Angry | under 25 | none | × 0.7 | One person leaves every 8 s (idle first, then as in starvation) |
+
+Work speed multiplies every job's output and builder work, farming included.
+A change of band is written to the Chronicle ("Mood falls to Unhappy.").
+
+The realm-size term is what makes the answers matter: a realm that never
+grants flour or Taverns sinks to Unhappy from 40 people and stops growing around 290, when Angry starts emptying it. A realm with both stays Content at any size, even when crowded (target 50 at worst), and is Joyful while it is uncrowded, under about 100 people and has no petition waiting.
+
+The stores bar shows mood as a number with its band word and the two biggest
+current reasons ("Mood 46, Unhappy: crowded, Mill petition waiting"), never by
+colour alone.
+
+## 8. Petitions
+
+For anything past the basic buildings, people petition the lord.
+
+### When a petition opens
+
+Checked once a second. A petition opens only for a building whose requirement is met (§5), so it can always be granted once there is room, and each needs its shortage to hold:
+
+| Petition | Shortage |
+|---|---|
+| Mill | Population ≥ 20 and at least 10 people are not covered by the Mills (population − 18 × Mills ≥ 10) |
+| Mine | Population ≥ 30 or wood has sat at its cap for a whole year, ore under 20, and every mine place filled (always true with no Mine) |
+| Blacksmith | A Mine stands, at least 10 workers have no tool, the tools store holds fewer than 5, and every smith place filled |
+| Storehouse | Wood or ore has sat at its cap for a whole year (8 s); asks for the next level. Grain and flour don't count: spare farmers fill them anyway |
+| Tavern | Mood has been under 50 for a whole year and the Taverns serve fewer than everyone |
+
+A Mill petition can come back as people outgrow the Mills; the same goes for
+every petition whose shortage returns.
+
+### No duplicates
+
+- At most one open petition per building. Others who want it join it as
+  backers.
+- None opens while that building is queued or being built.
+- A refused petition can't return for **5 years** (40 s), shortage or not.
+
+### Backers
+
+- A petition opens with ⌈10% of the population⌉ backers (at least 1).
+- While the shortage lasts, +1 backer every 4 s, up to the population.
+- When the shortage ends, −1 backer every 4 s. At 0 backers the petition is
+  withdrawn, with no mood change.
+- Each card shows "N of M people ask for this", what it costs, what it gives,
+  and an urgency bar of the backer share.
+
+### The lord's answer
+
+| Answer | What happens |
+|---|---|
+| **Grant** | The building joins the queue (behind any commands, §6); mood rises at once by 10 × backer share. Not possible while the queue is full, the cost is over a cap or a requirement is missing. |
+| **Refuse** | The petition closes; mood drops at once by 20 × backer share; the 5-year cool-off starts. |
+| **Ignore** | The petition stays open. While it waits, it lowers the mood target by 20 × backer share (§7), and backers grow while the shortage lasts. |
+
+Petitions opened, granted, refused and withdrawn are written to the Chronicle.
+
+## 9. Commands
+
+The lord can order any building whose requirement is met (§5), with or without
+a petition.
+
+- The order goes to the **front of the queue** (behind a site already
+  started, §6).
+- An order with no petition behind it has no mood effect. Ordering a building
+  that has an open petition counts as granting it (§8).
+- The queue limit (5) holds for commands too; at the limit, ordering is
+  greyed with the reason.
+- A queued or unfinished order can be cancelled; any goods already taken come back, up to the cap.
+- Orders and cancels are written to the Chronicle.
+
+The Commands panel lists every building with its cost. One that can't be
+ordered is greyed with the reason ("Needs: a Mine", "Queue full", "Costs more than a cap").
+
+## 10. Goals
+
+An optional list of suggested next steps. Nothing is locked behind a goal and
+reaching one gives no reward.
+
+1. 20 people
+2. A Mill stands
+3. Storehouse level 1
+4. A Mine stands
+5. 10 workers with tools
+6. A Tavern stands
+7. 50 people
+8. Storehouse level 2
+9. Mood Joyful (80 or more)
+10. 100 people
+
+- The panel shows every goal in order with its progress ("50 people: 37 /
+  50"), and "Next:" for the first one not reached. Once all are reached:
+  "Every goal reached."
+- A reached goal shows ✓ and stays reached, even if its count later drops. It
+  writes one Chronicle line (kind Realm).
+
+## 11. Time
+
+- **Tick:** the simulation runs in fixed 0.25 s steps.
+- **Year:** 8 s of game time. Yearly checks (a store at its cap for a year,
+  mood under 50 for a year, cool-offs) count in years.
+
+### Away time
+
+The economy idles, decisions wait. While you're away the village only grows.
+
+- **Away** covers offline catch-up and a background tab coming back, for any
+  absence of a minute or more. Live play is unchanged, and an absence under a
+  minute (a reload) is replayed exactly as live play.
+- **Replayed in full,** in the same 0.25 s steps: work, eating, caps, growth, tools, the queue and people building on their own.
+- **Waits for the player** (skipped, not saved up):
+  - mood is held at its value when you left: no band changes and no one
+    leaves from mood while away;
+  - no petition opens; open petitions keep their backers and add no
+    waiting penalty;
+  - hunger departures: no one leaves from hunger and the realm can't fall,
+    though a shortfall still slows work and stops growth;
+  - Plague and Festival.
+- **Good events** (Bountiful harvest, Rich vein, Travellers settle) still
+  happen, at most one per hour away: the first event
+  slot after each full hour.
+- Goals reached while away are written after the "Away" line.
+- The "Away" Chronicle line sums up the absence: time away, the change in
+  each store and in people, the buildings finished and the good events.
+
+The test for every new system: does being away make the player's next
+decision worse? If yes, it waits for the player.
+
+### Save and new game
+
+- **Autosave** to localStorage every 10 s, after each player action and when
+  the page is hidden. The save is versioned; a save that is missing, of
+  another version or fails validation starts a new game. Catch-up is capped
+  at 8 hours.
+- **New game.** A **New game** button in the stores bar (and the fallen
+  notice's **Start a new realm**, §4) asks first, in the page: "Start a new
+  game? Hearthmoor and its save will be lost." with **Start new game** and
+  **Cancel** (focused first; Esc also cancels). Cancel changes nothing.
+  Confirming removes the save and starts the starting realm (§3) on a new
+  random seed, saved at once. The same seed always gives the same starting
+  realm.
+
+## 12. Events
+
+One random event every 25 s, written to the Chronicle:
+
+| Event | Effect | Only when |
+|---|---|---|
+| Bountiful harvest | +50 + 3 × population grain | — |
+| Plague | −2 people | Population > 6 |
+| Rich vein | +15 ore | A Mine stands |
+| Travellers settle | +3 people | At least 3 free housing |
+| Festival | +10 mood | — |
+
+Each event that can happen is equally likely. None touches gold or rivals.
+
+## 13. Chronicle
+
+Every meaningful change is written as one line, tagged with the year. It's the
+game's main feedback channel and its story. It keeps the newest 200 lines.
+
+Each line has one kind, and the panel has a toggle per kind (all on by
+default). Filtering only changes the view: hidden lines stay in the Chronicle
+and count toward its cap.
+
+| Kind | Lines |
+|---|---|
+| Petitions | Petitions opened, granted, refused and withdrawn |
+| Commands | Orders and cancels |
+| Buildings | Sites started, finished, waiting for their cost and cancelled, by people or by order |
+| Events | Random events (§12) |
+| Away | The time-away summary (§11) |
+| Realm | Mood band changes, goals reached, the realm's fall |
+
+## 14. Screen
+
+One column, top to bottom, at most 720 px wide and centred. The page scrolls
+up and down; nothing ever scrolls sideways, from phone width (320 px) to
+desktop.
+
+1. **Stores bar:** the realm's name, the year, each good with its cap and
+   rate, people with housing, mood with its band and reasons (§7), and the
+   **New game** button. It stays on screen while the page scrolls.
+2. **Notices:** the New game question and the fallen realm (§4). With none on
+   show they take no room.
+3. **Village banner:** the pixel picture of the realm (§15). It has no
+   controls.
+4. **Petitions and Commands:** a card per open petition, highest backers
+   first, with Grant and Refuse; then the build queue (each site's progress,
+   who asked for it and Cancel); then the Commands list (§9). The People line
+   (§4) sits at the top of this panel.
+5. **Goals** (§10).
+6. **Chronicle** with its kind toggles, newest line at the top.
+
+Every action works by keyboard, and nothing (urgency, mood, a greyed command)
+is shown by colour alone.
+
+## 15. Art
+
+- **Pixel sprites,** static in the first build: no walking villagers, no
+  animation.
+- **One tile size:** 16 × 16 px. Buildings are one tile.
+- **One palette** of 16 colours, shared by every sprite:
+
+  `#1a1c2c #5d275d #b13e53 #ef7d57 #ffcd75 #a7f070 #38b764 #257179`
+  `#29366f #3b5dc9 #41a6f6 #73eff7 #f4f4f4 #94b0c2 #566c86 #333c57`
+- **Transparent background,** PNG, no metadata naming a machine, user or tool
+  account.
+- **Sprite set:** House, Farm, Woodcutter's camp, Mill, Mine, Blacksmith,
+  Storehouse, Tavern, building site, villager, ground and tree.
+
+### Village banner
+
+- A strip of ground tiles 20 tiles wide and 5 high (320 × 80 px), drawn by the
+  UI from the realm and its seed; the core knows nothing of it.
+- One building sprite per building, in build order, left to right and row by row, in the top 4 rows (80 tiles). A building site sprite stands at the next spot while a site is being
+  worked. Trees fill some empty tiles, placed from the seed.
+- The bottom row is the road: one villager sprite per 10 people stands on it, left to right, at most 20.
+- When the buildings and a site need more than 80 tiles, the last tile shows "+N more" and the site, if any, takes the tile before it.
+- The same realm always draws the same banner.
+- It scales by the largest whole number that fits the column (at least × 1),
+  with nearest-neighbour scaling so pixels stay sharp.
+- It has a text description for screen readers ("Hearthmoor: 3 Houses, 2
+  Farms, 1 Woodcutter's camp, a site going up, 10 people"), and the game is
+  fully playable without it.
+
+## 16. Untested numbers
+
+Everything above is untested. The balance runner (§18) must check at least:
+
+1. Job sort: whether "food first, × 1.1" keeps a realm fed without idle
+   piles, and whether builders starve the woodcutters of people.
+2. Wood: whether basic buildings, granted petitions and commands together
+   ever stall the queue on wood for good.
+3. Mood: the term weights, the 0.5 per second drift, and the realm-size term
+   (a refuse-all realm should end fallen or stagnant; a grant-when-affordable
+   realm should never stall).
+4. Petitions: shortage thresholds, backer growth, the 5-year cool-off and
+   the grant and refuse mood swings.
+5. Flour (worth 3 food), tools (+50%, 10-year wear), Tavern reach and supply.
+6. Storehouse caps and costs, and the event mix.
+
+## 17. First build scope
+
+A playable web build of §3–§15 with save and time away. Nothing in §20 is in
+it.
+
+## 18. Tech
+
+- Vite + TypeScript, plain DOM. The village banner is the one canvas, drawn
+  by the UI; no game engine.
+- Simulation separate from UI: a pure `tick(realm, dt)` in `src/core/**`, so
+  balance can be tested and time away simulated without rendering. RNG only
+  through `src/core/rng.ts`.
+- Unit tests on the simulation (Vitest).
+- `npm run sim` plays a run headless with a named petition policy (grant all,
+  refuse all, grant when affordable) and prints people, mood and stores per
+  year (`--years N`, `--seed N`, `--policy NAME`; default 100 years on seed 1),
+  to compare balance changes run against run.
+
+## 19. Next systems
+
+After the playable build, ordered by how much they add to the endless loop:
+
+1. **Research.** Scholars produce research points that unlock techs
+   (farming, building, civic), such as better Houses that hold more people.
+2. **Citizen tiers.** Peasants → artisans → scholars, each needing more goods
+   and unlocking better jobs and new petitions.
+3. **Walking villagers** in the banner.
+4. **The parked systems** (§20), each decided and redesigned here first.
+
+### Future upgrades (not planned)
+
+Parked ideas, kept for reference. Not on the roadmap and not in the first
+build; picking one up means designing it here first.
+
+##### Ruler ageing and succession (#58)
+
+The prototype's prestige reset:
+
+- The ruler starts at 45, ages one year per game year and dies at 70.
+- Succession halves food, wood, iron, gold and field soldiers. Garrisons,
+  buildings, people, traits, sites and conquered land are kept.
+- Legacy +1 per succession adds +10% to all production, tax included.
+- The heir starts at age 20–29.
+- **Shrine** resource site: ruler lives +5 years. Left out of the site pool
+  until this ships.
+- Known issue: +10% production per heir isn't worth losing half your stores.
+  It needs heir traits, dynasty perks (#37), or a choice of heir.
+
+## 20. Parked
+
+Army, rivals, raids, world map, traits, market and trader are not in the new
+game. They are kept below **word for word** from the previous design, to be
+decided after the playable build. Only their heading levels changed; the §
+numbers inside them point to the previous design's sections, not this one.
+
+### 6. Army
+
+#### Unit types
 
 Three unit types counter each other in a cycle:
 
@@ -237,7 +577,7 @@ your economy produces. A unit type can't be trained until its building is done
 (§5), so the army grows in steps: Spearmen first, then Archers, then Cavalry,
 which also needs held land.
 
-### Training
+#### Training
 
 Training takes time.
 
@@ -264,7 +604,7 @@ Training takes time.
 - Finished units join the field army. Training isn't written to the Chronicle,
   one line per unit would drown it.
 
-### Carrying loot
+#### Carrying loot
 
 When you send an attack you choose how many of each unit type march, wagons
 included; the rest stays home. The marching army's **carry capacity** is the
@@ -293,7 +633,7 @@ rival holding 600 food, 400 wood, 100 iron and 200 gold (1,300 in all), they
 take 400 / 1,300 ≈ 31% of each, rounded down: 184 food, 123 wood, 30 iron and
 61 gold.
 
-### Counters
+#### Counters
 
 Against the enemy type it beats, a unit fights at ×1.5. Against the type that
 beats it, ×0.67. Against its own type, ×1.
@@ -320,7 +660,7 @@ Example: 20 Spearmen (base 40) against 20 Cavalry (base 60). Raw power says you
 lose (31%). With counters, your spearmen fight at 40 × 1.5 = 60 and their
 cavalry at 60 × 0.67 = 40, so you win 69% of the time.
 
-### Rules
+#### Rules
 
 - **Scouting reveals the mix.** A rival's unit mix is a level 3 scouting fact
   (§7), so you can build the counter before you march.
@@ -332,9 +672,9 @@ cavalry at 60 × 0.67 = 40, so you win 69% of the time.
 - **Disband:** the unit goes back to being an idle peasant. Its training cost is
   not refunded.
 
-## 7. Rivals
+### 7. Rivals
 
-### Generation
+#### Generation
 
 Each rival is a settlement on the map (§8) with a place name (never a person's
 name), a level, one trait (§9), a power value, an army, stores, people, a
@@ -357,7 +697,7 @@ learned about it (see Scouting).
 - Every rival grows by its level's rate each year and stops at its level's
   power ceiling (Levels, below).
 
-### Levels
+#### Levels
 
 Rivals are not equal: each has a level, so you can pick a target your army can
 beat. The level sets the rival's growth, power ceiling and defences.
@@ -417,7 +757,7 @@ with flat builds, upgrades and weapons, §5 and §6):
   130–190 years). Long-run pacing and the win 10 battles milestone are left
   to the pacing pass (#38).
 
-### Actions
+#### Actions
 
 You can attack, plunder or pay tribute to a rival once its settlement is next
 to your territory on the map. You can scout any rival you can see. Attacking or
@@ -430,7 +770,7 @@ plundering a rival at peace is allowed and turns it hostile.
 | Attack | — (risks the army) | Battle; a win annexes the rival, see below |
 | Plunder | — (risks the army) | Battle; a win takes loot but leaves the rival standing, see below |
 
-### Scouting
+#### Scouting
 
 Scouting is how you learn about a rival. You pick the scout level when you
 send the scout. Level 1 is always available; each Defence tower level (§5)
@@ -486,7 +826,7 @@ wall level, computed from those facts against your army now. Otherwise it's
 Every scout, successful or failed, is written to the Chronicle with what it
 revealed.
 
-### Rivals tab
+#### Rivals tab
 
 Rivals have their own tab. It lists every rival capital you can see on the
 map: its name, stance, how far it is, and every fact you know about it with
@@ -495,7 +835,7 @@ what's left to learn and which scout level it needs. Each rival has its
 actions here: Scout (pick a level, with its cost and fail chance), Tribute,
 Attack and Plunder.
 
-### Battle
+#### Battle
 
 Win chance = P² / (P² + E²), where P is your army power and E the defender's
 power, both after counters (§6). Squaring the powers favours the stronger side: twice the enemy's power
@@ -514,7 +854,7 @@ garrisons and bandits. At a rival capital, E is multiplied by its wall bonus
   only half as much loot.
 - **Loss:** lose ⌈50%⌉ of soldiers. The rival gains +10% power and turns hostile.
 
-### Raids
+#### Raids
 
 Every 45 s a random hostile rival raids with strength E × (0.4–0.8). It targets
 your weakest garrisoned site next to its land, or your capital if none is.
@@ -537,7 +877,7 @@ your weakest garrisoned site next to its land, or your capital if none is.
 - **Raid on a site:** if the garrison's power ≥ raid strength, it holds.
   Otherwise the garrison is lost and the rival takes the site.
 
-## 8. World map
+### 8. World map
 
 The world is a graph of named places joined by roads, not a tile grid. It's
 drawn as a simple node map: settlements are squares, resource sites are
@@ -545,7 +885,7 @@ circles, ownership is shown by colour, and unexplored places are marked "?".
 Clicking a place shows its details and actions. Everything that happens on the
 map is also written to the Chronicle.
 
-### Places
+#### Places
 
 - **Settlements:** your capital and rival capitals.
 - **Resource sites:** land that gives a bonus while you hold it.
@@ -562,7 +902,7 @@ map is also written to the Chronicle.
 Each site has a richness of 1–3 that multiplies its bonus. Sites farther from
 your starting capital are richer.
 
-### Visibility
+#### Visibility
 
 You can see every place within one road of something you hold. Places further
 out show as "?" until you scout them (15 gold) or claim a neighbouring place.
@@ -570,7 +910,7 @@ Scouting a place is separate from scouting a rival (§7).
 Rival capitals are the exception: every one is shown by name and owner colour
 from the start, but what's inside is known only from scouting (§7).
 
-### Claiming and holding sites
+#### Claiming and holding sites
 
 - **Adjacency:** you can only claim, attack or plunder places that share a
   road with your territory.
@@ -590,7 +930,7 @@ from the start, but what's inside is known only from scouting (§7).
 - **Annexed sites:** when you conquer a rival capital, its sites come with a
   militia garrison of 2 drawn from the annexed people.
 
-### Marching
+#### Marching
 
 Every attack starts at your capital and has to travel to the target and back.
 
@@ -638,13 +978,13 @@ With 30 mixed soldiers (factor 1.1): 3 × 1.1 ≈ 3.3 years there, 3.3 back. Wit
 of garrisons makes far targets reachable. That gives land a second purpose
 beyond its resource bonus.
 
-### Rivals on the map
+#### Rivals on the map
 
 - Each rival starts with its capital and 1–2 nearby sites.
 - Every few years a rival tries to claim an unclaimed site next to its land.
 - Rivals compete with you for the same sites.
 
-### Endless map
+#### Endless map
 
 The map grows in rings around your starting capital. When you hold a place on
 the outermost ring, a new ring is generated beyond it, with more rivals (ring
@@ -654,13 +994,13 @@ farther out it is: ring 1 has no Strong or Elite rivals, ring 4 and beyond no
 Weak ones. Every level keeps its ceiling, so each ring's rivals stop growing
 too.
 
-## 9. Traits
+### 9. Traits
 
 Traits are realm-wide passive effects. Every trait has an upside and a
 downside. You can own many traits, but only the ones in your **3 trait slots**
 take effect, so earning more traits gives you more options, not more power.
 
-### Tiers
+#### Tiers
 
 Each trait has a tier. The tier sets its trader price, sell price, how often it
 is rolled, and how far out rivals start to hold it.
@@ -680,7 +1020,7 @@ theme's background.
 
 Royal and Mythic hold one trait each until the pool grows (§13, §14).
 
-### Effects
+#### Effects
 
 | Trait | Tier | Upside (level 1) | Downside |
 |---|---|---|---|
@@ -696,7 +1036,7 @@ Royal and Mythic hold one trait each until the pool grows (§13, §14).
 - A unit-type bonus applies to that unit type's power only.
 - Modifiers on the same stat add up: +50% and −20% make +30%.
 
-### Slots
+#### Slots
 
 - Effects and downsides apply only while a trait is slotted. Owned traits
   that aren't slotted do nothing.
@@ -704,7 +1044,7 @@ Royal and Mythic hold one trait each until the pool grows (§13, §14).
 - Swapping a slotted trait for another owned one costs 5 × population gold,
   and that slot then has a 5-year cooldown.
 
-### Duplicates and upgrades
+#### Duplicates and upgrades
 
 Gaining a trait you already own gives you a **duplicate**.
 
@@ -719,7 +1059,7 @@ Gaining a trait you already own gives you a **duplicate**.
 Slots and the level cap bound the total: at most three traits, each at most
 2× its base upside.
 
-### Earning traits
+#### Earning traits
 
 | Source | How | Reward |
 |---|---|---|
@@ -750,7 +1090,7 @@ Slots and the level cap bound the total: at most three traits, each at most
 - Every gain, offer, pick, purchase, challenge result, slot, swap, upgrade and
   sale is written to the Chronicle.
 
-### Goals panel
+#### Goals panel
 
 Opens from the Goals button at the right end of the status bar (§18), so the
 player can check what to work towards from any tab. Text only; it adds no
@@ -771,24 +1111,50 @@ mechanics and updates as the realm changes, also while open.
   None active: "None active. The next comes in year 31.", or, once that year
   has come and none can be offered, what it still needs.
 
-## 10. Time
+### Parts of other sections
+
+Rows and items that belonged to the parked systems, copied word for word from
+the sections they were in.
+
+From *Resources*:
+
+| Resource | Produced by | Consumed by |
+|---|---|---|
+| Iron | Miners (0.4/s each), Iron mines, loot | Spearmen, cavalry, Forges (weapons), Forge, Wall |
+| Gold | Tax (0.25/s per employed worker), Markets (+1/s each), Gold veins, loot | Soldier upkeep (0.5/s each; cavalry 1/s; wagons 0.25/s), training units, buildings, scouting, tribute |
+| Weapons | Forges (1 per 5 s each, from 2 iron) | Arm soldiers (§6); lost with soldiers who fall in battle |
+
+From *Buildings*:
+
+| Building | Cost | Build work | Needs | Effect |
+|---|---|---|---|---|
+| Market | 40 wood, 30 gold | 40 | Storehouse level 1 | +1 gold/s |
+| Barracks | 50 wood, 20 gold | 40 | 15 people | Trains Spearmen (§6) |
+| Archery range | 60 wood, 30 gold | 50 | Barracks | Trains Archers |
+| Stable | 80 wood, 10 iron, 40 gold | 60 | Barracks, a Horse pasture held (§8) | Trains Cavalry |
+| Forge | 60 wood, 20 iron | 60 | Barracks | Makes weapons (§6): 1 per 5 s from 2 iron |
+| Wall (levels 1–5) | 50 × 2ⁿ wood, 15 × 2ⁿ iron | 40 × 2ⁿ | Barracks | Capital defence +20% per level (§7) |
+| Defence tower (levels 1–3) | 40 × 2ⁿ wood, 20 × 2ⁿ gold | 40 × 2ⁿ | Wall level 1 | Each level allows one more scout level (§7) |
+
+Barracks, Archery range and Stable are built once each.
+
+| Upgrade | Cost (level n + 1) | Build work | Needs | Each level past 1 |
+|---|---|---|---|---|
+| Markets (levels 1–5) | 100 × 2ⁿ wood, 75 × 2ⁿ gold | 40 × 2ⁿ | A Market | +0.5 gold/s per Market |
+| Forges (levels 1–5) | 75 × 2ⁿ wood, 30 × 2ⁿ iron | 40 × 2ⁿ | A Forge | Armed soldiers +50% (§6) |
+
+From *Time* and *Away time*:
 
 - **Year:** 8 s of game time. Yearly effects (rival growth) apply once per
   year passed.
-- There are no rulers: ageing and succession are parked as a possible upgrade
-  (§17).
-
-### Away time
-
-The economy idles, strategy waits. While you're away the realm only grows;
-nothing that needs a decision happens.
-
-- **Away** covers offline catch-up (§14) and a background tab coming back,
-  for any absence of a minute or more. Live play is unchanged, and an absence
-  under a minute (a reload) is replayed exactly as live play.
 - **Replayed in full:** the economy, store caps, growth, hunger, construction
   and training, in the same 0.25 s steps as live play. Rivals grow and refill
   as usual, and stop at their level's ceiling (#78).
+- What waited picks up once you're back: a challenge that is due is offered,
+  a met one pays out, and the trader restocks if it is due.
+- The "Away" Chronicle line sums up the absence: time away, the change in
+  each store, people and soldiers, the good events and trader restocks, and
+  that the realm was at peace.
 - **Waits for the player** (skipped, not saved up):
   - raids;
   - Plague and Change of heart;
@@ -797,64 +1163,28 @@ nothing that needs a decision happens.
     then;
   - trader restocks after the first one;
   - unpaid tribute doesn't end the peace (#35).
-- **Good events** (Bountiful harvest, Envoy's gifts, Rich vein) still happen,
-  at most one per hour away: the first event slot after each full hour.
-- What waited picks up once you're back: a challenge that is due is offered,
-  a met one pays out, and the trader restocks if it is due.
-- The "Away" Chronicle line sums up the absence: time away, the change in
-  each store, people and soldiers, the good events and trader restocks, and
-  that the realm was at peace.
-- Catch-up deliberately no longer matches live play exactly; it matches the
-  economy, construction and training of a live run on the same schedule.
 
-The test for every new system: does being away make the player's next
-decision worse? If yes, it waits for the player.
-
-## 11. Events
-
-One random event every 25 s, written to the Chronicle:
+From *Events*:
 
 | Event | Effect |
 |---|---|
-| Bountiful harvest | +50 + 3 × population food |
-| Plague | −2 people (only if population > 6) |
 | Envoy's gifts | +40 gold |
-| Rich vein | +15 iron |
 | Change of heart | A random rival flips between hostile and at peace |
 
-Each event is equally likely. While Plague can't happen, the event is one of
-the other four.
-
-## 12. Chronicle
-
-Every meaningful change is written as one line, tagged with the year:
-buildings raised, scouting reports, sites claimed and lost, battles, raids
-and events. It's the game's main feedback channel and its story.
-
-Each line has one kind, and the panel has a toggle per kind (all on by
-default) to hide or show its lines. Filtering only changes the view: hidden
-lines stay in the Chronicle and count toward its 200-line cap.
+From *Chronicle*:
 
 | Kind      | Lines                                                         |
 | --------- | ------------------------------------------------------------- |
-| Events    | Random events (§11), except Change of heart                   |
 | Raids     | Raids on the capital, repelled or not                         |
 | Battles   | Battles won and lost                                          |
 | Rivals    | Scouts (with what they revealed), failed scouts, tribute and Change of heart |
-| Buildings | Construction orders started, finished and cancelled           |
 | Traits    | Trait gains, duplicates, slots, swaps, upgrades and sales     |
-| Away      | The offline progress summary (§14)                            |
-| Realm     | The realm's fall (§4)                                         |
 
-## 13. Known issues from the prototype
+From *Known issues from the prototype*:
 
 1. **Tribute is too cheap.** A one-time 30 gold buys peace until a random
    event flips it. Tribute should be ongoing (gold per year).
 2. **Too few traits.** Six traits repeat within a few conquests.
-3. **Year length is unsettled.** An 8 s year is good for testing. The final
-   length is picked in #38; nothing should depend on reaching a goal by a
-   real-time deadline.
-4. **No offline progress.** Idle games need it; see §14.
 5. **No late-game sink.** Gold and food pile up once the economy is stable.
    Trait trader prices and swap costs (§9) soak up some gold, but not food.
 6. **The map is untested.** Garrison sizes, site yields, march time and rival
@@ -909,106 +1239,11 @@ lines stay in the Chronicle and count toward its 200-line cap.
    (scout level 3, so Defence tower 2), so the first attacks are made without
    it. Intended, but worth checking in play.
 
-## 14. Next systems
+From *Next systems*:
 
-Ordered by how much they add to the endless loop:
-
-1. **Save and offline progress.** Autosave to localStorage every 10 s, after
-   each player action and when the page is hidden. The save is versioned; a
-   save that is missing, of another version or fails validation starts a new
-   game. On return, simulate the time away (capped, e.g. 8 h) in the same fixed
-   0.25 s steps as live play, so the economy behaves exactly as it would
-   online; the systems that wait for the player are listed in §10 Away time.
-   Write a Chronicle summary: time away, the change in each store, people and
-   soldiers. Absences under a minute (a reload) are replayed exactly as live
-   play, without a line. Construction and training (§5, §6) advance in the
-   same steps, and the summary lists the buildings finished and units trained
-   while away.
-
-   **New game.** A **New game** button in the status bar (and the fallen
-   notice's **Start a new game**, §4) asks first, in the page: "Start a new
-   game? Hearthmoor and its save will be lost." with **Start new game** and
-   **Cancel** (focused first; Esc also cancels). Cancel changes nothing.
-   Confirming removes the save and starts the starting realm (§3) on a new
-   random seed, saved at once, so the next load opens it. The same seed
-   always gives the same starting realm. Only the save is cleared: the last
-   tab used (§18) is a view setting, not part of the run, and is kept. The
-   autosave always writes the realm on show, so it can't put the old run
-   back; another open tab picks up the new game the moment it is saved, for
-   the same reason.
 2. **Bigger trait pool and trait synergies.** More traits per tier, and some
    pairs of slotted traits combine into a stronger effect (e.g. Dwarven smiths
    + Horse lords → Ironclad cavalry).
-3. **Research.** Scholars produce research points that unlock techs
-   (agriculture, warfare, civic). Civic techs upgrade housing: Huts become
-   Houses and then Stone houses, each holding more people, and techs such as
-   Bunk beds and Insulation add room to every house.
-4. **Citizen tiers.** Peasants → Artisans → Scholars, each needing more goods
-   and unlocking better jobs.
 5. **Diplomacy.** Alliances, marriages to merge realms, spies.
 6. **Rival behaviour.** Rivals fight each other, ally against you, and have
    personalities (greedy, cautious, zealous).
-
-## 15. First build scope
-
-A playable web build containing §3–§12 (including the world map, with the
-first two rings) plus save and offline progress.
-
-## 16. Tech
-
-- Vite + TypeScript, plain DOM. The world map is a small SVG; no canvas or game
-  engine.
-- Simulation separate from UI: a pure `tick(state, dt)` function, so balance
-  can be tested and offline time simulated without rendering.
-- Unit tests on the simulation (Vitest).
-- `npm run sim` plays a run headless with a simple scripted strategy and prints
-  stores, population, army and conquests per year (`--years N`, `--seed N`;
-  default 100 years on seed 1), to compare balance changes run against run.
-
-## 17. Future upgrades (not planned)
-
-Parked ideas, kept for reference. Not on the roadmap and not in the first
-build; picking one up means designing it here first.
-
-### Ruler ageing and succession (#58)
-
-The prototype's prestige reset:
-
-- The ruler starts at 45, ages one year per game year and dies at 70.
-- Succession halves food, wood, iron, gold and field soldiers. Garrisons,
-  buildings, people, traits, sites and conquered land are kept.
-- Legacy +1 per succession adds +10% to all production, tax included.
-- The heir starts at age 20–29.
-- **Shrine** resource site: ruler lives +5 years. Left out of the site pool
-  until this ships.
-- Known issue: +10% production per heir isn't worth losing half your stores.
-  It needs heir traits, dynasty perks (#37), or a choice of heir.
-
-## 18. Screen layout
-
-The whole game fits in one screen with no page scroll. A panel whose content
-outgrows its area scrolls inside itself. Layout only: no mechanics, and each
-panel's text is the same wherever it sits.
-
-- **Status bar** across the top: the realm's name, the year, every store with
-  its cap and rate, and population with idle peasants. It is on screen on every
-  tab and while Goals is open. The **New game** (§14) and **Goals** buttons
-  sit at its right end.
-- **Notices** sit under the status bar, above the workspace: the New game
-  question (§14) and the fallen realm (§4). With none on show they take no
-  room.
-- **Goals dropdown:** starts closed, also after a reload. The button opens it
-  right under itself, right-aligned, over the Chronicle and the right edge of
-  the tabs; opening or closing it never changes the tab or scrolls anything.
-  The button, Esc or a click outside closes it. Content taller than the screen
-  scrolls inside it.
-- **Workspace:** four tabs, **Build** (People's job controls and Buildings
-  with the queue), **Army**, **Rivals** and **Traits**, one shown at a time.
-  Arrow keys, Home and End move between tabs. The last tab used is remembered
-  across reloads; a missing, blocked or unknown stored value opens Build.
-- **Chronicle** in a right-hand column, newest line at the top, scrolling
-  inside its own panel.
-- **Phone width** (under 700 px): the status bar stays on top, the tabs become
-  a bottom bar and the Chronicle becomes a fifth tab. Goals opens full width
-  right under the status bar. If the Chronicle tab was last used on a phone,
-  a wide screen shows Build beside the Chronicle column.
