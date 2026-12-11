@@ -207,16 +207,24 @@ describe('hunger while away (design §4, §11)', () => {
   });
 
   it('the full 8 hours away: still standing, no one lost', () => {
-    // The hourly Bountiful harvests (§11) feed some growth; no one ever leaves.
-    let r = hungry();
-    const since = { since: r.time };
+    // The hourly Bountiful harvests (§11) feed some growth; no one ever leaves. One replay of the
+    // whole cap, step by step, noting any step that loses someone. catchUp() of a hungry realm is
+    // covered by the "offline" test above, and catchUp() reaching the cap in loop.test.ts.
+    const start = hungry();
+    const since = { since: start.time };
+    let r = start;
+    let people = population(r);
+    // The first step that lost someone, if any, so a failure says where.
+    let firstDrop = -1;
     for (let i = 0; i < MAX_CATCHUP / STEP; i++) {
-      const next = tick(r, STEP, since);
-      expect(population(next)).toBeGreaterThanOrEqual(population(r));
-      r = next;
+      r = tick(r, STEP, since);
+      const now = population(r);
+      if (now < people && firstDrop < 0) firstDrop = i;
+      people = now;
     }
+    expect(firstDrop).toBe(-1);
     expect(isFallen(r)).toBe(false);
-    expect(catchUp(hungry(), MAX_CATCHUP).time).toBe(MAX_CATCHUP);
+    expect(r.time).toBe(start.time + MAX_CATCHUP);
   });
 
   it('holds hunger where it was: no backlog lands on return', () => {
