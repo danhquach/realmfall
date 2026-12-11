@@ -36,7 +36,7 @@ export function parseSpeed(value: string | null): Speed {
  * Runs as many fixed steps as fit in `pending` game seconds and returns the new
  * realm with the remainder to carry into the next call. Every step is exactly
  * STEP long, so the result does not depend on how real time was sliced.
- * `away` replays the time as an absence (§10 Away time). Once the realm has
+ * `away` replays the time as an absence (§11 Away time). Once the realm has
  * fallen (§4) the rest of the time is dropped.
  */
 export function advance(
@@ -56,12 +56,12 @@ export function advance(
 
 /**
  * Shorter absences (a reload) are replayed exactly as live play and not
- * written to the Chronicle; longer ones are time away (§10).
+ * written to the Chronicle; longer ones are time away (§11).
  */
 export const AWAY_SUMMARY_MIN = 60;
 
 /**
- * The realm after `away` seconds with the game closed or hidden (§10, §14):
+ * The realm after `away` seconds with the game closed or hidden (§11):
  * replayed in the same fixed steps as live play, so the economy, caps, growth,
  * hunger and construction behave as they would have online, capped at
  * MAX_CATCHUP. From a minute up it is time away: what needs a decision waits
@@ -101,7 +101,7 @@ function summarise(realm: Realm, next: Realm): Realm {
 /**
  * One frame of the live loop, `real` seconds after the last, run at `speed`.
  * A real gap of a minute or more is a background tab coming back, replayed as
- * time away like offline catch-up (§10); anything shorter runs as live play,
+ * time away like offline catch-up (§11); anything shorter runs as live play,
  * so a short stall at a dev speed is never mistaken for an absence.
  */
 export function play(

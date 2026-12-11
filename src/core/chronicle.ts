@@ -21,7 +21,7 @@ export function amount(n: number): string {
 }
 
 /**
- * Adds the Chronicle summary of `seconds` simulated away from the game (§10,
+ * Adds the Chronicle summary of `seconds` simulated away from the game (§11,
  * §14): how stores and people changed from `before` to `realm`, and the good
  * events written meanwhile. Plain ASCII and under the save's line limit, so
  * the save always accepts it.

@@ -122,7 +122,7 @@ export function everySecond(realm: Realm, away = false): Realm {
  * condition fails, so a freshly opened house waits a full 4 s. Rates are
  * fixed for the whole step, so keep `dt` small (the loop uses STEP).
  *
- * Years (§10): year n begins at (n − 1) × 8 s of game time.
+ * Years (§11): year n begins at (n − 1) × 8 s of game time.
  *
  * Every second (§4): a step that crosses a whole second of game time is split
  * there, and at each one people re-sort into places (everySecond()). So a big
@@ -173,7 +173,7 @@ interface Happening {
   run: (realm: Realm) => Realm;
 }
 
-/** Every event in (from, to], in time order. While `away`, only the hourly good events (§10). */
+/** Every event in (from, to], in time order. While `away`, only the hourly good events (§11). */
 function happenings(seed: number, from: number, to: number, away: Away | null): Happening[] {
   const list: Happening[] = [];
   for (let n = Math.floor(from / EVENT.every) + 1; n <= Math.floor(to / EVENT.every); n++) {
