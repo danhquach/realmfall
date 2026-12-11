@@ -54,7 +54,7 @@ function fallen(seed = 7): Realm {
   return {
     ...realm,
     idle: 0,
-    jobs: { farmer: 0, woodcutter: 0, miner: 0, builder: 0 },
+    jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
     stores: { ...realm.stores, grain: 0 },
   };
 }
@@ -265,7 +265,7 @@ describe('a fallen realm', () => {
       stores: { ...realm.stores, grain: 0 },
       buildings: { ...realm.buildings, farm: 0 },
     };
-    const jobs = { farmer: 0, woodcutter: 2, miner: 0, builder: 1 };
+    const jobs = { farmer: 0, miller: 0, woodcutter: 2, miner: 0, builder: 1 };
     const save = serialize({ ...starving, jobs, idle: 3 }, NOW);
     const game = startGame(deps(memoryStorage({ [SAVE_KEY]: save }).store, NOW + 3_600_000));
     expect(isFallen(game.realm)).toBe(true);

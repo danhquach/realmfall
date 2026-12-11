@@ -19,7 +19,7 @@ import {
   type Realm,
 } from './realm.ts';
 
-const NOBODY = { farmer: 0, woodcutter: 0, miner: 0, builder: 0 };
+const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 };
 const WOOD_CAP = STOREHOUSE[0]!.caps.wood;
 
 /** 24 people (so a petition of 6 is a share of 0.25), mood 50, wood at its cap for a year (§8). */

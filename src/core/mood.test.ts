@@ -31,8 +31,8 @@ const untimed = (realm: Realm, seconds: number): Realm => {
 const village = (people: number, houses: number, mood: number = MOOD.start): Realm => ({
   ...createRealm(1),
   idle: people,
-  jobs: { farmer: 0, woodcutter: 0, miner: 0, builder: 0 },
-  buildings: { house: houses, farm: 2, camp: 1 },
+  jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
+  buildings: { house: houses, farm: 2, camp: 1, mill: 0 },
   stores: { grain: 300, flour: 0, wood: 0, ore: 0, tools: 0 },
   mood,
 });
@@ -115,7 +115,7 @@ describe('mood target (design §7)', () => {
     // Crowded (−10) and 130 people (−10), then hungry at a small shortfall.
     const realm: Realm = {
       ...village(120, 26),
-      jobs: { farmer: 10, woodcutter: 0, miner: 0, builder: 0 },
+      jobs: { farmer: 10, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
       stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
     };
     const terms = moodTerms(realm);
@@ -159,7 +159,7 @@ describe('mood over time (design §7)', () => {
   it('scales every job and builder work by the work speed, farming included', () => {
     const working: Realm = {
       ...village(0, 3),
-      jobs: { farmer: 4, woodcutter: 2, miner: 0, builder: 2 },
+      jobs: { farmer: 4, miller: 0, woodcutter: 2, miner: 0, builder: 2 },
     };
     const at = (mood: number) => ({ ...working, mood });
     // 4 farmers grow 6 grain/s at × 1; 8 people eat 4.
@@ -174,7 +174,7 @@ describe('mood over time (design §7)', () => {
   it('while Angry, sends one person away every 8 s, idle first, and stops growth', () => {
     const angry: Realm = {
       ...village(3, 20, 0),
-      jobs: { farmer: 2, woodcutter: 0, miner: 0, builder: 0 },
+      jobs: { farmer: 2, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
     };
     expect(population(untimed(angry, 7.75))).toBe(5);
     const later = untimed(angry, 8);
@@ -199,7 +199,7 @@ describe('mood over time (design §7)', () => {
     // Fed by 4 farmers, so only mood could move people.
     const angry: Realm = {
       ...village(6, 20, 10),
-      jobs: { farmer: 4, woodcutter: 0, miner: 0, builder: 0 },
+      jobs: { farmer: 4, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
       unrest: 7,
     };
     const away = catchUp(angry, 3600);

@@ -22,7 +22,7 @@ import {
   RESOURCES,
   YEAR_SECONDS,
 } from './model.ts';
-import { population } from './people.ts';
+import { MILL_COVERS, PLACES, population } from './people.ts';
 import { acceptPetition, backerShare, PETITION, refuseCost } from './refusal.ts';
 import { storehouseLevel, storeCaps, withinCaps } from './stores.ts';
 
@@ -39,7 +39,6 @@ interface PetitionRule {
  * petitioned for exactly when it has an entry; each later ticket that adds a
  * building adds its rule here.
  *
- * TODO(#108 Mill and flour): Mill — population ≥ 20 and population − 18 × Mills ≥ 10 (§8).
  * TODO(#109 Mine, Blacksmith and tools): Mine — population ≥ 30 or wood at its cap for a year,
  * ore under 20 and every mine place filled; Blacksmith — a Mine stands, at least 10 workers
  * have no tool, the tools store holds under 5 and every smith place is filled (§8).
@@ -47,6 +46,13 @@ interface PetitionRule {
  * serve fewer than everyone (§8); needs a mood-under-50 year tracker like atCap.
  */
 export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
+  mill: {
+    // Each Mill makes flour for 18 people; people outgrow them as the realm grows (§8).
+    shortage: (realm) =>
+      population(realm) >= MILL_PETITION.people &&
+      population(realm) - MILL_COVERS * realm.buildings.mill >= MILL_PETITION.uncovered,
+    gives: () => `Millers make flour for ${MILL_COVERS} people (${PLACES.mill} miller places)`,
+  },
   storehouse: {
     // Grain and flour don't count: spare farmers fill them anyway (§8).
     shortage: (realm) => realm.atCap.wood >= YEAR_SECONDS || realm.atCap.ore >= YEAR_SECONDS,
@@ -56,6 +62,9 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
     },
   },
 };
+
+/** The Mill petition's thresholds (§8): population at least `people`, and `uncovered` people not covered by the Mills. */
+const MILL_PETITION = { people: 20, uncovered: 10 } as const;
 
 /** The buildings people can petition for, in building order. */
 export const PETITIONABLE: readonly Construction[] = CONSTRUCTIONS.filter((c) => PETITION_RULES[c]);

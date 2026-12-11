@@ -26,7 +26,7 @@ import {
   type Realm,
 } from './realm.ts';
 
-const NOBODY = { farmer: 0, woodcutter: 0, miner: 0, builder: 0 };
+const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 };
 const WOOD_CAP = STOREHOUSE[0]!.caps.wood;
 const storeCapsOf = (r: Realm) => STOREHOUSE[r.storehouse]!.caps;
 
@@ -37,9 +37,13 @@ const stuck = (r: Realm): Realm['queue'] =>
     cost: { ore: 1e6 },
   }));
 
-/** 24 people, so ⌈10%⌉ is 3 backers; mood 50 leaves room to move either way. */
+/**
+ * 24 people, so ⌈10%⌉ is 3 backers; mood 50 leaves room to move either way. A Mill
+ * stands, so the 6 people it leaves uncovered (24 − 18) don't open a Mill petition.
+ */
 const town = (fields: Partial<Realm> = {}): Realm => ({
   ...createRealm(1),
+  buildings: { ...createRealm(1).buildings, mill: 1 },
   idle: 24,
   jobs: NOBODY,
   mood: 50,
@@ -126,7 +130,7 @@ describe('when a petition opens (§8)', () => {
 
   it('opens through tick() once wood has sat at its cap for a year', () => {
     // A full queue of unaffordable sites keeps people from planning, so no wood is spent.
-    const steady = town({ buildings: { house: 10, farm: 2, camp: 1 } });
+    const steady = town({ buildings: { house: 10, farm: 2, camp: 1, mill: 1 } });
     let r = { ...steady, stores: { ...steady.stores, wood: WOOD_CAP }, queue: stuck(steady) };
     r = { ...r, time: 100, year: 13 };
     r = tick(r, YEAR_SECONDS - 1);
@@ -136,9 +140,9 @@ describe('when a petition opens (§8)', () => {
     expect(r.petitions[0]).toMatchObject({ building: 'storehouse' });
   });
 
-  it('has a rule for every building that can be petitioned for, and only the Storehouse today', () => {
-    expect(PETITIONABLE).toEqual(['storehouse']);
-    expect(Object.keys(PETITION_RULES)).toEqual(['storehouse']);
+  it('has a rule for every building that can be petitioned for: the Mill and the Storehouse today', () => {
+    expect(PETITIONABLE).toEqual(['mill', 'storehouse']);
+    expect(Object.keys(PETITION_RULES)).toEqual(['mill', 'storehouse']);
     expect(CONSTRUCTIONS).toContain('storehouse');
   });
 });
