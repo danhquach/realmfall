@@ -67,8 +67,7 @@ export const AWAY_SUMMARY_MIN = 60;
  * MAX_CATCHUP. From a minute up it is time away: what needs a decision waits
  * for the player (see tick()), and one Chronicle line sums it up. A negative
  * or non-finite `away` (a clock set back, a bad timestamp) replays nothing.
- * A realm that falls while away stops there (§4); the "Away" line covers the
- * time up to its fall.
+ * No one leaves from hunger or mood while away, so a realm can't fall then (§4).
  */
 export function catchUp(realm: Realm, away: number): Realm {
   // A realm that had already fallen replays nothing and gets no "Away" line (§4).

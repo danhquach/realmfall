@@ -141,9 +141,10 @@ export function everySecond(realm: Realm, away = false): Realm {
  * Fallen (§4): once no one is left, the step ends there, the Chronicle gets
  * one "has fallen" line, and every later tick returns the realm unchanged.
  *
- * Away (§10): while `away` is set, the economy runs as above but what needs a
- * decision waits: only good events, at most one per hour away, and mood is
- * held where it was (§11).
+ * Away (§11): while `away` is set, the economy runs as above but what needs a
+ * decision waits: only good events, at most one per hour away; mood and hunger
+ * are held where they were, so no one leaves and the realm can't fall. A
+ * shortfall still slows work and stops growth.
  */
 export function tick(realm: Realm, dt: number, away: Away | null = null): Realm {
   // A fallen realm stands still: no clock, growth or events (§4 Fallen realm).
@@ -225,8 +226,10 @@ function step(realm: Realm, dt: number, away: Away | null, end = realm.time + dt
   let next: Realm = { ...realm, time: end, stores, idle, growth };
 
   const s = shortfall(realm);
-  let hunger = s > 0 ? realm.hunger + s * dt : 0;
-  while (hunger >= PEOPLE.hungerPerLeaver && population(next) > 0) {
+  // While away hunger is held, not built up, so no one leaves from it and the
+  // realm can't fall (§4, §11); food coming back still resets it.
+  let hunger = s > 0 ? realm.hunger + (away ? 0 : s * dt) : 0;
+  while (!away && hunger >= PEOPLE.hungerPerLeaver && population(next) > 0) {
     next = loseOne(next);
     hunger -= PEOPLE.hungerPerLeaver;
   }

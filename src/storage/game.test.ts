@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../core/loop.ts';
-import { createRealm, fallenText, isFallen, order, type Realm } from '../core/realm.ts';
+import { createRealm, fallenText, isFallen, order, population, type Realm } from '../core/realm.ts';
 import { serialize } from '../core/save.ts';
 import { AUTOSAVE_MS, SAVE_KEY, loadSave, startAutosave, type KeyValueStore } from './autosave.ts';
 import { resetSave, startGame, type GameDeps } from './game.ts';
@@ -258,8 +258,8 @@ describe('a fallen realm', () => {
     expect(game.realm.chronicle).toHaveLength(1);
   });
 
-  it('falls during offline catch-up and is fallen once loaded', () => {
-    // Nothing to eat and no Farm to work: everyone leaves within the hour away.
+  /** Nothing to eat and no Farm to work: a save that starves. */
+  function starvingSave(): string {
     const realm = createRealm(3);
     const starving = {
       ...realm,
@@ -267,14 +267,24 @@ describe('a fallen realm', () => {
       buildings: { ...realm.buildings, farm: 0 },
     };
     const jobs = { farmer: 0, miller: 0, woodcutter: 2, miner: 0, smith: 0, keeper: 0, builder: 1 };
-    const save = serialize({ ...starving, jobs, idle: 3 }, NOW);
-    const game = startGame(deps(memoryStorage({ [SAVE_KEY]: save }).store, NOW + 3_600_000));
-    expect(isFallen(game.realm)).toBe(true);
+    return serialize({ ...starving, jobs, idle: 3 }, NOW);
+  }
+
+  it("can't fall during offline catch-up: no one leaves from hunger while away (§4, §11)", () => {
+    const store = memoryStorage({ [SAVE_KEY]: starvingSave() }).store;
+    const game = startGame(deps(store, NOW + 3_000_000));
+    expect(isFallen(game.realm)).toBe(false);
     const kinds = game.realm.chronicle.map((c) => c.kind);
-    expect(kinds.filter((k) => k === 'realm')).toHaveLength(1);
-    // The "Away" line covers the time up to the fall.
+    expect(kinds.filter((k) => k === 'realm')).toHaveLength(0);
     expect(kinds.at(-1)).toBe('away');
-    expect(game.realm.chronicle.at(-1)!.text).toMatch(/people 6 to 0; 0 events\./);
+    expect(game.realm.chronicle.at(-1)!.text).toMatch(/people 6 to 6; 0 events\./);
+  });
+
+  it('a reload under a minute still plays out hunger departures as live play', () => {
+    const store = memoryStorage({ [SAVE_KEY]: starvingSave() }).store;
+    const game = startGame(deps(store, NOW + 30_000));
+    expect(population(game.realm)).toBeLessThan(6);
+    expect(game.realm.chronicle.map((c) => c.kind)).not.toContain('away');
   });
 
   it('takes no player actions', () => {
