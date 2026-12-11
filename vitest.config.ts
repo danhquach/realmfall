@@ -10,6 +10,9 @@ export default mergeConfig(
       // DOM layer is kept thin and is not unit-tested here.
       include: ['src/core/**/*.test.ts', 'src/storage/**/*.test.ts', 'src/art/**/*.test.ts'],
       environment: 'node',
+      // The away-time tests replay up to 8 game hours (~115,000 steps); shared CI runners are a
+      // few times slower than a laptop, so the 5 s default fails them at random (#149).
+      testTimeout: 20_000,
     },
   }),
 );
