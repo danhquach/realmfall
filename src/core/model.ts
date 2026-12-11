@@ -68,7 +68,14 @@ export const MILESTONES = ['people', 'storehouse'] as const;
 export type Milestone = (typeof MILESTONES)[number];
 
 /** What a Chronicle line is about; the panel filters by it (docs/design.md §13). */
-export const CHRONICLE_KINDS = ['petitions', 'events', 'buildings', 'away', 'realm'] as const;
+export const CHRONICLE_KINDS = [
+  'petitions',
+  'commands',
+  'events',
+  'buildings',
+  'away',
+  'realm',
+] as const;
 
 export type ChronicleKind = (typeof CHRONICLE_KINDS)[number];
 

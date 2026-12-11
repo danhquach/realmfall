@@ -214,7 +214,7 @@ when the level is built.
 - **Cancel:** any site can be cancelled. Goods already taken come back, up to
   the cap (§3). Cancelling a granted petition's site counts as refusing it (§8): the grant's mood lift is taken back and the refusal's drop and cool-off
   apply.
-- Sites started, finished, waiting for their cost and cancelled are written to the Chronicle.
+- Sites started, finished and waiting for their cost are written to the Chronicle as Buildings; orders and cancels as Commands (§9, §13).
 
 ### What people build on their own
 
@@ -333,9 +333,16 @@ The lord can order any building whose requirement is met (§5), with or without
 a petition.
 
 - The order goes to the **front of the queue** (behind a site already
-  started, §6).
+  started, §6). A Storehouse level goes behind any lower level of it still
+  queued, since a level can't be built before the one below it.
 - An order with no petition behind it has no mood effect. Ordering a building
-  that has an open petition counts as granting it (§8).
+  that has an open petition counts as granting it (§8): the petition closes,
+  mood rises by the grant's lift, and the site is a granted petition's (cancelling
+  it refuses the petition) but sits at the front like a command. The Chronicle
+  writes the order as a Commands line, and a Petitions line says it was granted
+  by the order.
+- A fallen realm can't be commanded (§4).
+- An order of several of a petitioned building (3 Houses with a House petition open) counts as one grant.
 - The queue limit (5) holds for commands too; at the limit, ordering is
   greyed with the reason.
 - A queued or unfinished order can be cancelled; any goods already taken come back, up to the cap.
@@ -438,8 +445,8 @@ and count toward its cap.
 | Kind | Lines |
 |---|---|
 | Petitions | Petitions opened, granted, refused and withdrawn |
-| Commands | Orders and cancels |
-| Buildings | Sites started, finished, waiting for their cost and cancelled, by people or by order |
+| Commands | Orders and cancels: every cancel is the lord's, whoever asked for the site |
+| Buildings | Sites started, finished and waiting for their cost, and the sites people plan |
 | Events | Random events (§12) |
 | Away | The time-away summary (§11) |
 | Realm | Mood band changes, goals reached, the realm's fall |

@@ -1032,8 +1032,8 @@ describe('construction queue (design §5)', () => {
       storehouse: 1,
       stores: { grain: 0, flour: 0, wood: 500, ore: 250, tools: 0 },
     };
-    realm = order(realm, 'storehouse'); // level 2: 360 wood, 40 ore
     realm = order(realm, 'house');
+    realm = order(realm, 'storehouse'); // level 2: 360 wood, 40 ore, ahead of the House (§9)
     // Level 3 (1,080 wood) costs more than the level-1 wood cap of 500: it can't be ordered yet.
     expect(canOrder(realm, 'storehouse')).toBe(false);
     realm = { ...realm, queue: [...realm.queue, level(1080, 120)] };
@@ -1091,7 +1091,7 @@ describe('construction queue (design §5)', () => {
 
   it('shows each order with its progress and time left at the current builders', () => {
     let realm = { ...crew(2), buildings: { ...crew(2).buildings, house: 1 } };
-    realm = order(order(realm, 'house'), 'storehouse');
+    realm = order(order(realm, 'storehouse'), 'house');
     realm = play(realm, 4); // 8 of the House's 20 work
     expect(queueView(realm)).toEqual([
       { label: 'House', done: 8, work: 20, secondsLeft: 6, waitsFor: null },
@@ -1235,7 +1235,7 @@ describe('build counts (design §5)', () => {
     expect(lines(one).at(-1)).toBe('Ordered a House.');
     const three = order(one, 'house', 3);
     expect(lines(three).at(-1)).toBe('Ordered 3 Houses.');
-    expect(queueView(three).map((o) => o.label)).toEqual(['House', '3 Houses']);
+    expect(queueView(three).map((o) => o.label)).toEqual(['3 Houses', 'House']);
     expect(lines(order(rich(), 'house', 10)).at(-1)).toBe('Ordered 10 Houses.');
   });
 
@@ -1275,14 +1275,14 @@ describe('build counts (design §5)', () => {
 
   it('cancelling a count order leaves the other orders and their prices alone', () => {
     const realm = rich();
-    // The first is started (50 wood taken); the others have taken nothing.
+    // The newest command is first and started (100 wood taken); the others have taken nothing.
     const ordered = construct(order(order(order(realm, 'house', 2), 'house', 3), 'house', 4), 1);
     const back = cancelOrder(ordered, 1);
     expect(back.queue.map((o) => [o.building, o.count])).toEqual([
-      ['house', 2],
       ['house', 4],
+      ['house', 2],
     ]);
-    expect(back.stores.wood).toBe(realm.stores.wood - 50);
+    expect(back.stores.wood).toBe(realm.stores.wood - 100);
     expect(lines(back).at(-1)).toBe('Cancelled 3 Houses.');
   });
 
@@ -1442,7 +1442,7 @@ describe('building sites (design §6)', () => {
 
   it('works the next site whose cost is in store while the first waits', () => {
     // Storehouse level 1 (120 wood) waits; the House (25) behind it is worked.
-    let realm = order(order(withWood(50), 'storehouse'), 'house');
+    let realm = order(order(withWood(50), 'house'), 'storehouse');
     expect(activeSite(realm)).toBe(1);
     // The House is worked first, so it is done first: 20 work, then 30 more at 3 builders.
     // The level waiting for wood has no time; the House is worked first.
@@ -1457,7 +1457,7 @@ describe('building sites (design §6)', () => {
   });
 
   it('finishes a started site before starting another', () => {
-    const started = construct(order(order(withWood(50), 'storehouse'), 'house'), 1);
+    const started = construct(order(order(withWood(50), 'house'), 'storehouse'), 1);
     const rich = { ...started, stores: { ...started.stores, wood: 200 } };
     // The Storehouse level could start now, but the House was started first.
     expect(activeSite(rich)).toBe(1);
@@ -1501,7 +1501,7 @@ describe('building sites (design §6)', () => {
     expect(lines(cancelOrder(started, 0)).at(-1)).toBe('Cancelled a House.');
   });
 
-  it('writes sites planned, started, waiting, finished and cancelled as Buildings lines', () => {
+  it('writes sites planned, started, waiting, finished and cancelled as Buildings lines, and orders and cancels as Commands', () => {
     let realm = everySecond(order(withWood(10), 'house'));
     realm = construct({ ...realm, stores: { ...realm.stores, wood: 100 } }, 25);
     realm = cancelOrder(realm, 0);
@@ -1514,7 +1514,11 @@ describe('building sites (design §6)', () => {
       "Work starts on a Woodcutter's camp.",
       "Cancelled a Woodcutter's camp.",
     ]);
-    expect(new Set(realm.chronicle.map((c) => c.kind))).toEqual(new Set(['buildings']));
+    expect(new Set(realm.chronicle.map((c) => c.kind))).toEqual(new Set(['buildings', 'commands']));
+    expect(realm.chronicle.filter((c) => c.kind === 'commands').map((c) => c.text)).toEqual([
+      'Ordered a House.',
+      "Cancelled a Woodcutter's camp.",
+    ]);
   });
 });
 
@@ -1677,7 +1681,7 @@ describe('Chronicle (design §12)', () => {
 
   it('tags each line with the year it happened', () => {
     const next = order(start(), 'house');
-    expect(next.chronicle).toEqual([{ year: 3, kind: 'buildings', text: 'Ordered a House.' }]);
+    expect(next.chronicle).toEqual([{ year: 3, kind: 'commands', text: 'Ordered a House.' }]);
   });
 
   it('writes orders placed, finished and cancelled', () => {
@@ -1695,8 +1699,8 @@ describe('Chronicle (design §12)', () => {
       'Ordered a House.',
       'Cancelled a House.',
       'Built a House.',
-      'Raised the Storehouse to level 1.',
       'Built a House.',
+      'Raised the Storehouse to level 1.',
     ]);
   });
 
@@ -1728,7 +1732,7 @@ describe('Chronicle (design §12)', () => {
     const next = order({ ...start(), chronicle: old }, 'house');
     expect(next.chronicle).toHaveLength(CHRONICLE_MAX);
     expect(next.chronicle[0]!.text).toBe('old 1');
-    expect(next.chronicle.at(-1)).toEqual({ year: 3, kind: 'buildings', text: 'Ordered a House.' });
+    expect(next.chronicle.at(-1)).toEqual({ year: 3, kind: 'commands', text: 'Ordered a House.' });
     expect(old).toHaveLength(CHRONICLE_MAX);
   });
 
@@ -1765,9 +1769,10 @@ describe('Chronicle (design §12)', () => {
       petitions: [{ building: 'storehouse' as const, backers: 2, timer: 0 }],
     };
     const cases: [Realm, Realm, string[]][] = [
-      [order(base, 'house'), base, ['buildings']],
-      [order(base, 'storehouse'), base, ['buildings']],
-      [cancelOrder(order(base, 'house'), 0), order(base, 'house'), ['buildings']],
+      [order(base, 'house'), base, ['commands']],
+      [order(base, 'storehouse'), base, ['commands']],
+      [order(asked, 'storehouse'), asked, ['commands', 'petitions']],
+      [cancelOrder(order(base, 'house'), 0), order(base, 'house'), ['commands']],
       [finishAll(order(base, 'house')), order(base, 'house'), ['buildings']],
       [refuse(asked, 'storehouse'), asked, ['petitions']],
       [applyEvent(base, 'harvest'), base, ['events']],
@@ -1830,8 +1835,8 @@ describe('chronicleView (design §12)', () => {
     let realm: Realm = { ...createRealm(11), year: 99, chronicle: old };
     realm = order({ ...realm, stores: { ...realm.stores, wood: 100 } }, 'house');
     expect(realm.chronicle).toHaveLength(CHRONICLE_MAX);
-    const view = chronicleView(realm.chronicle, new Set(['buildings'] as const));
-    expect(view[0]).toEqual({ year: 99, kind: 'buildings', text: 'Ordered a House.' });
+    const view = chronicleView(realm.chronicle, new Set(['commands', 'buildings'] as const));
+    expect(view[0]).toEqual({ year: 99, kind: 'commands', text: 'Ordered a House.' });
     // line 0 (events) fell off the oldest end; the oldest buildings line left is line 1.
     expect(view.at(-1)!.text).toBe('line 1');
     expect(view).toHaveLength(1 + old.slice(1).filter((e) => e.kind === 'buildings').length);

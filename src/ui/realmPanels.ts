@@ -6,7 +6,7 @@ import {
   RESOURCES,
   atMax,
   built,
-  canOrder,
+  orderBlock,
   cancelOrder,
   grant,
   housingCap,
@@ -204,14 +204,17 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
       const locked = needs.length > 0 && !atMax(realm, c);
       li.classList.toggle('locked', locked);
       const done = have >= CONSTRUCTION_INFO[c].max;
+      const block = orderBlock(realm, c, count);
       const price = `${formatCost(orderCost(realm, c, count))}; ${orderWork(realm, c, count)} work`;
       if (atMax(realm, c)) setText(btn, !done ? 'Queued' : levelled ? 'Top level' : 'Built');
       else if (locked) setText(btn, `Needs: ${needs.map(needText).join(', ')}`);
+      // Greyed with the reason (§9): queue full, cost over a cap, too many for its limit.
+      else if (block) setText(btn, block);
       else if (levelled) setText(btn, `Upgrade to level ${have + queued(realm, c) + 1} (${price})`);
       else if (row.picker) setText(btn, `Build ${count} (${price})`);
       else setText(btn, `Build (${price})`);
       setLabel(btn, `${name}: ${btn.textContent}`);
-      setEnabled(btn, canOrder(realm, c, count));
+      setEnabled(btn, block === null);
       if (row.picker) {
         setText(row.picker.shown, `×${count}`);
         setEnabled(row.picker.less, count > 1);

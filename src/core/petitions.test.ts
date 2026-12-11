@@ -63,7 +63,7 @@ const asked = (backers: number, timer = 0): Petition => ({
 });
 
 /** The Chronicle's lines of one kind, oldest first. */
-const lines = (r: Realm, kind: 'petitions' | 'buildings' | 'realm' = 'petitions') =>
+const lines = (r: Realm, kind: 'petitions' | 'commands' | 'buildings' | 'realm' = 'petitions') =>
   r.chronicle.filter((c) => c.kind === kind).map((c) => c.text);
 
 /** `seconds` once-a-second petition checks, with the clock moved on a second each. */
@@ -259,9 +259,9 @@ describe('the petition as shown (§8)', () => {
     const full = { ...capped({ petitions: [asked(3)] }) };
     const sites = Array.from({ length: QUEUE_MAX }, () => order(full, 'house').queue[0]!);
     expect(petitionView({ ...full, queue: sites })[0]!.blocked).toBe('Queue full');
-    expect(petitionView(order(full, 'storehouse'))[0]!.blocked).toBe(
-      'Storehouse is already queued',
-    );
+    // Ordering it would close the petition (§9), so reopen it behind the queued level.
+    const queuedUp = { ...order(full, 'storehouse'), petitions: full.petitions };
+    expect(petitionView(queuedUp)[0]!.blocked).toBe('Storehouse is already queued');
     expect(petitionView({ ...full, storehouse: 500 })[0]!.blocked).toBe('Already at its top level');
     const fallen = { ...full, idle: 0 };
     expect(petitionView(fallen)[0]!.blocked).toBe('The realm has fallen');
@@ -437,7 +437,7 @@ describe('cancelling a granted petition (§6)', () => {
     expect(lines(next).slice(-1)).toEqual([
       'The Storehouse petition counts as refused: its site was cancelled.',
     ]);
-    expect(lines(next, 'buildings')).toContain('Cancelled Storehouse level 1.');
+    expect(lines(next, 'commands')).toContain('Cancelled Storehouse level 1.');
   });
 
   it('applies to a site already started, and gives its goods back', () => {

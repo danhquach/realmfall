@@ -8,9 +8,10 @@ import {
   type Realm,
   RESOURCES,
 } from './model.ts';
+import { isFallen } from './fallen.ts';
 import { workSpeed } from './mood.ts';
 import { PEOPLE, places, population, shortfall } from './people.ts';
-import { refuseCost } from './refusal.ts';
+import { acceptPetition, refuseCost } from './refusal.ts';
 import {
   addStore,
   canAfford,
@@ -178,19 +179,26 @@ function orderLabel(c: Construction, n: number, count = 1, article = 'a '): stri
 }
 
 /**
- * True when an order of `count` × `c` would be taken now: queue room, room
- * below its max for all of them, unlocked, and a cost no store's cap is
- * below (it is paid when work starts, §6).
+ * Why an order of `count` × `c` can't be taken now, for the greyed command (§9); null when it
+ * can: the realm stands, there is room below its max for all of them, it is unlocked, the queue
+ * has room and its cost is no store's cap below (it is paid when work starts, §6).
  */
-export function canOrder(realm: Realm, c: Construction, count = 1): boolean {
+export function orderBlock(realm: Realm, c: Construction, count = 1): string | null {
+  if (isFallen(realm)) return 'The realm has fallen';
+  if (atMax(realm, c)) return 'Already at its top level';
+  const needs = unmetNeeds(realm, c);
+  if (needs.length > 0) return `Needs: ${needs.map(needText).join(', ')}`;
+  if (realm.queue.length >= QUEUE_MAX) return 'Queue full';
   const n = orderCount(realm, c, count);
-  return (
-    realm.queue.length < QUEUE_MAX &&
-    n >= 1 &&
-    (CONSTRUCTION_INFO[c].levelled || n === count) &&
-    unmetNeeds(realm, c).length === 0 &&
-    withinCaps(realm, orderCost(realm, c, n))
-  );
+  if (n < 1) return 'Not a whole number to build';
+  if (!CONSTRUCTION_INFO[c].levelled && n !== count) return `Only ${n} more can be built`;
+  if (!withinCaps(realm, orderCost(realm, c, n))) return 'Costs more than a cap';
+  return null;
+}
+
+/** True when an order of `count` × `c` would be taken now (orderBlock() gives no reason). */
+export function canOrder(realm: Realm, c: Construction, count = 1): boolean {
+  return orderBlock(realm, c, count) === null;
 }
 
 /** "Storehouse level 2" or "House": what the next single order of `c` builds, without an article. */
@@ -207,6 +215,19 @@ export function petitionSlot(realm: Realm): number {
   const lastAsked = realm.queue.findLastIndex((o) => o.by !== 'people');
   const started = realm.queue.findIndex((o) => o.started);
   return Math.max(lastAsked, started) + 1;
+}
+
+/**
+ * Where a command's site goes (§6, §9): the very front, so the newest command comes first, but
+ * behind a site already started, and for a level behind every lower level of it still queued
+ * (a level can't be built before the one below it, and its cost and label count the levels ahead).
+ */
+export function commandSlot(realm: Realm, c: Construction): number {
+  const started = realm.queue.findIndex((o) => o.started);
+  const lower = CONSTRUCTION_INFO[c].levelled
+    ? realm.queue.findLastIndex((o) => o.building === c)
+    : -1;
+  return Math.max(started, lower) + 1;
 }
 
 /** Who asked for a site, and for a granted petition what its grant did to mood (§6, §8). */
@@ -246,23 +267,29 @@ export function addSite(
 }
 
 /**
- * Orders `count` × `c` as one site at the back of the queue (§6). Its cost is
- * taken when work starts. A level is always one. Nothing changes if canOrder()
- * is false.
+ * Orders `count` × `c` as one site at the front of the queue, behind a site already started
+ * (§6, §9); the order is written to the Chronicle as a command. Its cost is taken when work
+ * starts. A level is always one. Nothing changes if canOrder() is false.
  *
- * TODO(#111 Commands): an order goes to the front of the queue, behind a site already started (§9);
- * ordering a building that has an open petition counts as granting it (§8, §9). Until then such a
- * petition stays open, its Grant greyed as already queued, and ends as its shortage does.
+ * An order with no petition behind it has no mood effect. Ordering a building that has an open
+ * petition counts as granting it (§8, §9): the petition closes with the grant's mood lift, and the
+ * site is a granted petition's (so cancelling it refuses the petition) placed at the front like a
+ * command. Its Chronicle line is the command's ("Ordered …"), and a Petitions line says the
+ * petition was granted by the order.
  */
 export function order(realm: Realm, c: Construction, count = 1): Realm {
   if (!canOrder(realm, c, count)) return realm;
-  // A command; until #111 it joins the back, but counts as a command when a petition is placed.
-  return addSite(
-    realm,
-    c,
-    orderCount(realm, c, count),
-    { by: 'command', ...NO_PETITION },
-    (label) => ({ kind: 'buildings', text: `Ordered ${label}.` }),
+  const n = orderCount(realm, c, count);
+  const at = commandSlot(realm, c);
+  const say = (label: string) => ({ kind: 'commands' as const, text: `Ordered ${label}.` });
+  const petition = realm.petitions.find((p) => p.building === c);
+  if (!petition) return addSite(realm, c, n, { by: 'command', ...NO_PETITION }, say, at);
+  const { realm: closed, share, lift } = acceptPetition(realm, petition);
+  const next = addSite(closed, c, n, { by: 'petition', share, lift }, say, at);
+  return chronicle(
+    next,
+    'petitions',
+    `Granted the ${CONSTRUCTION_INFO[c].name} petition: it was ordered.`,
   );
 }
 
@@ -313,15 +340,15 @@ export function peopleBuild(realm: Realm): Realm {
 }
 
 /**
- * Cancels queue order `index` (§6) and gives back what work on it had taken;
+ * Cancels queue order `index` (§6), written to the Chronicle as a command (§13), and gives back what work on it had taken;
  * any refund past a store's cap is lost. Cancelling a level also cancels every higher
  * level of the same building queued after it. Cancelling a granted petition's
  * site counts as refusing it (§6): the grant's mood lift is taken back and the
- * refusal's drop and cool-off apply. Nothing changes if there is no such order.
+ * refusal's drop and cool-off apply. Nothing changes if there is no such order or the realm has fallen.
  */
 export function cancelOrder(realm: Realm, index: number): Realm {
   const target = realm.queue[index];
-  if (!Number.isInteger(index) || !target) return realm;
+  if (isFallen(realm) || !Number.isInteger(index) || !target) return realm;
   const c = target.building;
   const cascade = CONSTRUCTION_INFO[c].levelled;
   const gone = (o: Order, i: number) => i === index || (cascade && i > index && o.building === c);
@@ -335,7 +362,7 @@ export function cancelOrder(realm: Realm, index: number): Realm {
     // A site not yet started has taken nothing.
     if (o.started) for (const k of RESOURCES) stores[k] = addStore(next, k, o.cost[k] ?? 0);
     const label = orderLabel(c, n, o.count);
-    next = chronicle({ ...next, stores }, 'buildings', `Cancelled ${label}.`);
+    next = chronicle({ ...next, stores }, 'commands', `Cancelled ${label}.`);
     // Cancelling a granted petition's site counts as refusing it (§6, §8).
     if (o.by === 'petition') {
       next = refuseCost(next, c, o.share, o.lift);

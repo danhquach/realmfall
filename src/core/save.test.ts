@@ -41,8 +41,9 @@ function played(): Realm {
     jobs: { farmer: 0, woodcutter: 0, miner: 0, builder: 0 },
     stores: { ...realm.stores, grain: 3000, wood: 2000, ore: 200 },
   };
-  // Fed, so the first order is part-way done at save time.
-  realm = order(order(order(realm, 'house', 3), 'farm'), 'camp');
+  // Fed, so the first order is part-way done at save time. Each command goes to the front (§9),
+  // so the House is ordered last to head the queue.
+  realm = order(order(order(realm, 'camp'), 'farm'), 'house', 3);
   return advance(realm, 5).realm;
 }
 
@@ -73,6 +74,8 @@ describe('save round trip', () => {
   it('restores a played realm exactly', () => {
     const realm = played();
     expect(realm.chronicle.length).toBeGreaterThan(3);
+    // The lord's orders are Commands lines (§13) and come back as such.
+    expect(realm.chronicle.some((c) => c.kind === 'commands')).toBe(true);
     expect(realm.milestones).toContain('storehouse');
     expect(realm.buildings).toMatchObject({ house: 40, farm: 2, camp: 1 });
     expect(realm.queue.map((o) => o.building)).toEqual(['house', 'farm', 'camp']);
@@ -583,6 +586,7 @@ describe('parse rejects bad saves', () => {
     [['chronicle', 0, 'text'], '<script>alert(1)</script>\u0000'],
     [['chronicle', 0, 'kind'], 'raids'], // removed kinds
     [['chronicle', 0, 'kind'], 'battles'],
+    [['chronicle', 0, 'kind'], 'Commands'], // kinds are exact, lower case
     [['chronicle', 0, 'kind'], 'rivals'],
     [['chronicle', 0, 'kind'], 'traits'],
   ])('%j set to %j', (path, value) => {
