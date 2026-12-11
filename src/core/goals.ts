@@ -1,91 +1,75 @@
-/** What the realm works towards: milestones and the "Next" hint (docs/design.md §10). */
-import { atMax, built, CONSTRUCTION_INFO, type Need, queued, unmetNeeds } from './buildings.ts';
+/** Goals: an optional list of suggested next steps (docs/design.md §10). Nothing is locked behind one and reaching one gives no reward. */
 import { chronicle } from './chronicle.ts';
-import { CONSTRUCTIONS, type Milestone, MILESTONES, type Realm } from './model.ts';
-import { population } from './people.ts';
+import { GOALS, type Goal, type Realm } from './model.ts';
+import { moodBand } from './mood.ts';
+import { population, toolsInUse } from './people.ts';
 
-/** A milestone's goal text and the count that must reach `target`. */
-export interface MilestoneInfo {
-  goal: string;
+/** A goal's text and the count that must reach `target`. */
+export interface GoalInfo {
+  text: string;
   target: number;
   count: (r: Realm) => number;
-  reached: (r: Realm) => boolean;
 }
 
-export function milestone(
-  goal: string,
-  target: number,
-  count: (r: Realm) => number,
-): MilestoneInfo {
-  return { goal, target, count, reached: (r) => count(r) >= target };
-}
-
-/**
- * What each milestone asks. Reaching one gives no reward.
- *
- * TODO(#112 Goals for the new game): replace with the design's goal list (§10).
- */
-export const MILESTONE_INFO: Record<Milestone, MilestoneInfo> = {
-  people: milestone('50 people', 50, population),
-  storehouse: milestone('Storehouse level 3', 3, (r) => r.storehouse),
+/** What each goal asks, in the design's order (§10). */
+export const GOAL_INFO: Record<Goal, GoalInfo> = {
+  people20: { text: '20 people', target: 20, count: population },
+  mill: { text: 'A Mill stands', target: 1, count: (r) => r.buildings.mill },
+  storehouse1: { text: 'Storehouse level 1', target: 1, count: (r) => r.storehouse },
+  mine: { text: 'A Mine stands', target: 1, count: (r) => r.buildings.mine },
+  tools10: { text: '10 workers with tools', target: 10, count: toolsInUse },
+  tavern: { text: 'A Tavern stands', target: 1, count: (r) => r.buildings.tavern },
+  people50: { text: '50 people', target: 50, count: population },
+  storehouse2: { text: 'Storehouse level 2', target: 2, count: (r) => r.storehouse },
+  // Joyful is mood 80 or more (§7); the count is the mood, so progress reads "64 / 80".
+  joyful: {
+    text: 'Mood Joyful (80 or more)',
+    target: 80,
+    count: (r) => (moodBand(r.mood) === 'joyful' ? 80 : r.mood),
+  },
+  people100: { text: '100 people', target: 100, count: population },
 };
 
-/** One row of the Goals panel: a milestone and how close the realm is to it. */
-export interface MilestoneProgress {
-  milestone: Milestone;
-  goal: string;
+/** One row of the Goals panel: a goal and how close the realm is to it. */
+export interface GoalProgress {
+  goal: Goal;
+  text: string;
   count: number;
   target: number;
   reached: boolean;
 }
 
 /**
- * Every milestone with its progress. One already reached stays reached even
- * if its count later drops; an open one's count is capped at its target.
+ * Every goal in order with its progress. One already reached stays reached even
+ * if its count later drops; an open one's count is a whole number capped at its target.
  */
-export function milestoneProgress(realm: Realm): MilestoneProgress[] {
-  return MILESTONES.map((m) => {
-    const { goal, target, count } = MILESTONE_INFO[m];
+export function goalProgress(realm: Realm): GoalProgress[] {
+  return GOALS.map((goal) => {
+    const { text, target, count } = GOAL_INFO[goal];
     const n = Math.min(Math.max(Math.floor(count(realm)), 0), target);
-    return { milestone: m, goal, count: n, target, reached: realm.milestones.includes(m) };
+    return { goal, text, count: n, target, reached: realm.goals.includes(goal) };
   });
 }
 
-/**
- * "reach 15 people" or "build the Farm"; once the building is queued,
- * "finish the Farm" (levels: "raise the X to level n", "finish X level n").
- */
-function needGoal(realm: Realm, need: Need): string {
-  if ('people' in need) return `reach ${need.people} people`;
-  const { name, levelled } = CONSTRUCTION_INFO[need.building];
-  const ordered = built(realm, need.building) + queued(realm, need.building) >= need.level;
-  if (ordered) return levelled ? `finish ${name} level ${need.level}` : `finish the ${name}`;
-  return levelled ? `raise the ${name} to level ${need.level}` : `build the ${name}`;
-}
-
-/**
- * The "Next" hint in the Goals panel: the first locked building's first unmet
- * requirement, in build-list order; then the first
- * milestone not yet reached, with its progress; once all are reached, says so.
- */
+/** "Next: 50 people (37 / 50)." for the first goal not reached; "Every goal reached." once all are. */
 export function nextGoal(realm: Realm): string {
-  for (const c of CONSTRUCTIONS) {
-    const [need] = unmetNeeds(realm, c);
-    // A building already at its max stays built even if its requirement is lost (§5).
-    if (need && !atMax(realm, c))
-      return `Next: ${needGoal(realm, need)} to unlock the ${CONSTRUCTION_INFO[c].name}.`;
-  }
-  const open = milestoneProgress(realm).find((p) => !p.reached);
-  return open ? `Next: ${open.goal} (${open.count} / ${open.target}).` : 'Every milestone reached.';
+  const open = goalProgress(realm).find((p) => !p.reached);
+  return open ? `Next: ${open.text} (${open.count} / ${open.target}).` : 'Every goal reached.';
 }
 
-/** Records each newly reached milestone once, with one Chronicle line (kind Realm). */
-export function reachMilestones(realm: Realm): Realm {
+/** The Chronicle line for reaching `goal` (§10). */
+export function goalLine(goal: Goal): string {
+  return `Goal reached: ${GOAL_INFO[goal].text}.`;
+}
+
+/** Records each newly reached goal once, with one Chronicle line (kind Realm). */
+export function reachGoals(realm: Realm): Realm {
   let next = realm;
-  for (const m of MILESTONES) {
-    if (next.milestones.includes(m) || !MILESTONE_INFO[m].reached(next)) continue;
-    next = { ...next, milestones: [...next.milestones, m] };
-    next = chronicle(next, 'realm', `Milestone reached: ${MILESTONE_INFO[m].goal}.`);
+  for (const goal of GOALS) {
+    const { target, count } = GOAL_INFO[goal];
+    if (next.goals.includes(goal) || !(count(next) >= target)) continue;
+    next = { ...next, goals: [...next.goals, goal] };
+    next = chronicle(next, 'realm', goalLine(goal));
   }
   return next;
 }

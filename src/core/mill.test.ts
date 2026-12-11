@@ -411,7 +411,8 @@ describe('what millers make (§3)', () => {
   });
 
   it('copes with a zero step', () => {
-    const r = mill();
+    // The Mill goal (§10) is already reached, so a zero step changes nothing.
+    const r = { ...mill(), goals: ['mill' as const] };
     expect(rates(r, 0).flour).toBeCloseTo(2);
     expect(tick(r, 0)).toEqual(r);
   });

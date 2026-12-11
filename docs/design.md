@@ -400,7 +400,10 @@ reaching one gives no reward.
   50"), and "Next:" for the first one not reached. Once all are reached:
   "Every goal reached."
 - A reached goal shows ✓ and stays reached, even if its count later drops. It
-  writes one Chronicle line (kind Realm).
+  writes one Chronicle line (kind Realm): "Goal reached: A Mill stands."
+- "Next:" goes by the list's order: a later goal reached early doesn't skip an
+  earlier one still open. Mood counts as its whole number up to 80 ("Mood
+  Joyful (80 or more): 64 / 80"); workers with tools count as in §5 *Tools*.
 
 ## 11. Time
 

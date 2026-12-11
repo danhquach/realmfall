@@ -194,7 +194,11 @@ describe('catchUp', () => {
     const away = catchUp(start, AWAY_SUMMARY_MIN - 1);
     expect(away.time).toBe(AWAY_SUMMARY_MIN - 1);
     expect(away.chronicle.filter((c) => c.kind === 'away')).toEqual([]);
-    expect(catchUp(start, AWAY_SUMMARY_MIN).chronicle.at(-1)!.kind).toBe('away');
+    // Only goal lines may follow the "Away" line (§11).
+    const lines = catchUp(start, AWAY_SUMMARY_MIN).chronicle;
+    const at = lines.findIndex((c) => c.kind === 'away');
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(lines.slice(at + 1).every((c) => /^Goal reached: /.test(c.text))).toBe(true);
   });
 
   it.each([-3600, NaN, Infinity, -Infinity, 0])('replays nothing for %s seconds away', (value) => {
@@ -280,13 +284,17 @@ describe('time away (§10)', () => {
     expect(away.chronicle.slice(0, history.length)).toEqual(history);
   });
 
-  it('still reaches milestones while away', () => {
-    const start = { ...busy(16), storehouse: 3 };
+  it('still reaches goals while away', () => {
+    const start = { ...busy(16), storehouse: 1 };
     const away = catchUp(start, 3600);
-    expect(away.milestones).toContain('storehouse');
-    expect(
-      away.chronicle.filter((c) => c.text === 'Milestone reached: Storehouse level 3.'),
-    ).toEqual([{ year: 1, kind: 'realm', text: 'Milestone reached: Storehouse level 3.' }]);
+    expect(away.goals).toContain('storehouse1');
+    // Written after the "Away" line (§11), so the summary reads first.
+    const texts = away.chronicle.map((c) => c.text);
+    expect(texts.indexOf('Goal reached: Storehouse level 1.')).toBe(texts.length - 1);
+    expect(texts.at(-2)).toMatch(/^Away /);
+    expect(away.chronicle.filter((c) => c.text === 'Goal reached: Storehouse level 1.')).toEqual([
+      { year: 1, kind: 'realm', text: 'Goal reached: Storehouse level 1.' },
+    ]);
   });
 
   it('gives the same result for the same seed', () => {

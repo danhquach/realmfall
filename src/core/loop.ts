@@ -1,6 +1,8 @@
 import {
   awayFrom,
   awaySummary,
+  CHRONICLE_MAX,
+  goalLine,
   isFallen,
   markFallen,
   tick,
@@ -76,11 +78,25 @@ export function catchUp(realm: Realm, away: number): Realm {
   return summarise(realm, advance(realm, seconds, awayFrom(realm)).realm);
 }
 
-/** Adds the "Away" line for the time from `realm` to `next`. */
+/**
+ * Adds the "Away" line for the time from `realm` to `next`. Goals reached
+ * while away are written after it (§11), so the summary reads first.
+ */
 function summarise(realm: Realm, next: Realm): Realm {
   // Whole steps, so float drift in a loaded clock can't print 59m for an hour.
   const seconds = Math.round((next.time - realm.time) / STEP) * STEP;
-  return awaySummary(next, realm, seconds);
+  const reached = new Set(next.goals.filter((g) => !realm.goals.includes(g)).map(goalLine));
+  // Lines are shared, never copied, so the new ones are those `realm` lacks.
+  const old = new Set(realm.chronicle);
+  const isGoal = (c: Realm['chronicle'][number]) =>
+    !old.has(c) && c.kind === 'realm' && reached.has(c.text);
+  const held = next.chronicle.filter(isGoal);
+  const summed = awaySummary(
+    { ...next, chronicle: next.chronicle.filter((c) => !isGoal(c)) },
+    realm,
+    seconds,
+  );
+  return { ...summed, chronicle: [...summed.chronicle, ...held].slice(-CHRONICLE_MAX) };
 }
 
 /**

@@ -53,10 +53,12 @@ import {
   storehouseLevel,
   tick,
   YEAR_SECONDS,
-  MILESTONES,
-  milestoneProgress,
+  GOALS,
+  GOAL_INFO,
+  orderBlock,
+  goalProgress,
   nextGoal,
-  reachMilestones,
+  reachGoals,
   type Building,
   type Realm,
 } from './realm.ts';
@@ -249,7 +251,7 @@ describe('createRealm', () => {
     expect(realm.storehouse).toBe(0);
     expect(realm.queue).toEqual([]);
     expect(realm.stores).toEqual({ grain: 100, flour: 0, wood: 60, ore: 0, tools: 0 });
-    expect(realm.milestones).toEqual([]);
+    expect(realm.goals).toEqual([]);
     expect(realm.chronicle).toEqual([]);
   });
 
@@ -326,7 +328,7 @@ describe('tick purity and time', () => {
   it('leaves a populated input untouched', () => {
     const realm = {
       ...createRealm(3),
-      milestones: ['people' as const],
+      goals: ['people20' as const],
       chronicle: [{ year: 1, kind: 'events' as const, text: 'A reign begins.' }],
     };
     const before = structuredClone(realm);
@@ -1826,6 +1828,7 @@ describe('Chronicle (design §12)', () => {
       'Built a House.',
       'Built a House.',
       'Raised the Storehouse to level 1.',
+      'Goal reached: Storehouse level 1.',
     ]);
   });
 
@@ -1909,7 +1912,7 @@ describe('Chronicle (design §12)', () => {
       [applyEvent(base, 'vein'), base, ['events']],
       [randomEvent(base, rng), base, ['events']],
       [awaySummary(base, base, 3600), base, ['away']],
-      [reachMilestones({ ...base, storehouse: 3 }), base, ['realm']],
+      [reachGoals({ ...base, storehouse: 1 }), base, ['realm']],
       [tick(nobody, 0.25), nobody, ['realm']],
     ];
     for (const [after, before, expected] of cases) expect(kinds(after, before)).toEqual(expected);
@@ -1972,120 +1975,162 @@ describe('chronicleView (design §12)', () => {
   });
 });
 
-describe('Goals panel (design §10)', () => {
+describe('Goals (design §10)', () => {
   const start = (): Realm => createRealm(9);
-
-  it('lists every milestone with its count against the target', () => {
-    const realm = { ...start(), storehouse: 1 };
-    expect(milestoneProgress(realm)).toEqual([
-      {
-        milestone: 'people',
-        goal: '50 people',
-        count: population(realm),
-        target: 50,
-        reached: false,
-      },
-      { milestone: 'storehouse', goal: 'Storehouse level 3', count: 1, target: 3, reached: false },
-    ]);
-    expect(milestoneProgress(realm).map((p) => p.milestone)).toEqual([...MILESTONES]);
-    expect([...MILESTONES]).toEqual(['people', 'storehouse']);
+  const goalLines = (r: Realm) => r.chronicle.filter((c) => /^Goal reached/.test(c.text));
+  /** A realm with every goal's count met. */
+  const everything = (): Realm => ({
+    ...start(),
+    idle: 100,
+    storehouse: 2,
+    mood: 85,
+    buildings: { ...start().buildings, mill: 1, mine: 1, tavern: 1 },
+    stores: { ...start().stores, tools: 20 },
+    jobs: { farmer: 6, miller: 2, woodcutter: 2, miner: 3, smith: 0, keeper: 1, builder: 0 },
   });
 
-  it('counts the whole population toward 50 people', () => {
+  it("lists the design's goals in order with their progress", () => {
+    expect([...GOALS]).toEqual([
+      'people20',
+      'mill',
+      'storehouse1',
+      'mine',
+      'tools10',
+      'tavern',
+      'people50',
+      'storehouse2',
+      'joyful',
+      'people100',
+    ]);
+    const realm = start();
+    expect(goalProgress(realm).map((p) => `${p.text}: ${p.count} / ${p.target}`)).toEqual([
+      '20 people: 10 / 20',
+      'A Mill stands: 0 / 1',
+      'Storehouse level 1: 0 / 1',
+      'A Mine stands: 0 / 1',
+      '10 workers with tools: 0 / 10',
+      'A Tavern stands: 0 / 1',
+      '50 people: 10 / 50',
+      'Storehouse level 2: 0 / 2',
+      'Mood Joyful (80 or more): 60 / 80',
+      '100 people: 10 / 100',
+    ]);
+    expect(goalProgress(realm).every((p) => !p.reached)).toBe(true);
+  });
+
+  it('counts the whole population, workers with tools and the mood', () => {
     const realm = {
       ...start(),
       idle: 10,
+      mood: 64.7,
+      stores: { ...start().stores, tools: 7 },
       jobs: { farmer: 20, miller: 0, woodcutter: 5, miner: 2, smith: 0, keeper: 0, builder: 0 },
     };
-    expect(milestoneProgress(realm)[0]!.count).toBe(37);
-  });
-
-  it('marks reached milestones, even if the count drops later', () => {
-    const realm = { ...start(), milestones: ['people' as const], idle: 0 };
-    const people = milestoneProgress(realm)[0]!;
-    expect(people.count).toBeLessThan(people.target);
-    expect(people.reached).toBe(true);
-  });
-
-  it('agrees with the tick: a reached milestone shows reached after it', () => {
-    const reached = tick({ ...start(), storehouse: 3 }, 0.25);
-    expect(milestoneProgress(reached)[1]).toMatchObject({ count: 3, reached: true });
+    const by = Object.fromEntries(goalProgress(realm).map((p) => [p.goal, p.count]));
+    expect(by.people50).toBe(37);
+    expect(by.tools10).toBe(7);
+    expect(by.joyful).toBe(64);
   });
 
   it('caps counts at the target and trims bad values', () => {
-    expect(milestoneProgress({ ...start(), storehouse: 25 })[1]!.count).toBe(3);
-    expect(milestoneProgress({ ...start(), storehouse: -3 })[1]!.count).toBe(0);
-    expect(milestoneProgress({ ...start(), storehouse: 1.7 })[1]!.count).toBe(1);
+    const at = (r: Realm, g: string) => goalProgress(r).find((p) => p.goal === g)!.count;
+    expect(at({ ...start(), storehouse: 25 }, 'storehouse2')).toBe(2);
+    expect(at({ ...start(), storehouse: -3 }, 'storehouse1')).toBe(0);
+    expect(at({ ...start(), storehouse: 1.7 }, 'storehouse2')).toBe(1);
+    expect(at({ ...start(), mood: 100 }, 'joyful')).toBe(80);
+    expect(at({ ...start(), mood: 79.99 }, 'joyful')).toBe(79);
   });
 
-  describe('Next hint', () => {
-    /** A Mine stands, so no building waits on a requirement. */
-    const mined = (): Realm => ({ ...start(), buildings: { ...start().buildings, mine: 1 } });
+  it('marks a reached goal reached, even if its count drops later', () => {
+    const realm = { ...start(), goals: ['people20' as const] };
+    const p = goalProgress(realm)[0]!;
+    expect(p.count).toBeLessThan(p.target);
+    expect(p.reached).toBe(true);
+  });
 
-    it('points at the Mine first: the Blacksmith needs one', () => {
-      expect(nextGoal(start())).toBe('Next: build the Mine to unlock the Blacksmith.');
-      const queued = order(start(), 'mine');
-      expect(nextGoal(queued)).toBe('Next: finish the Mine to unlock the Blacksmith.');
+  describe('Next line', () => {
+    it('names the first goal not reached, with its progress', () => {
+      expect(nextGoal(start())).toBe('Next: 20 people (10 / 20).');
+      expect(nextGoal({ ...start(), goals: ['people20'] })).toBe('Next: A Mill stands (0 / 1).');
     });
 
-    it('names the first open milestone with its progress', () => {
-      const realm = mined();
-      expect(nextGoal(realm)).toBe(`Next: 50 people (${population(realm)} / 50).`);
+    it('goes by order, not by which goals happen to be reached', () => {
+      // A later goal reached early doesn't move "Next" past an earlier open one.
+      expect(nextGoal({ ...start(), goals: ['mine', 'tavern'] })).toBe(
+        'Next: 20 people (10 / 20).',
+      );
     });
 
-    it('skips reached milestones', () => {
-      const realm = { ...mined(), milestones: ['people' as const], storehouse: 2 };
-      expect(nextGoal(realm)).toBe('Next: Storehouse level 3 (2 / 3).');
-    });
-
-    it('always shows something while any milestone remains', () => {
-      for (let i = 0; i < MILESTONES.length; i++) {
-        const realm = { ...mined(), milestones: MILESTONES.slice(0, i) };
-        expect(nextGoal(realm)).toMatch(/^Next: .+ \(\d+ \/ \d+\)\.$/);
+    it('always shows a goal while any remains', () => {
+      for (let i = 0; i < GOALS.length; i++) {
+        expect(nextGoal({ ...start(), goals: GOALS.slice(0, i) })).toBe(
+          `Next: ${GOAL_INFO[GOALS[i]!].text} (${goalProgress(start())[i]!.count} / ${GOAL_INFO[GOALS[i]!].target}).`,
+        );
       }
     });
 
-    it('says so once every milestone is reached', () => {
-      expect(nextGoal({ ...mined(), milestones: [...MILESTONES] })).toBe(
-        'Every milestone reached.',
-      );
+    it('says so once every goal is reached', () => {
+      expect(nextGoal({ ...start(), goals: [...GOALS] })).toBe('Every goal reached.');
     });
   });
-});
 
-describe('milestones (design §10)', () => {
-  const milestoneLines = (r: Realm) => r.chronicle.filter((c) => /^Milestone reached/.test(c.text));
-
-  it('writes one Realm line when a milestone is reached, and not again', () => {
-    let realm: Realm = { ...createRealm(9), storehouse: 3 };
+  it('writes one Realm line when a goal is reached, and not again', () => {
+    let realm: Realm = { ...start(), storehouse: 1 };
     realm = tick(realm, 0.25);
-    expect(realm.milestones).toEqual(['storehouse']);
-    expect(milestoneLines(realm)).toEqual([
-      { year: 1, kind: 'realm', text: 'Milestone reached: Storehouse level 3.' },
+    expect(realm.goals).toEqual(['storehouse1']);
+    expect(goalLines(realm)).toEqual([
+      { year: 1, kind: 'realm', text: 'Goal reached: Storehouse level 1.' },
     ]);
     realm = tick(realm, 0.25);
     realm = tick(realm, 5);
-    expect(milestoneLines(realm)).toHaveLength(1);
-    expect(realm.milestones).toEqual(['storehouse']);
+    expect(goalLines(realm)).toHaveLength(1);
+    expect(realm.goals).toEqual(['storehouse1']);
   });
 
-  it('writes a line for each milestone reached together', () => {
-    const realm = tick({ ...createRealm(9), idle: 50, storehouse: 3 }, 0.25);
-    expect(realm.milestones).toEqual(['people', 'storehouse']);
-    expect(milestoneLines(realm).map((c) => c.text)).toEqual([
-      'Milestone reached: 50 people.',
-      'Milestone reached: Storehouse level 3.',
-    ]);
+  it('stays reached after its count drops: no second line', () => {
+    let realm = tick({ ...start(), buildings: { ...start().buildings, mill: 1 } }, 0.25);
+    expect(realm.goals).toEqual(['mill']);
+    realm = tick({ ...realm, buildings: { ...realm.buildings, mill: 0 } }, 1);
+    realm = tick({ ...realm, buildings: { ...realm.buildings, mill: 1 } }, 1);
+    expect(realm.goals).toEqual(['mill']);
+    expect(goalLines(realm)).toHaveLength(1);
   });
 
-  it('gives no reward: the stores match a realm that had already reached it', () => {
-    const fresh = tick({ ...createRealm(9), storehouse: 3 }, 0.25);
-    const had = tick({ ...createRealm(9), storehouse: 3, milestones: ['storehouse'] }, 0.25);
-    expect(fresh.stores).toEqual(had.stores);
-    expect(fresh.idle).toBe(had.idle);
+  it('writes a line for each goal reached together, in order', () => {
+    const realm = reachGoals(everything());
+    expect(realm.goals).toEqual([...GOALS]);
+    expect(goalLines(realm).map((c) => c.text)).toEqual(
+      GOALS.map((g) => `Goal reached: ${GOAL_INFO[g].text}.`),
+    );
+    expect(goalLines(realm).every((c) => c.kind === 'realm')).toBe(true);
+  });
+
+  it('reaches Joyful only at mood 80 or more', () => {
+    expect(reachGoals({ ...start(), mood: 79.9 }).goals).not.toContain('joyful');
+    expect(reachGoals({ ...start(), mood: 80 }).goals).toContain('joyful');
+  });
+
+  it('gives no reward: the realm matches one that had already reached it', () => {
+    const fresh = tick({ ...start(), storehouse: 1 }, 0.25);
+    const had = tick({ ...start(), storehouse: 1, goals: ['storehouse1'] }, 0.25);
+    expect({ ...fresh, chronicle: [], goals: [] }).toEqual({ ...had, chronicle: [], goals: [] });
+  });
+
+  it('unlocks nothing: no order, grant or petition reads the goals', () => {
+    const none = everything();
+    const all = { ...none, goals: [...GOALS] };
+    for (const c of CONSTRUCTIONS) {
+      expect(orderBlock(all, c)).toBe(orderBlock(none, c));
+      expect(unmetNeeds(all, c)).toEqual(unmetNeeds(none, c));
+    }
+    // A minute of play is the same with every goal reached as with none.
+    const a = tick(none, 60);
+    const b = tick(all, 60);
+    expect({ ...a, chronicle: [], goals: [] }).toEqual({ ...b, chronicle: [], goals: [] });
+    expect(a.petitions).toEqual(b.petitions);
   });
 
   it('writes nothing before a goal is reached', () => {
-    expect(milestoneLines(tick(createRealm(9), 5))).toEqual([]);
+    expect(goalLines(tick(start(), 5))).toEqual([]);
   });
 });
