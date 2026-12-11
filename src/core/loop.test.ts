@@ -7,6 +7,8 @@ import {
   awaySummary,
   createRealm,
   order,
+  population,
+  shortfall,
   storeCaps,
   tick,
   type ChronicleEntry,
@@ -132,7 +134,7 @@ describe('catchUp', () => {
     expect(catchUp(start, AWAY_SUMMARY_MIN - STEP)).toEqual(live60);
   });
 
-  it('keeps store caps and hunger while away', () => {
+  it('keeps store caps while away, and a shortfall without hunger (§11)', () => {
     const start = busy(77);
     const since = { since: start.time };
     let away = start;
@@ -143,11 +145,14 @@ describe('catchUp', () => {
       const caps = storeCaps(away);
       for (const k of RESOURCES) expect(away.stores[k]).toBeLessThanOrEqual(caps[k]);
       if (away.stores.wood === caps.wood) atWoodCap++;
-      if (away.hunger > 0) starving++;
+      if (shortfall(away) > 0) starving++;
+      // Hunger is held while away: no backlog of departures builds up.
+      expect(away.hunger).toBe(0);
     }
-    // The run really pressed on the cap and on hunger.
+    // The run really pressed on the cap and on a shortfall.
     expect(atWoodCap).toBeGreaterThan(0);
     expect(starving).toBeGreaterThan(0);
+    expect(population(away)).toBeGreaterThanOrEqual(population(start));
     expect(catchUp(start, 3600)).toEqual(awaySummary(away, start, 3600));
   });
 

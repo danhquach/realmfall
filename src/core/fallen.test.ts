@@ -178,14 +178,88 @@ describe('the loop on a fallen realm', () => {
     expect(play(once, 0, 3600, 5)).toEqual({ realm: once, pending: 0 });
     expect(fallenLines(play(empty(), 0, 0).realm)).toHaveLength(1);
   });
+});
 
-  it('a realm that falls while away keeps one fallen line and an "Away" line up to the fall', () => {
-    const last = { ...empty(), idle: 2, stores: { ...empty().stores, grain: 0 } };
-    const away = catchUp(last, 3600);
-    expect(fallenLines(away)).toHaveLength(1);
-    expect(away.chronicle.at(-1)!.text).toMatch(/^Away 0h 0m: .*people 2 to 0;/);
-    // Coming back, nothing more is written.
-    expect(play(away, 0, 3600)).toEqual({ realm: away, pending: 0 });
-    expect(catchUp(away, 3600)).toBe(away);
+describe('hunger while away (design §4, §11)', () => {
+  /** No food, no Farms or camps: nothing can feed anyone or be built. */
+  const hungry = (): Realm => {
+    const r = createRealm(1);
+    const buildings = { ...r.buildings, farm: 0, camp: 0 };
+    const stores = { ...r.stores, grain: 0, flour: 0, wood: 0 };
+    return { ...r, buildings, stores, idle: 10, jobs: { ...NO_JOBS } };
+  };
+
+  it('offline: no one leaves, the realm stands and the "Away" line keeps everyone', () => {
+    const start = hungry();
+    const away = catchUp(start, 3600);
+    expect(isFallen(away)).toBe(false);
+    expect(population(away)).toBe(10);
+    expect(away.time).toBe(3600);
+    expect(away.hunger).toBe(0);
+    expect(fallenLines(away)).toHaveLength(0);
+    expect(away.chronicle.at(-1)!.text).toMatch(/^Away 1h 0m: .*people 10 to 10;/);
+  });
+
+  it('a background tab coming back: no one leaves', () => {
+    const { realm } = play(hungry(), 0, 3600);
+    expect(population(realm)).toBe(10);
+    expect(isFallen(realm)).toBe(false);
+  });
+
+  it('the full 8 hours away: still standing, no one lost', () => {
+    // The hourly Bountiful harvests (§11) feed some growth; no one ever leaves.
+    let r = hungry();
+    const since = { since: r.time };
+    for (let i = 0; i < MAX_CATCHUP / STEP; i++) {
+      const next = tick(r, STEP, since);
+      expect(population(next)).toBeGreaterThanOrEqual(population(r));
+      r = next;
+    }
+    expect(isFallen(r)).toBe(false);
+    expect(catchUp(hungry(), MAX_CATCHUP).time).toBe(MAX_CATCHUP);
+  });
+
+  it('holds hunger where it was: no backlog lands on return', () => {
+    // Under an hour, so no Bountiful harvest feeds them (§11).
+    const start = { ...hungry(), hunger: 3 };
+    const away = catchUp(start, 3000);
+    expect(away.hunger).toBe(3);
+    expect(population(away)).toBe(10);
+    // Back in live play hunger builds again from where it was held.
+    let back = away;
+    for (let i = 0; i < 4; i++) back = tick(back, STEP);
+    expect(population(back)).toBe(9);
+  });
+
+  it('even a save with a hunger backlog loses no one while away', () => {
+    const away = catchUp({ ...hungry(), hunger: 40 }, 3000);
+    expect(population(away)).toBe(10);
+    expect(away.hunger).toBe(40);
+  });
+
+  it('food that comes back while away still resets hunger', () => {
+    const r = { ...hungry(), hunger: 3 };
+    const fed = { ...r, stores: { ...r.stores, flour: 10 } };
+    expect(tick(fed, STEP, { since: fed.time }).hunger).toBe(0);
+  });
+
+  it('a shortfall while away still slows work and stops growth', () => {
+    const r = hungry();
+    const awayStep = tick(r, STEP, { since: r.time });
+    const liveStep = tick(r, STEP);
+    // The same work and growth as live play; only hunger differs.
+    expect(awayStep.stores).toEqual(liveStep.stores);
+    expect(awayStep.growth).toBe(0);
+    expect(awayStep.hunger).toBe(0);
+    expect(liveStep.hunger).toBeGreaterThan(0);
+  });
+
+  it('an absence under a minute plays out as live play, hunger departures included', () => {
+    const start = hungry();
+    const back = catchUp(start, AWAY_SUMMARY_MIN - STEP);
+    expect(population(back)).toBeLessThan(10);
+    let live = start;
+    for (let i = 0; i < (AWAY_SUMMARY_MIN - STEP) / STEP; i++) live = tick(live, STEP);
+    expect(back).toEqual(live);
   });
 });
