@@ -1,6 +1,5 @@
 import { parseSpeed } from './core/loop.ts';
 import { type Realm } from './core/realm.ts';
-import { createRng } from './core/rng.ts';
 import { mountChronicle } from './ui/chronicle.ts';
 import { mountLayout } from './ui/layout.ts';
 import { mountNewGame } from './ui/newGame.ts';
@@ -17,8 +16,6 @@ const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
 // A saved realm resumes after replaying the time away since it was saved; with
 // none, or a bad one, a new run starts on a random seed.
 const game = startGame({ store: browserStorage, now: Date.now, newSeed: randomSeed });
-// Battles the player starts roll on their own stream, seeded the same way.
-const battleRng = createRng(randomSeed());
 
 // Dev builds only: ?speed=1|5|20 runs game time faster for testing.
 const speed = import.meta.env.DEV
@@ -27,14 +24,10 @@ const speed = import.meta.env.DEV
 
 const layout = mountLayout(root);
 
-const renderPanels = mountRealmPanels(
-  layout,
-  (change) => {
-    game.act(change);
-    render(game.realm);
-  },
-  battleRng,
-);
+const renderPanels = mountRealmPanels(layout, (change) => {
+  game.act(change);
+  render(game.realm);
+});
 const renderChronicle = mountChronicle(layout.tabs.chronicle);
 const renderNewGame = mountNewGame(layout, () => {
   game.newGame();

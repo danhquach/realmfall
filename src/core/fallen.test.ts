@@ -17,22 +17,18 @@ const NO_JOBS = { farmer: 0, woodcutter: 0, miner: 0, builder: 0 };
 
 /** No one left. */
 function empty(seed = 1): Realm {
-  return { ...createRealm(seed), idle: 0, jobs: { ...NO_JOBS }, soldiers: 0 };
+  return { ...createRealm(seed), idle: 0, jobs: { ...NO_JOBS } };
 }
 
 const fallenLines = (r: Realm) => r.chronicle.filter((c) => c.kind === 'realm');
 
 describe('isFallen (design §4)', () => {
-  it('is fallen with no peasants, workers or soldiers', () => {
+  it('is fallen with no peasants or workers', () => {
     expect(isFallen(empty())).toBe(true);
   });
 
   it('is standing at the start', () => {
     expect(isFallen(createRealm(1))).toBe(false);
-  });
-
-  it('is standing while one soldier is left', () => {
-    expect(isFallen({ ...empty(), soldiers: 1 })).toBe(false);
   });
 
   it('is standing while one idle peasant is left', () => {
@@ -44,12 +40,12 @@ describe('isFallen (design §4)', () => {
   });
 
   it('ignores stores, buildings and the queue: only people count', () => {
-    const rich = { ...empty(), stores: { food: 200, wood: 200, iron: 50, gold: 150, weapons: 20 } };
-    expect(isFallen({ ...rich, buildings: { ...rich.buildings, barracks: 1, hut: 3 } })).toBe(true);
+    const rich = { ...empty(), stores: { food: 200, wood: 200, iron: 50 } };
+    expect(isFallen({ ...rich, buildings: { ...rich.buildings, hut: 3 } })).toBe(true);
   });
 
   it('matches population() being 0', () => {
-    for (const r of [empty(), { ...empty(), soldiers: 2 }, createRealm(3)])
+    for (const r of [empty(), { ...empty(), idle: 2 }, createRealm(3)])
       expect(isFallen(r)).toBe(population(r) === 0);
   });
 });
@@ -68,7 +64,7 @@ describe('markFallen', () => {
   });
 
   it('leaves a standing realm untouched', () => {
-    const r = { ...empty(), soldiers: 1 };
+    const r = { ...empty(), idle: 1 };
     expect(markFallen(r)).toBe(r);
   });
 
@@ -116,7 +112,7 @@ describe('markFallen', () => {
   it('writes the line into a full Chronicle, dropping the oldest', () => {
     const full = Array.from({ length: CHRONICLE_MAX }, (_, i) => ({
       year: 1,
-      kind: 'battles' as const,
+      kind: 'events' as const,
       text: `Old line ${i}.`,
     }));
     const next = markFallen({ ...empty(), chronicle: full });
@@ -126,8 +122,8 @@ describe('markFallen', () => {
 });
 
 describe('tick on a fallen realm', () => {
-  it('stands still: no clock, growth, raids or events, only the one line', () => {
-    const start = { ...empty(), stores: { food: 200, wood: 0, iron: 0, gold: 0, weapons: 0 } };
+  it('stands still: no clock, growth or events, only the one line', () => {
+    const start = { ...empty(), stores: { food: 200, wood: 0, iron: 0 } };
     let r = start;
     for (let i = 0; i < 1000; i++) r = tick(r, STEP);
     expect(r.time).toBe(0);
@@ -152,25 +148,6 @@ describe('tick on a fallen realm', () => {
     for (let i = 0; i < 100 / STEP; i++) stepped = tick(stepped, STEP);
     expect(fallenLines(stepped)).toHaveLength(1);
     expect(stepped.time).toBe(4);
-  });
-
-  it("isn't reached while soldiers are left, though the peasants are gone", () => {
-    // Soldiers are lost last to hunger (§4); while any is left the realm stands.
-    const r: Realm = {
-      ...empty(),
-      soldiers: 3,
-      stores: { food: 0, wood: 0, iron: 0, gold: 1000, weapons: 0 },
-    };
-    let next = r;
-    const seen: number[] = [];
-    while (!isFallen(next) && next.time < 600) {
-      next = tick(next, STEP);
-      if (next.soldiers > 0) expect(fallenLines(next)).toEqual([]);
-      seen.push(next.soldiers);
-    }
-    expect(seen).toContain(1);
-    expect(isFallen(next)).toBe(true);
-    expect(fallenLines(next)).toHaveLength(1);
   });
 });
 

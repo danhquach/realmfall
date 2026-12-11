@@ -9,7 +9,6 @@ export function addStore(realm: Realm, k: Resource, amount: number): number {
 
 interface StorehouseLevel {
   caps: Record<Resource, number>;
-  safe: Record<Resource, number>;
   /** What it costs to reach this level from the one below. */
   cost: Cost;
 }
@@ -17,31 +16,27 @@ interface StorehouseLevel {
 /** Storehouse levels 0–3 (docs/design.md §5). */
 export const STOREHOUSE: readonly StorehouseLevel[] = [
   {
-    caps: { food: 200, wood: 200, iron: 50, gold: 150, weapons: 20 },
-    safe: { food: 0, wood: 0, iron: 0, gold: 0, weapons: 0 },
+    caps: { food: 200, wood: 200, iron: 50 },
     cost: {},
   },
   {
-    caps: { food: 500, wood: 600, iron: 120, gold: 400, weapons: 60 },
-    safe: { food: 50, wood: 60, iron: 12, gold: 40, weapons: 0 },
+    caps: { food: 500, wood: 600, iron: 120 },
     cost: { wood: 60 },
   },
   {
-    caps: { food: 1500, wood: 2000, iron: 400, gold: 1200, weapons: 200 },
-    safe: { food: 200, wood: 250, iron: 50, gold: 150, weapons: 0 },
+    caps: { food: 1500, wood: 2000, iron: 400 },
     cost: { wood: 200, iron: 30 },
   },
   {
-    caps: { food: 5000, wood: 6000, iron: 1200, gold: 4000, weapons: 600 },
-    safe: { food: 750, wood: 900, iron: 180, gold: 600, weapons: 0 },
-    cost: { wood: 600, iron: 120, gold: 100 },
+    caps: { food: 5000, wood: 6000, iron: 1200 },
+    cost: { wood: 600, iron: 120 },
   },
 ];
 
 /** Highest Storehouse level: far past any reachable one, and caps stay finite up to ~640. */
 export const STOREHOUSE_MAX = 500;
 
-/** Each level past the table multiplies the previous one's caps, safe amounts and cost by this. */
+/** Each level past the table multiplies the previous one's caps and cost by this. */
 export const STOREHOUSE_GROWTH = 3;
 
 function scale<T extends Cost>(amounts: T, by: number): T {
@@ -50,23 +45,18 @@ function scale<T extends Cost>(amounts: T, by: number): T {
   return out as T;
 }
 
-/** Caps, safe amounts and upgrade cost of Storehouse `level`; past level 3 each step is ×3. */
+/** Caps and upgrade cost of Storehouse `level`; past level 3 each step is ×3. */
 export function storehouseLevel(level: number): StorehouseLevel {
   const top = STOREHOUSE.length - 1;
   if (level <= top) return STOREHOUSE[level]!;
   const base = STOREHOUSE[top]!;
   const by = STOREHOUSE_GROWTH ** (level - top);
-  return { caps: scale(base.caps, by), safe: scale(base.safe, by), cost: scale(base.cost, by) };
+  return { caps: scale(base.caps, by), cost: scale(base.cost, by) };
 }
 
 /** The most each store can hold (§3). */
 export function storeCaps(realm: Realm): Record<Resource, number> {
   return storehouseLevel(realm.storehouse).caps;
-}
-
-/** How much of each store a raid can't take (§5, §7). */
-export function safeAmounts(realm: Realm): Record<Resource, number> {
-  return storehouseLevel(realm.storehouse).safe;
 }
 
 /** True when every store holds at least its share of `cost`. */

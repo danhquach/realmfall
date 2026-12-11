@@ -4,10 +4,10 @@ import { type Construction, type Cost, type Order, type Realm, RESOURCES } from 
 import { PEOPLE, population, shortfall } from './people.ts';
 import { addStore, canAfford, pay, STOREHOUSE_MAX, storehouseLevel } from './stores.ts';
 
-/** Top level of Huts, Markets and Forges (§5). */
+/** Top level of Huts (§5). */
 export const UPGRADE_MAX = 5;
 
-/** Each level past 1 adds this share of a Hut's, Market's or Forge's level-1 effect (§5). */
+/** Each level past 1 adds this share of a Hut's level-1 effect (§5). */
 export const UPGRADE_STEP = 0.5;
 
 /** The effect multiplier of a kind at `level`: 1 at level 1, +50% per level after. */
@@ -35,9 +35,6 @@ interface ConstructionInfo {
 /**
  * The building table of docs/design.md §5. The Storehouse's cost comes from its
  * level table instead (storehouseLevel()).
- *
- * TODO(#85 Scouting levels and facts): each Defence tower level allows one more
- * scout level; the tower can be built now but has no effect until then.
  */
 export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   hut: {
@@ -52,84 +49,14 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   },
   hutLevel: {
     name: 'Huts',
-    // Level 2 costs 150 wood and 50 gold; each level after costs 2× the last.
-    cost: { wood: 75, gold: 25 },
+    // Level 2 costs 150 wood; each level after costs 2× the last.
+    cost: { wood: 75 },
     costGrowth: 2,
     work: 30,
     workGrowth: 2,
     max: UPGRADE_MAX,
     levelled: true,
     needs: [{ building: 'hut', level: 1 }],
-  },
-  market: {
-    name: 'Market',
-    cost: { wood: 40, gold: 30 },
-    costGrowth: 1,
-    work: 40,
-    workGrowth: 1,
-    max: Infinity,
-    levelled: false,
-    needs: [{ building: 'storehouse', level: 1 }],
-  },
-  marketLevel: {
-    name: 'Markets',
-    cost: { wood: 100, gold: 75 },
-    costGrowth: 2,
-    work: 40,
-    workGrowth: 2,
-    max: UPGRADE_MAX,
-    levelled: true,
-    needs: [{ building: 'market', level: 1 }],
-  },
-  barracks: {
-    name: 'Barracks',
-    cost: { wood: 50, gold: 20 },
-    costGrowth: 1,
-    work: 40,
-    workGrowth: 1,
-    max: 1,
-    levelled: false,
-    needs: [{ people: 15 }],
-  },
-  forge: {
-    name: 'Forge',
-    cost: { wood: 60, iron: 20 },
-    costGrowth: 1,
-    work: 60,
-    workGrowth: 1,
-    max: Infinity,
-    levelled: false,
-    needs: [{ building: 'barracks', level: 1 }],
-  },
-  forgeLevel: {
-    name: 'Forges',
-    cost: { wood: 75, iron: 30 },
-    costGrowth: 2,
-    work: 40,
-    workGrowth: 2,
-    max: UPGRADE_MAX,
-    levelled: true,
-    needs: [{ building: 'forge', level: 1 }],
-  },
-  wall: {
-    name: 'Wall',
-    cost: { wood: 50, iron: 15 },
-    costGrowth: 2,
-    work: 40,
-    workGrowth: 2,
-    max: 5,
-    levelled: true,
-    needs: [{ building: 'barracks', level: 1 }],
-  },
-  tower: {
-    name: 'Defence tower',
-    cost: { wood: 40, gold: 20 },
-    costGrowth: 2,
-    work: 40,
-    workGrowth: 2,
-    max: 3,
-    levelled: true,
-    needs: [{ building: 'wall', level: 1 }],
   },
   storehouse: {
     name: 'Storehouse',
@@ -146,11 +73,8 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
 /** Orders the construction queue holds at most (§5). */
 export const QUEUE_MAX = 5;
 
-/** Most Huts, Markets or Forges one order builds (§5). */
+/** Most Huts one order builds (§5). */
 export const BUILD_MAX = 10;
-
-/** Capital defence against raids per Wall level (§7). */
-export const WALL_BONUS = 0.2;
 
 /** How many of `c` are built, or its level. */
 export function built(realm: Realm, c: Construction): number {
@@ -211,7 +135,7 @@ function needMet(realm: Realm, need: Need): boolean {
     : built(realm, need.building) >= need.level;
 }
 
-/** "15 people", "Barracks" or "Wall level 1", for "Needs: …" (§5). */
+/** "15 people", "Hut" or "Storehouse level 1", for "Needs: …" (§5). */
 export function needText(need: Need): string {
   if ('people' in need) return `${need.people} people`;
   const { name, levelled } = CONSTRUCTION_INFO[need.building];
@@ -229,7 +153,7 @@ export function atMax(realm: Realm, c: Construction): boolean {
 }
 
 /**
- * "a Hut", "3 Huts" or "Wall level 2": an order of `count` × `c`, or the one
+ * "a Hut", "3 Huts" or "Storehouse level 2": an order of `count` × `c`, or the one
  * that raises `c` to level `n`.
  */
 function orderLabel(c: Construction, n: number, count = 1, article = 'a '): string {
@@ -315,7 +239,7 @@ export function timeLeft(realm: Realm): number[] | null {
 
 /** One queue row for the build panel (§5). */
 export interface OrderView {
-  /** "Hut", "3 Huts" or "Wall level 2". */
+  /** "Hut", "3 Huts" or "Storehouse level 2". */
   label: string;
   done: number;
   work: number;
@@ -351,9 +275,7 @@ function finishOrder(realm: Realm): Realm {
     );
   const next = { ...realm, queue, buildings: { ...realm.buildings, [c]: n } };
   const { name, levelled } = CONSTRUCTION_INFO[c];
-  const text = levelled
-    ? `Raised ${c === 'wall' || c === 'tower' ? 'the ' : ''}${name} to level ${n}.`
-    : `Built ${orderLabel(c, n, count)}.`;
+  const text = levelled ? `Raised ${name} to level ${n}.` : `Built ${orderLabel(c, n, count)}.`;
   return chronicle(next, 'buildings', text);
 }
 
@@ -378,9 +300,9 @@ export function construct(realm: Realm, work: number): Realm {
   return next;
 }
 
-/** Housing (§4, §5): base + each Hut's housing at the Huts level (rounded down) + annexed. */
+/** Housing (§4, §5): base + each Hut's housing at the Huts level (rounded down). */
 export function housingCap(realm: Realm): number {
   const { hut, hutLevel } = realm.buildings;
   const huts = Math.floor(hut * PEOPLE.hutHousing * upgradeBonus(hutLevel));
-  return PEOPLE.baseHousing + huts + realm.annexedHousing;
+  return PEOPLE.baseHousing + huts;
 }

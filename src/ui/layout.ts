@@ -3,9 +3,6 @@ import { el } from './dom.ts';
 
 const TAB_NAMES: Record<Tab, string> = {
   build: 'Build',
-  army: 'Army',
-  rivals: 'Rivals',
-  traits: 'Traits',
   chronicle: 'Chronicle',
 };
 

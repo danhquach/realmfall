@@ -1,17 +1,10 @@
-import {
-  MILESTONES,
-  challengeText,
-  milestoneProgress,
-  nextGoal,
-  type Realm,
-} from '../core/realm.ts';
+import { MILESTONES, milestoneProgress, nextGoal, type Realm } from '../core/realm.ts';
 import { el, panel, setText } from './dom.ts';
 
 /**
- * Builds the Goals panel (docs/design.md §9) inside `panels` once,
- * and returns the function that refreshes it from a realm: the "Next" hint,
- * every milestone with its progress or ✓, and the challenge line shared with
- * the Traits panel.
+ * Builds the Goals panel (docs/design.md §10) inside `panels` once,
+ * and returns the function that refreshes it from a realm: the "Next" hint
+ * and every milestone with its progress or ✓.
  */
 export function mountGoalsPanel(panels: HTMLElement): (realm: Realm) => void {
   const section = panel('Goals');
@@ -25,15 +18,8 @@ export function mountGoalsPanel(panels: HTMLElement): (realm: Realm) => void {
     milestoneList.append(li);
     return li;
   });
-  const challengeLine = el('p');
 
-  section.append(
-    next,
-    el('h3', undefined, 'Milestones'),
-    milestoneList,
-    el('h3', undefined, 'Challenge'),
-    challengeLine,
-  );
+  section.append(next, el('h3', undefined, 'Milestones'), milestoneList);
   panels.append(section);
 
   return (realm) => {
@@ -41,6 +27,5 @@ export function mountGoalsPanel(panels: HTMLElement): (realm: Realm) => void {
     milestoneProgress(realm).forEach((p, i) => {
       setText(rows[i]!, `${p.goal}: ${p.reached ? '✓ reached' : `${p.count} / ${p.target}`}`);
     });
-    setText(challengeLine, challengeText(realm));
   };
 }

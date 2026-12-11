@@ -72,7 +72,7 @@ export function startGame({ store, now, newSeed }: GameDeps): Game {
     act(change) {
       if (isFallen(realm)) return;
       realm = change(realm);
-      // Save each action at once, so a reload can't undo a lost battle.
+      // Save each action at once, so a reload can't undo an order.
       save();
     },
     frame(real, speed) {
