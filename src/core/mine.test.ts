@@ -47,7 +47,7 @@ import {
   type Realm,
 } from './realm.ts';
 
-const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 };
+const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 };
 const ALL_REFUSED = Object.fromEntries(
   CONSTRUCTIONS.map((c) => [c, Infinity]),
 ) as Realm['refusedUntil'];
@@ -77,7 +77,7 @@ function works(
     jobs: NOBODY,
     mood: 60,
     stores: { grain: 300, flour: 0, wood: 0, ore: 0, tools: 0, ...stores },
-    buildings: { house: 0, farm: 8, camp: 0, mill: 0, mine: 0, blacksmith: 0, ...built },
+    buildings: { house: 0, farm: 8, camp: 0, mill: 0, mine: 0, blacksmith: 0, tavern: 0, ...built },
     refusedUntil: ALL_REFUSED,
     chronicle: [],
     ...fields,
@@ -467,7 +467,7 @@ describe('smiths (§3, §4, §5)', () => {
 
 describe('tools (§5)', () => {
   it('equip one worker per whole tool, millers and farmers first, builders, woodcutters, smiths, then miners', () => {
-    const jobs = { farmer: 4, miller: 2, woodcutter: 2, miner: 3, smith: 1, builder: 3 };
+    const jobs = { farmer: 4, miller: 2, woodcutter: 2, miner: 3, smith: 1, keeper: 0, builder: 3 };
     const at = (tools: number) => equip(tools, jobs);
     expect(at(0)).toEqual(NOBODY);
     expect(at(1)).toEqual({ ...NOBODY, miller: 1 });
@@ -476,7 +476,14 @@ describe('tools (§5)', () => {
     expect(at(6)).toEqual({ ...NOBODY, miller: 2, farmer: 4 });
     expect(at(9)).toEqual({ ...NOBODY, miller: 2, farmer: 4, builder: 3 });
     expect(at(11)).toEqual({ ...NOBODY, miller: 2, farmer: 4, builder: 3, woodcutter: 2 });
-    expect(at(12)).toEqual({ miller: 2, farmer: 4, builder: 3, woodcutter: 2, smith: 1, miner: 0 });
+    expect(at(12)).toEqual({
+      ...NOBODY,
+      miller: 2,
+      farmer: 4,
+      builder: 3,
+      woodcutter: 2,
+      smith: 1,
+    });
     expect(at(100)).toEqual(jobs);
   });
 

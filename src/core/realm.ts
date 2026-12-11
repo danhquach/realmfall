@@ -38,7 +38,15 @@ import { reachMilestones } from './goals.ts';
 import { type Realm, RESOURCES, YEAR_SECONDS } from './model.ts';
 import { growthSpeed, MOOD } from './mood.ts';
 import { updateMood } from './moodTerms.ts';
-import { loseOne, PEOPLE, population, rates, shortfall, sortJobs } from './people.ts';
+import {
+  decideTaverns,
+  loseOne,
+  PEOPLE,
+  population,
+  rates,
+  shortfall,
+  sortJobs,
+} from './people.ts';
 import { storeCaps } from './stores.ts';
 
 /** The starting state (docs/design.md §3), its 10 people already sorted into places (§4). */
@@ -50,19 +58,30 @@ export function createRealm(seed: number): Realm {
     year: 1,
     stores: { grain: 100, flour: 0, wood: 60, ore: 0, tools: 0 },
     idle: 10,
-    jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 },
+    jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 },
     growth: 0,
     hunger: 0,
     mood: MOOD.start,
     unrest: 0,
-    buildings: { house: 3, farm: 2, camp: 1, mill: 0, mine: 0, blacksmith: 0 },
+    buildings: { house: 3, farm: 2, camp: 1, mill: 0, mine: 0, blacksmith: 0, tavern: 0 },
     storehouse: 0,
     queue: [],
     // Set by the everySecond() call below to the grain and flour in store.
     foodBefore: 0,
     petitions: [],
-    refusedUntil: { house: 0, farm: 0, camp: 0, mill: 0, mine: 0, blacksmith: 0, storehouse: 0 },
+    refusedUntil: {
+      house: 0,
+      farm: 0,
+      camp: 0,
+      mill: 0,
+      mine: 0,
+      blacksmith: 0,
+      tavern: 0,
+      storehouse: 0,
+    },
     atCap: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
+    lowMood: 0,
+    tavernSupply: { flour: 0, grain: 0 },
     milestones: [],
     chronicle: [],
   });
@@ -73,11 +92,11 @@ export function createRealm(seed: number): Realm {
  * petitions move and open (§8; while `away` only the counts move, §11); people
  * queue their own basic buildings (§6); the first site says if it waits for its cost (§6); people
  * re-sort into places, builders only while a site is being worked or can
- * start (§4); and grain plus flour is noted to tell next second whether food fell.
+ * start (§4); the Taverns to supply this second are decided from the stores (§7); and grain plus flour is noted to tell next second whether food fell.
  */
 export function everySecond(realm: Realm, away = false): Realm {
   const next = siteWaits(peopleBuild(petitionsEverySecond(realm, away)));
-  const sorted = sortJobs(next, activeSite(next) >= 0);
+  const sorted = decideTaverns(sortJobs(next, activeSite(next) >= 0));
   return { ...sorted, foodBefore: sorted.stores.grain + sorted.stores.flour };
 }
 

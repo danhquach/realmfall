@@ -101,7 +101,7 @@ being worked (§6).
 Once a second people re-sort into places in this order, food first. Each step
 takes from the people the earlier steps left over:
 
-1. **Millers:** mill places, up to the number needed to make flour for everyone and the Taverns (⌈(population ÷ 6 + Tavern flour) ÷ miller output⌉). Only as many millers m are taken as the farmers can feed: the largest m up to that number such that m × miller grain ≤ min(farmers needed for m millers, farm places, population − m) × farmer output, so a Mill never takes the people who would grow its grain (flour is worth 3 food, so millers are always worth it while farmers can feed them). No food store is read, so the sort doesn't change as grain and flour fill and empty; only whole tools in store (which change output, §5) move it.
+1. **Millers:** mill places, up to the number needed to make flour for everyone and the Taverns (⌈(population ÷ 6 + Tavern flour) ÷ miller output⌉). Every Tavern standing counts for its 0.2 flour/s, whether or not its keeper's place is filled yet (keepers are sorted after the millers, so the sort cannot depend on its own result). Only as many millers m are taken as the farmers can feed: the largest m up to that number such that m × miller grain ≤ min(farmers needed for m millers, farm places, population − m) × farmer output, so a Mill never takes the people who would grow its grain (flour is worth 3 food, so millers are always worth it while farmers can feed them). No food store is read, so the sort doesn't change as grain and flour fill and empty; only whole tools in store (which change output, §5) move it.
 2. **Farmers:** enough to grow 1.1 × the grain needed this second (grain eaten
    after flour, grain the millers grind, grain the Taverns use), up to the
    farm places.
@@ -198,7 +198,8 @@ when the level is built.
   in the sort order of §4 *Jobs* (millers and farmers first); idle people
   get none.
 - A worker with a tool works **+50%** faster: farmers, woodcutters, millers,
-  miners, smiths and builders.
+  miners, smiths and builders. Tavern keepers get no tool: a Tavern's service
+  doesn't depend on its keeper's speed, so a tool would do nothing for it.
 - **Wear:** every tool in use wears out after 10 years in use: the store
   loses (tools in use ÷ 80) per second.
 - A smith makes one tool every 5 s from 1 ore and 1 wood, and stops while
@@ -206,7 +207,8 @@ when the level is built.
   ore and wood that exist (the store plus what is dug and cut that second), and
   with the tools store full it makes just the tools that wear out.
 - The People panel shows, under the People line, how many workers have tools
-  ("12 of 30 workers have tools"): the whole tools in store, up to the workers.
+  ("12 of 30 workers have tools"): the whole tools in store, up to the workers
+  (Tavern keepers are not counted).
 
 ## 6. Building
 
@@ -261,6 +263,18 @@ keeper's place is filled and it is supplied: it uses 0.2 flour/s, or 0.6
 grain/s when there is no flour, taken after eating. An unsupplied Tavern
 serves no one.
 
+Each second a Tavern reads its food after the people have eaten and after the
+millers have taken their grain, from what exists that second: the store plus
+what is made, less what people eat. Supply is decided once a second, right after
+the job sort, from the stores at the start of that second, and every step of the
+second uses and serves by that one decision (a Tavern fed at the start of a
+second stays fed to its end, and the result doesn't depend on how the second is
+split into steps). Use is still limited to what is in store, which never goes
+below 0. Taverns are supplied one whole Tavern at a time: first by flour
+(0.2 each, from the flour left), then the rest by grain (0.6 each, from the
+grain left), and a Tavern that gets neither is unsupplied. Neither store goes
+below 0. The Mills grind that flour too, even at the flour cap.
+
 **Bands:**
 
 | Band | Mood | Growth | Work speed | Other |
@@ -303,6 +317,11 @@ How long a store has sat at its cap is counted once a second, up to a year, and
 starts over when the store drops below its cap. The count keeps running while
 you are away (§11), so a shortage that held through the absence can open its
 petition at the first check after you return.
+
+How long mood has been under 50 is counted the same way, once a second up to a
+year, and starts over at 50 or more. Unlike the store counts it waits while
+you are away: mood is held then (§11), so no time under 50 has passed, and
+the count neither grows nor resets until you are back.
 
 ### No duplicates
 
@@ -401,7 +420,8 @@ The economy idles, decisions wait. While you're away the village only grows.
   - mood is held at its value when you left: no band changes and no one
     leaves from mood while away;
   - no petition opens; open petitions keep their backers and add no
-    waiting penalty;
+    waiting penalty; the count of seconds mood has been under 50 (§8) stops
+    where it was;
   - hunger departures: no one leaves from hunger and the realm can't fall,
     though a shortfall still slows work and stops growth;
   - Plague and Festival.

@@ -22,7 +22,16 @@ import {
   RESOURCES,
   YEAR_SECONDS,
 } from './model.ts';
-import { MILL_COVERS, PLACES, places, population, toolsInUse, workers } from './people.ts';
+import {
+  MILL_COVERS,
+  PLACES,
+  places,
+  population,
+  TAVERN,
+  tavernShare,
+  toolsInUse,
+  toolUsers,
+} from './people.ts';
 import { acceptPetition, backerShare, PETITION, refuseCost } from './refusal.ts';
 import { storehouseLevel, storeCaps, withinCaps } from './stores.ts';
 import { TOOLS } from './tools.ts';
@@ -39,9 +48,6 @@ interface PetitionRule {
  * The petition table of docs/design.md §8, keyed by building. A building can be
  * petitioned for exactly when it has an entry; each later ticket that adds a
  * building adds its rule here.
- *
- * TODO(#110 Storehouse and Tavern): Tavern — mood under 50 for a whole year and the Taverns
- * serve fewer than everyone (§8); needs a mood-under-50 year tracker like atCap.
  */
 export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
   mill: {
@@ -63,10 +69,16 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
     // Workers go without tools while the smiths keep none in store and have no empty place (§8).
     shortage: (realm) =>
       realm.buildings.mine >= 1 &&
-      workers(realm) - toolsInUse(realm) >= TOOLS.petitionToolless &&
+      toolUsers(realm) - toolsInUse(realm) >= TOOLS.petitionToolless &&
       realm.stores.tools < TOOLS.petitionStoreUnder &&
       realm.jobs.smith >= places(realm, 'smith'),
     gives: () => `Smiths make tools from ore and wood (${PLACES.blacksmith} smith place)`,
+  },
+  tavern: {
+    // Mood has sat under 50 for a year and some people are not served by a supplied Tavern (§8).
+    shortage: (realm) => realm.lowMood >= YEAR_SECONDS && tavernShare(realm) < 1,
+    gives: () =>
+      `Mood for up to ${TAVERN.serves} people while supplied with food (${PLACES.tavern} keeper place)`,
   },
   storehouse: {
     // Grain and flour don't count: spare farmers fill them anyway (§8).
@@ -108,6 +120,16 @@ function trackCaps(realm: Realm): Realm {
   for (const k of RESOURCES)
     atCap[k] = realm.stores[k] >= caps[k] ? Math.min(YEAR_SECONDS, realm.atCap[k] + 1) : 0;
   return { ...realm, atCap };
+}
+
+/**
+ * Counts the whole seconds mood has been under 50, up to a year (§8); at 50 or more it starts
+ * over. Checked once a second, but not while away: mood is held then (§11), so no time under 50
+ * has been lived, and the count waits for the player like the petitions do.
+ */
+function trackMood(realm: Realm): Realm {
+  const low = realm.mood < PETITION.lowMood;
+  return { ...realm, lowMood: low ? Math.min(YEAR_SECONDS, realm.lowMood + 1) : 0 };
 }
 
 /**
@@ -167,13 +189,13 @@ function openPetitions(realm: Realm): Realm {
 }
 
 /**
- * The petitions' part of the once-a-second checks (§8): the at-cap counts,
- * then backers move, then new petitions open. While `away` (§11) only the
- * counts move: no petition opens, and open ones keep their backers.
+ * The petitions' part of the once-a-second checks (§8): the counts (stores at their cap, mood
+ * under 50), then backers move, then new petitions open. While `away` (§11) only the store
+ * counts move: no petition opens, open ones keep their backers, and the mood count waits.
  */
 export function petitionsEverySecond(realm: Realm, away = false): Realm {
   const counted = trackCaps(realm);
-  return away ? counted : openPetitions(moveBackers(counted));
+  return away ? counted : openPetitions(moveBackers(trackMood(counted)));
 }
 
 /** Mood's target is lowered by 20 × backer share for each open petition (§7), reason "<Building> petition waiting". */

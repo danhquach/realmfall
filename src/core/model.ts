@@ -5,16 +5,23 @@ export const RESOURCES = ['grain', 'flour', 'wood', 'ore', 'tools'] as const;
 export type Resource = (typeof RESOURCES)[number];
 
 /**
- * Jobs people choose for themselves (docs/design.md §4); builders do the construction work of §6.
- *
- * TODO(#110 Storehouse and Tavern): add the Tavern keeper, sorted before smiths and miners (§4 Jobs step 5).
+ * Jobs people choose for themselves (docs/design.md §4); builders do the construction work of §6,
+ * and a Tavern's keeper (§5) fills its Tavern's place.
  */
-export const JOBS = ['farmer', 'miller', 'woodcutter', 'miner', 'smith', 'builder'] as const;
+export const JOBS = [
+  'farmer',
+  'miller',
+  'woodcutter',
+  'miner',
+  'smith',
+  'keeper',
+  'builder',
+] as const;
 
 export type Job = (typeof JOBS)[number];
 
-/** Buildings and how many of each stand (docs/design.md §5): House, Farm, Woodcutter's camp, Mill, Mine and Blacksmith. */
-export const BUILDINGS = ['house', 'farm', 'camp', 'mill', 'mine', 'blacksmith'] as const;
+/** Buildings and how many of each stand (docs/design.md §5): House, Farm, Woodcutter's camp, Mill, Mine, Blacksmith and Tavern. */
+export const BUILDINGS = ['house', 'farm', 'camp', 'mill', 'mine', 'blacksmith', 'tavern'] as const;
 
 export type Building = (typeof BUILDINGS)[number];
 
@@ -122,6 +129,10 @@ export interface Realm {
   refusedUntil: Record<Construction, number>;
   /** Whole seconds each store has sat at its cap, up to a year, 0 below it (§8). */
   atCap: Record<Resource, number>;
+  /** Taverns supplied with flour and with grain for this second, decided once a second (§7); at most the Taverns with a keeper. */
+  tavernSupply: { flour: number; grain: number };
+  /** Whole seconds mood has been under 50, up to a year, 0 at 50 or more; it waits while away (§8, §11). */
+  lowMood: number;
   /** Milestones already reached. */
   milestones: Milestone[];
   chronicle: ChronicleEntry[];

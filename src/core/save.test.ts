@@ -5,7 +5,10 @@ import {
   RESOURCES,
   cancelOrder,
   createRealm,
+  everySecond,
   grant,
+  isFallen,
+  moodTarget,
   order,
   petitionView,
   population,
@@ -36,9 +39,9 @@ function played(): Realm {
   // smaller village so places stay known: 2 Farms hold 6 farmers, 1 camp 2.
   realm = {
     ...realm,
-    buildings: { house: 40, farm: 2, camp: 1, mill: 0, mine: 0, blacksmith: 0 },
+    buildings: { house: 40, farm: 2, camp: 1, mill: 0, mine: 0, blacksmith: 0, tavern: 0 },
     idle: 20,
-    jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 },
+    jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 },
     stores: { ...realm.stores, grain: 3000, wood: 2000, ore: 200 },
   };
   // Fed, so the first order is part-way done at save time. Each command goes to the front (§9),
@@ -134,7 +137,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(12);
+    expect(SAVE_VERSION).toBe(13);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -232,6 +235,7 @@ describe('save round trip', () => {
       'house',
       'mill',
       'mine',
+      'tavern',
     ]);
   });
 });
@@ -374,7 +378,7 @@ describe('parse rejects bad saves', () => {
     [['buildings', 'house'], 2.5],
     ['buildings', { house: 3 }], // no Farm or camp
     ['buildings', { house: 3, farm: 2, mill: 0 }], // no camp
-    ['buildings', { farm: 2, camp: 1, mill: 0, mine: 0, blacksmith: 0 }], // no House
+    ['buildings', { farm: 2, camp: 1, mill: 0, mine: 0, blacksmith: 0, tavern: 0 }], // no House
     ['buildings', { house: 3, farm: 2, camp: 1, mill: 0, hut: 0 }], // a removed building
     // More workers than a workplace has places (§4): 2 Farms hold 6, 1 camp 2, no Mine.
     [['jobs', 'farmer'], 7], // 6 is the most that loads
@@ -712,7 +716,7 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
 
   it('loads miners up to 3 per Mine and smiths up to 1 per Blacksmith', () => {
     const loaded = parse(withWorks(2, 6, 3, 3))!;
-    expect(loaded.buildings).toMatchObject({ mine: 2, blacksmith: 3 });
+    expect(loaded.buildings).toMatchObject({ mine: 2, blacksmith: 3, tavern: 0 });
     expect(loaded.jobs).toMatchObject({ miner: 6, smith: 3 });
     expect(parse(serialize(loaded))).toEqual(loaded);
   });
@@ -751,7 +755,7 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
   it('rejects an unknown key beside the new buildings and jobs', () => {
     for (const field of ['buildings', 'jobs']) {
       const save = saved();
-      (save.realm[field] as Record<string, unknown>).tavern = 1;
+      (save.realm[field] as Record<string, unknown>).brewery = 1;
       expect(parse(JSON.stringify(save))).toBeNull();
     }
   });
@@ -964,7 +968,15 @@ describe('construction queue in a save', () => {
     const save = saved();
     Object.assign(save.realm, {
       queue: Array(QUEUE_MAX).fill(big),
-      jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: SAVE_LIMITS.count },
+      jobs: {
+        farmer: 0,
+        miller: 0,
+        woodcutter: 0,
+        miner: 0,
+        smith: 0,
+        keeper: 0,
+        builder: SAVE_LIMITS.count,
+      },
     });
     const realm = parse(JSON.stringify(save))!;
     const start = performance.now();
@@ -979,7 +991,15 @@ describe('levels and build counts in a save', () => {
   it('plays a save with every count and level at its limit without freezing', () => {
     const most = SAVE_LIMITS.count;
     const loaded = parse(
-      withQueue([], { house: most, farm: most, camp: most, mill: 0, mine: 0, blacksmith: 0 }),
+      withQueue([], {
+        house: most,
+        farm: most,
+        camp: most,
+        mill: 0,
+        mine: 0,
+        blacksmith: 0,
+        tavern: 0,
+      }),
     )!;
     expect(loaded).not.toBeNull();
     const later = advance(loaded, 600).realm;
@@ -1314,6 +1334,10 @@ describe('petitions in a save (§8)', () => {
     [['refusedUntil', 'mill']],
     [['refusedUntil', 'mine']],
     [['refusedUntil', 'blacksmith']],
+    [['refusedUntil', 'tavern']],
+    [['lowMood']],
+    [['jobs', 'keeper']],
+    [['buildings', 'tavern']],
     [['atCap', 'wood']],
     [['petitions', 0, 'building']],
     [['petitions', 0, 'backers']],
@@ -1510,5 +1534,194 @@ describe('petitions in a save (§8)', () => {
   it('rejects a save of the version before petitions', () => {
     const save = saved(petitioned());
     expect(parse(JSON.stringify({ ...save, version: SAVE_VERSION - 1 }))).toBeNull();
+  });
+});
+
+describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5, §8)', () => {
+  /** The played save with `taverns` Taverns and `keepers` keepers. */
+  const withTaverns = (taverns: unknown, keepers: unknown) => {
+    const save = saved();
+    Object.assign(save.realm.buildings as object, { tavern: taverns });
+    Object.assign(save.realm.jobs as object, { keeper: keepers });
+    return JSON.stringify(save);
+  };
+
+  it('loads keepers up to 1 per Tavern', () => {
+    const loaded = parse(withTaverns(3, 3))!;
+    expect(loaded.buildings.tavern).toBe(3);
+    expect(loaded.jobs.keeper).toBe(3);
+    expect(parse(serialize(loaded))).toEqual(loaded);
+    expect(parse(withTaverns(3, 0))).not.toBeNull();
+  });
+
+  it('rejects more keepers than Taverns hold places for', () => {
+    expect(parse(withTaverns(0, 1))).toBeNull();
+    expect(parse(withTaverns(2, 3))).toBeNull();
+  });
+
+  it.each([
+    ['a string', '1'],
+    ['a fraction', 1.5],
+    ['negative', -1],
+    ['null', null],
+    ['Infinity, which reads back as null', Infinity],
+    ['an object', {}],
+    ['an array', [1]],
+    ['a boolean', true],
+    ['beyond the count limit', 1e301],
+  ])('rejects a Tavern or keeper count that is %s', (_, value) => {
+    expect(parse(corrupt(['buildings', 'tavern'], value))).toBeNull();
+    expect(parse(corrupt(['jobs', 'keeper'], value))).toBeNull();
+  });
+
+  it('loads a Tavern petition and a Tavern site, and the Tavern cool-off', () => {
+    const base = parse(withTaverns(1, 1))!;
+    const petitions = [{ building: 'tavern' as const, backers: 4, timer: 2 }];
+    const loaded: Realm = {
+      ...base,
+      petitions,
+      lowMood: 5,
+      refusedUntil: { ...base.refusedUntil, tavern: base.time + PETITION.coolOff },
+    };
+    expect(parse(serialize(loaded))).toEqual(loaded);
+    const queued = order({ ...base, stores: { ...base.stores, wood: 500 } }, 'tavern');
+    expect(queued.queue.map((o) => o.building)).toContain('tavern');
+    expect(parse(serialize(queued))).toEqual(queued);
+  });
+
+  it.each([
+    ['negative', -1],
+    ['more than a year', YEAR_SECONDS + 1],
+    ['fractional', 2.5],
+    ['a string', '3'],
+    ['null', null],
+    ['an object', {}],
+    ['a boolean', true],
+    ['huge', 1e300],
+  ])('rejects a low-mood count that is %s', (_, value) => {
+    expect(parse(corrupt(['lowMood'], value))).toBeNull();
+  });
+
+  it('accepts a low-mood count of 0 and of a whole year', () => {
+    expect(parse(corrupt(['lowMood'], 0))!.lowMood).toBe(0);
+    expect(parse(corrupt(['lowMood'], YEAR_SECONDS))!.lowMood).toBe(YEAR_SECONDS);
+  });
+
+  it('rejects a Tavern cool-off that is negative, non-finite or past 5 years from now', () => {
+    const time = saved().realm.time as number;
+    for (const bad of [-1, null, '5', {}, time + PETITION.coolOff + 1, 1e300])
+      expect(parse(corrupt(['refusedUntil', 'tavern'], bad))).toBeNull();
+    expect(parse(corrupt(['refusedUntil', 'tavern'], time + PETITION.coolOff))).not.toBeNull();
+  });
+
+  it('does not copy __proto__ or unknown keys beside the Tavern fields', () => {
+    for (const field of ['buildings', 'jobs', 'refusedUntil']) {
+      const save = saved();
+      const realm = save.realm as Record<string, unknown>;
+      const json = JSON.stringify(realm[field]).replace('{', '{"__proto__":{"polluted":true},');
+      realm[field] = JSON.parse(json);
+      expect(parse(JSON.stringify(save))).toBeNull();
+    }
+    const raw = serialize(played()).replace(
+      '"lowMood":',
+      '"__proto__":{"polluted":true},"lowMood":',
+    );
+    // Unknown keys on the realm itself are dropped, never copied.
+    const loaded = parse(raw)!;
+    expect(loaded.lowMood).toBe(played().lowMood);
+    expect(Object.keys(loaded)).not.toContain('polluted');
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect((loaded as unknown as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('keeps a huge Tavern and keeper count from breaking the first step', () => {
+    const big = SAVE_LIMITS.count;
+    const loaded = parse(withTaverns(big, big))!;
+    const next = tick(loaded, 0.25);
+    for (const k of Object.keys(next.stores) as (keyof typeof next.stores)[])
+      expect(Number.isFinite(next.stores[k])).toBe(true);
+    expect(Number.isFinite(next.mood)).toBe(true);
+    expect(Number.isFinite(moodTarget(loaded))).toBe(true);
+  });
+
+  /** The save with `taverns` Taverns, `keepers` keepers and the given Tavern supply. */
+  const withSupply = (taverns: number, keepers: number, supply: unknown) => {
+    const save = JSON.parse(withTaverns(taverns, keepers));
+    save.realm.tavernSupply = supply;
+    return JSON.stringify(save);
+  };
+
+  it('loads a Tavern supply within the Taverns, even past the keepers who are left', () => {
+    const loaded = parse(withSupply(3, 3, { flour: 2, grain: 1 }))!;
+    expect(loaded.tavernSupply).toEqual({ flour: 2, grain: 1 });
+    expect(parse(serialize(loaded))).toEqual(loaded);
+    expect(parse(withSupply(3, 2, { flour: 1, grain: 1 }))).not.toBeNull();
+  });
+
+  it.each([
+    ['more than the Taverns', 2, 2, { flour: 2, grain: 1 }],
+    ['with no Taverns', 0, 0, { flour: 1, grain: 0 }],
+    ['negative', 2, 2, { flour: -1, grain: 0 }],
+    ['fractional', 2, 2, { flour: 0.5, grain: 0 }],
+    ['a string', 2, 2, { flour: '1', grain: 0 }],
+    ['null', 2, 2, { flour: null, grain: 0 }],
+    ['huge', 2, 2, { flour: 1e300, grain: 0 }],
+    ['missing grain', 2, 2, { flour: 1 }],
+    ['an unknown key', 2, 2, { flour: 1, grain: 0, wine: 1 }],
+    ['__proto__', 2, 2, JSON.parse('{"__proto__":{"polluted":true},"flour":1,"grain":0}')],
+    ['not an object', 2, 2, 1],
+    ['null itself', 2, 2, null],
+    ['an array', 2, 2, [1, 0]],
+  ])('rejects a Tavern supply that is %s', (_, taverns, keepers, supply) => {
+    expect(parse(withSupply(taverns, keepers, supply))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('round-trips a fallen realm with supplied Taverns and still loads it as fallen', () => {
+    // The last person leaves at a second boundary with the Taverns supplied: the supply is stale.
+    const start: Realm = {
+      ...createRealm(1),
+      idle: 1,
+      jobs: { ...createRealm(1).jobs, farmer: 0, woodcutter: 0 },
+      buildings: { ...createRealm(1).buildings, farm: 0, camp: 0, tavern: 1 },
+      stores: { grain: 300, flour: 0, wood: 0, ore: 0, tools: 0 },
+      mood: 5,
+    };
+    let r = everySecond(start);
+    expect(r.tavernSupply).toEqual({ flour: 0, grain: 1 });
+    for (let i = 0; i < 200 && !isFallen(r); i++) r = tick(r, 0.25);
+    expect(isFallen(r)).toBe(true);
+    expect(r.tavernSupply.flour + r.tavernSupply.grain).toBeGreaterThan(r.jobs.keeper);
+    const loaded = parse(serialize(r));
+    expect(loaded).not.toBeNull();
+    expect(isFallen(loaded!)).toBe(true);
+    expect(loaded).toEqual(r);
+  });
+
+  it('round-trips a state where a keeper left mid-second', () => {
+    const r = createRealm(1);
+    const fed: Realm = {
+      ...r,
+      buildings: { ...r.buildings, tavern: 2 },
+      jobs: { ...r.jobs, keeper: 1 },
+      tavernSupply: { flour: 0, grain: 2 },
+    };
+    expect(parse(serialize(fed))).toEqual(fed);
+  });
+
+  it('rejects a save without a Tavern supply', () => {
+    expect(parse(without(['tavernSupply']))).toBeNull();
+  });
+
+  it('rejects a petition for a building that does not exist', () => {
+    const save = saved();
+    save.realm.petitions = [{ building: 'tavern ', backers: 1, timer: 0 }];
+    expect(parse(JSON.stringify(save))).toBeNull();
+  });
+
+  it('refuses a save of the version before Taverns', () => {
+    const save = saved();
+    save.version = SAVE_VERSION - 1;
+    expect(parse(JSON.stringify(save))).toBeNull();
   });
 });
