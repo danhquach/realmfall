@@ -29,7 +29,8 @@ body {
     Menlo,
     monospace;
 }
-/* One column (docs/design.md §14): at most 720 px wide and centred. The page
+/* Without the window-filling layout below (a window under 480 px tall): one
+   column (docs/design.md §14), at most 720 px wide and centred. The page
    scrolls up and down; nothing scrolls sideways, from 320 px up. */
 .app {
   display: flex;
@@ -39,7 +40,7 @@ body {
   margin: 0 auto;
   padding: 0 16px 16px;
 }
-/* The stores bar stays on screen while the page scrolls. */
+/* The stores bar stays on screen while the page scrolls (short windows). */
 .status {
   position: sticky;
   top: 0;
@@ -328,8 +329,15 @@ h3 {
     height: calc(2 * 1.35em);
   }
 }
-.people-line {
-  min-height: 3em;
+/* Two rows each, whatever the column width: cut short with the full text as a tooltip. */
+.people-line,
+.own-sites {
+  height: 3em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 .note[tabindex='-1']:focus {
   outline: 1px dashed var(--muted);
@@ -411,6 +419,220 @@ h3 {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.own-sites {
-  min-height: 3em;
+
+/* ---- Fit the window (§14) ----
+   The app fills the window and the page doesn't scroll; each area scrolls
+   inside itself. Wide: three columns. Medium: two. Phone: one, with a tab bar. */
+.tabs,
+.badge {
+  display: none;
+}
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.panel-head h2 {
+  margin: 0 0 8px;
+}
+.controls {
+  align-items: center;
+}
+.fold {
+  min-height: 28px;
+  padding: 2px 8px;
+}
+/* Denser panels, so more fits. */
+.app {
+  gap: 8px;
+}
+.panel {
+  padding: 8px 10px;
+}
+.rows li {
+  padding: 2px 0;
+}
+h3 {
+  margin: 8px 0 2px;
+}
+@media (pointer: fine) {
+  button {
+    min-height: 30px;
+    padding: 2px 8px;
+  }
+  .queue li {
+    min-height: 0;
+    height: calc(30px + 4px);
+  }
+}
+/* Touch screens keep 44 px targets. */
+@media (pointer: coarse) {
+  button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .queue li {
+    min-height: 0;
+    height: calc(44px + 4px);
+  }
+}
+@media (pointer: coarse) {
+  .fold,
+  .chronicle-head .fresh {
+    min-height: 44px;
+  }
+}
+/* A queue row never pushes its Cancel button out of a narrow column. */
+.queue li > button {
+  flex: none;
+}
+.queue progress {
+  flex: 0 1 6em;
+  min-width: 2em;
+}
+/* Wheel scrolling passes on from the petition cards to the panel around them. */
+.petitions {
+  overscroll-behavior: auto;
+}
+@media (min-height: 480px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+  .app {
+    box-sizing: border-box;
+    height: 100vh;
+    height: 100dvh;
+    max-width: 1600px;
+    display: grid;
+    gap: 8px 12px;
+    padding-bottom: 8px;
+  }
+  .app > .status {
+    grid-area: bar;
+    position: static;
+  }
+  .actions {
+    grid-area: decide;
+  }
+  .village-area {
+    grid-area: village;
+  }
+  .chronicle-area {
+    grid-area: log;
+  }
+  /* Each area scrolls inside itself; the village is one scroll: banner, work, Goals. */
+  .actions,
+  .village-area {
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+  }
+  .village-area {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .banner {
+    margin: 0;
+    min-height: 0;
+    flex: none;
+  }
+  /* Only a column narrower than the banner (a phone under 345 px) shrinks it below × 1. */
+  .village {
+    max-width: 100%;
+    height: auto !important;
+  }
+  /* The Chronicle pane fills its area; its lines scroll inside it. */
+  .chronicle-area {
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .chronicle-area .chronicle {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .chronicle-area .chronicle-scroll {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+}
+/* Wide: decisions, the village and the Chronicle side by side. */
+@media (min-height: 480px) and (min-width: 1000px) {
+  .app {
+    /* The village column is never narrower than the banner at × 1 (320 px). */
+    grid-template-columns: minmax(0, 1.2fr) minmax(336px, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'bar bar bar'
+      'decide village log';
+  }
+}
+/* Medium: decisions on the left; the village over the Chronicle on the right. */
+@media (min-height: 480px) and (min-width: 700px) and (max-width: 999px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr) minmax(336px, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'bar bar'
+      'decide village'
+      'decide log';
+  }
+}
+/* Phone: one area at a time, picked on the tab bar, with the full height. */
+@media (min-height: 480px) and (max-width: 699px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: 'bar' 'tabs' 'main';
+  }
+  .tabs {
+    grid-area: tabs;
+    display: flex;
+    gap: 6px;
+  }
+  .tabs button {
+    flex: 1;
+  }
+  .tabs button[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .badge:not([hidden]) {
+    display: inline;
+    font-weight: bold;
+  }
+  .app .actions,
+  .app .village-area,
+  .app .chronicle-area {
+    grid-area: main;
+    display: none;
+  }
+  .app[data-tab='build'] .actions {
+    display: block;
+  }
+  .app[data-tab='realm'] .village-area,
+  .app[data-tab='chronicle'] .chronicle-area {
+    display: flex;
+  }
+  /* The status bar is short on a phone: stores in two columns where they fit. */
+  .stores {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+    gap: 0 12px;
+  }
+  @media (max-width: 479px) {
+    .stores {
+      grid-template-columns: auto;
+    }
+  }
 }

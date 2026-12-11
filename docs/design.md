@@ -494,13 +494,31 @@ one by one at high speed.
 
 ## 14. Screen
 
-One column, top to bottom, at most 720 px wide and centred. The page scrolls
-up and down; nothing ever scrolls sideways, from phone width (320 px) to
-desktop.
+The game fits the window: the app fills its height and the page itself
+doesn't scroll (on any window 480 px tall or more); long lists scroll inside
+their panels. Nothing ever scrolls sideways, from phone width (320 px) to
+desktop. The parts below are listed in reading and keyboard order.
+
+There are three areas under the stores bar, each scrolling inside itself:
+**Your decisions**; **the village** (the banner, Goals and the village at
+work, one scroll); and the **Chronicle**.
+
+- **Wide (1000 px and up):** the three areas side by side. The village
+  column is never narrower than the banner at × 1. At most 1600 px wide,
+  centred.
+- **Medium (700 to 999 px):** Your decisions on the left; the village over
+  the Chronicle on the right, half the height each.
+- **Phone (under 700 px):** a tab bar under the stores bar (**Build**,
+  **Realm**, **Chronicle**; Build first) picks the area shown with the full
+  height. The Build tab shows how many petitions wait ("Build 3"), from any
+  tab. Under 345 px the banner shrinks to fit its column.
+- **Density:** tight spacing; Goals fold to the "Next:" line and start
+  folded, so the next goal is always in view. Buttons are at least 44 px on
+  touch screens.
 
 1. **Stores bar:** the realm's name, the year, each good with its cap and
    rate, people with housing, mood with its band and reasons (§7), and the
-   **New game** button. It stays on screen while the page scrolls.
+   **New game** button. It is always on screen.
 2. **Notices:** the New game question and the fallen realm (§4). They float
    over the screen just under the stores bar, so they never push it down.
 3. **Village banner:** the pixel picture of the realm (§15). It has no
@@ -529,8 +547,9 @@ player's pointer or focus.
   has the same lines whatever the petition: "Can be granted now." or the
   reason it can't. A card keeps its petition until it closes, and a new
   petition takes the first free card, so Grant and Refuse never swap
-  petitions under the pointer. A closed card in front of an open one keeps
-  its place, empty.
+  petitions under the pointer. While the pointer or focus is in the list, a
+  closed card in front of an open one keeps its place, empty; once they
+  leave, the gaps close up.
 - Lines cut short on screen keep their full text as a tooltip; on a phone
   the mood line gets two rows instead.
 - The build queue keeps a row for each of its 5 slots; a free slot says so.
