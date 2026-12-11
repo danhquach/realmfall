@@ -115,7 +115,21 @@ describe('stallYear', () => {
     population,
     built,
     mood: 50,
-    stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
+    stores: {
+      grain: 0,
+      flour: 0,
+      wood: 0,
+      ore: 0,
+      tools: 0,
+      gold: 0,
+      spears: 0,
+      bows: 0,
+      crossbows: 0,
+      halberds: 0,
+      swords: 0,
+      shields: 0,
+      armour: 0,
+    },
   });
 
   it('is null while something keeps growing', () => {

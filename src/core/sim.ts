@@ -7,7 +7,7 @@ import {
   orderCost,
   population,
   refuse,
-  RESOURCES,
+  CORE_GOODS,
   type Realm,
   type Resource,
   YEAR_SECONDS,
@@ -115,7 +115,7 @@ export function stallYear(rows: readonly YearRow[]): number | null {
 
 const COLUMNS: { title: string; cell: (r: YearRow) => string }[] = [
   { title: 'Year', cell: (r) => String(r.year) },
-  ...RESOURCES.map((k) => ({
+  ...CORE_GOODS.map((k) => ({
     title: k[0]!.toUpperCase() + k.slice(1),
     cell: (r: YearRow) => String(Math.floor(r.stores[k])),
   })),

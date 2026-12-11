@@ -6,6 +6,8 @@ export * from './chronicle.ts';
 export * from './stores.ts';
 export * from './buildings.ts';
 export * from './tools.ts';
+export * from './units.ts';
+export * from './army.ts';
 export * from './people.ts';
 export * from './fallen.ts';
 export * from './mood.ts';
@@ -34,6 +36,7 @@ import {
 } from './events.ts';
 import { isFallen, markFallen } from './fallen.ts';
 import { petitionsEverySecond } from './petitions.ts';
+import { trainingStep, upkeep, upkeepCharged } from './army.ts';
 import { reachGoals } from './goals.ts';
 import { type Realm, RESOURCES, YEAR_SECONDS } from './model.ts';
 import { growthSpeed, MOOD } from './mood.ts';
@@ -56,14 +59,49 @@ export function createRealm(seed: number): Realm {
     name: 'Hearthmoor',
     time: 0,
     year: 1,
-    stores: { grain: 100, flour: 0, wood: 60, ore: 0, tools: 0 },
+    stores: {
+      grain: 100,
+      flour: 0,
+      wood: 60,
+      ore: 0,
+      tools: 0,
+      gold: 0,
+      spears: 0,
+      bows: 0,
+      crossbows: 0,
+      halberds: 0,
+      swords: 0,
+      shields: 0,
+      armour: 0,
+    },
     idle: 10,
-    jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 },
+    jobs: {
+      farmer: 0,
+      miller: 0,
+      woodcutter: 0,
+      miner: 0,
+      smith: 0,
+      keeper: 0,
+      builder: 0,
+      fletcher: 0,
+      armourer: 0,
+    },
     growth: 0,
     hunger: 0,
     mood: MOOD.start,
     unrest: 0,
-    buildings: { house: 3, farm: 2, camp: 1, mill: 0, mine: 0, blacksmith: 0, tavern: 0 },
+    buildings: {
+      house: 3,
+      farm: 2,
+      camp: 1,
+      mill: 0,
+      mine: 0,
+      blacksmith: 0,
+      tavern: 0,
+      barracks: 0,
+      fletcher: 0,
+      armory: 0,
+    },
     storehouse: 0,
     queue: [],
     // Set by the everySecond() call below to the grain and flour in store.
@@ -77,13 +115,33 @@ export function createRealm(seed: number): Realm {
       mine: 0,
       blacksmith: 0,
       tavern: 0,
+      barracks: 0,
+      fletcher: 0,
+      armory: 0,
       storehouse: 0,
     },
-    atCap: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
+    atCap: {
+      grain: 0,
+      flour: 0,
+      wood: 0,
+      ore: 0,
+      tools: 0,
+      gold: 0,
+      spears: 0,
+      bows: 0,
+      crossbows: 0,
+      halberds: 0,
+      swords: 0,
+      shields: 0,
+      armour: 0,
+    },
     lowMood: 0,
     tavernSupply: { flour: 0, grain: 0 },
     goals: [],
     chronicle: [],
+    army: { spearman: 0, archer: 0, crossbowman: 0, halberdier: 0, swordsman: 0, cavalry: 0 },
+    training: [],
+    unpaid: 0,
   });
 }
 
@@ -140,6 +198,9 @@ export function everySecond(realm: Realm, away = false): Realm {
  *
  * Fallen (§4): once no one is left, the step ends there, the Chronicle gets
  * one "has fallen" line, and every later tick returns the realm unchanged.
+ *
+ * Army (§21): recruits train (also while away), and the upkeep step runs only when
+ * upkeepCharged() says so (not yet: gold has no income until the Market, #154).
  *
  * Away (§11): while `away` is set, the economy runs as above but what needs a
  * decision waits: only good events, at most one per hour away; mood and hunger
@@ -234,6 +295,9 @@ function step(realm: Realm, dt: number, away: Away | null, end = realm.time + dt
     hunger -= PEOPLE.hungerPerLeaver;
   }
 
+  // Recruits train also while away; soldiers draw upkeep and desert only once gold exists (§21).
+  next = trainingStep(next, dt);
+  if (upkeepCharged(next)) next = upkeep(next, dt, away !== null);
   next = updateMood(realm, { ...next, hunger }, dt, away !== null);
   next = construct(next, buildRate(realm) * dt);
   // Years and events run in time order, so each event meets the year of its moment.

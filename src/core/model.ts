@@ -1,8 +1,36 @@
 /** The realm's shape: its stores, jobs, buildings and Chronicle, as plain data (docs/design.md). */
 /** The goods (docs/design.md §3). */
-export const RESOURCES = ['grain', 'flour', 'wood', 'ore', 'tools'] as const;
+export const CORE_GOODS = ['grain', 'flour', 'wood', 'ore', 'tools'] as const;
+
+/** Gold and the weapon goods made by fletchers and armourers (docs/design.md §3, §21). */
+export const ARMS = [
+  'spears',
+  'bows',
+  'crossbows',
+  'halberds',
+  'swords',
+  'shields',
+  'armour',
+] as const;
+
+export const RESOURCES = [...CORE_GOODS, 'gold', ...ARMS] as const;
 
 export type Resource = (typeof RESOURCES)[number];
+
+/** The goods fletchers and armourers make (§21 Making). */
+export type Arms = (typeof ARMS)[number];
+
+/** The unit types (docs/design.md §21 Units), in table order. */
+export const UNITS = [
+  'spearman',
+  'archer',
+  'crossbowman',
+  'halberdier',
+  'swordsman',
+  'cavalry',
+] as const;
+
+export type Unit = (typeof UNITS)[number];
 
 /**
  * Jobs people choose for themselves (docs/design.md §4); builders do the construction work of §6,
@@ -16,12 +44,28 @@ export const JOBS = [
   'smith',
   'keeper',
   'builder',
+  'fletcher',
+  'armourer',
 ] as const;
 
 export type Job = (typeof JOBS)[number];
 
-/** Buildings and how many of each stand (docs/design.md §5): House, Farm, Woodcutter's camp, Mill, Mine, Blacksmith and Tavern. */
-export const BUILDINGS = ['house', 'farm', 'camp', 'mill', 'mine', 'blacksmith', 'tavern'] as const;
+/**
+ * Buildings and how many of each stand (docs/design.md §5): House, Farm, Woodcutter's camp, Mill, Mine,
+ * Blacksmith, Tavern, Barracks, Fletcher and Armory.
+ */
+export const BUILDINGS = [
+  'house',
+  'farm',
+  'camp',
+  'mill',
+  'mine',
+  'blacksmith',
+  'tavern',
+  'barracks',
+  'fletcher',
+  'armory',
+] as const;
 
 export type Building = (typeof BUILDINGS)[number];
 
@@ -108,6 +152,13 @@ export interface ChronicleEntry {
   text: string;
 }
 
+/** A recruit in training (§21): a person who becomes a soldier when `left` runs out. */
+export interface Recruit {
+  unit: Unit;
+  /** Seconds of training left, 0 up to the full training time; counts down only while a Barracks is free for it. */
+  left: number;
+}
+
 export interface Realm {
   /** The run's seed: every random roll in the run derives from it. */
   seed: number;
@@ -147,6 +198,12 @@ export interface Realm {
   /** Goals already reached, in the order reached (§10). */
   goals: Goal[];
   chronicle: ChronicleEntry[];
+  /** Soldiers of each unit type (§21). They are not in `jobs`, but they are in the population. */
+  army: Record<Unit, number>;
+  /** The shared training queue (§21), at most 10 recruits, in the order ordered. */
+  training: Recruit[];
+  /** Seconds banked toward the next desertion while gold is out and upkeep is owed, under 2 (§21). */
+  unpaid: number;
 }
 
 /** Game seconds per year (docs/design.md §10). */

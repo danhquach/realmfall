@@ -112,9 +112,44 @@ const neverStarts = {
  */
 function busy(seed: number): Realm {
   const realm = createRealm(seed);
-  const jobs = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 };
-  const stores = { grain: 50, flour: 0, wood: 190, ore: 20, tools: 0 };
-  const buildings = { house: 3, farm: 1, camp: 4, mill: 0, mine: 0, blacksmith: 0, tavern: 0 };
+  const jobs = {
+    farmer: 0,
+    miller: 0,
+    woodcutter: 0,
+    miner: 0,
+    smith: 0,
+    keeper: 0,
+    builder: 0,
+    fletcher: 0,
+    armourer: 0,
+  };
+  const stores = {
+    grain: 50,
+    flour: 0,
+    wood: 190,
+    ore: 20,
+    tools: 0,
+    gold: 0,
+    spears: 0,
+    bows: 0,
+    crossbows: 0,
+    halberds: 0,
+    swords: 0,
+    shields: 0,
+    armour: 0,
+  };
+  const buildings = {
+    house: 3,
+    farm: 1,
+    camp: 4,
+    mill: 0,
+    mine: 0,
+    blacksmith: 0,
+    tavern: 0,
+    barracks: 0,
+    fletcher: 0,
+    armory: 0,
+  };
   const queue = Array(QUEUE_MAX).fill(neverStarts);
   return { ...realm, jobs, idle: 10, stores, buildings, queue };
 }
@@ -356,7 +391,21 @@ describe('awaySummary', () => {
     const before = busy(1);
     const after = {
       ...before,
-      stores: { grain: 0, flour: 0, wood: 250.6, ore: 25.4, tools: 0 },
+      stores: {
+        grain: 0,
+        flour: 0,
+        wood: 250.6,
+        ore: 25.4,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
       idle: before.idle + 2,
     };
     expect(awaySummary(after, before, 2 * 3600 + 5 * 60 + 59).chronicle.at(-1)!.text).toBe(
@@ -369,7 +418,7 @@ describe('awaySummary', () => {
     const huge = SAVE_LIMITS.amount;
     const after = {
       ...before,
-      stores: { grain: huge, flour: 0, wood: huge, ore: huge, tools: 0 },
+      stores: { ...before.stores, grain: huge, wood: huge, ore: huge },
       idle: SAVE_LIMITS.count,
     };
     const realm = awaySummary(after, before, MAX_CATCHUP);
@@ -380,11 +429,45 @@ describe('awaySummary', () => {
     expect(parse(serialize(realm))).toEqual(realm);
   });
 
+  it('says the soldiers trained while away, and stays short in the worst case', () => {
+    const before = createRealm(1);
+    const some = awaySummary({ ...before, army: { ...before.army, spearman: 3 } }, before, 3600);
+    expect(some.chronicle.at(-1)!.text).toContain('(+3 soldiers)');
+    const one = awaySummary({ ...before, army: { ...before.army, archer: 1 } }, before, 3600);
+    expect(one.chronicle.at(-1)!.text).toContain('(+1 soldier)');
+    expect(awaySummary(before, before, 3600).chronicle.at(-1)!.text).not.toContain('soldier');
+    // Everything at its largest: huge stores lost, a huge army gained, a full Chronicle of events.
+    const huge = SAVE_LIMITS.amount;
+    const lost = {
+      ...before,
+      stores: { ...before.stores, grain: huge, flour: huge, wood: huge, ore: huge, tools: huge },
+    };
+    const zero = { ...before.stores, grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 };
+    const events = Array.from({ length: CHRONICLE_MAX - 1 }, (_, i) => ({
+      year: 1,
+      kind: 'events' as const,
+      text: `Rich vein: +${i} ore.`,
+    }));
+    const after = {
+      ...before,
+      idle: 0,
+      chronicle: events,
+      stores: zero,
+      army: { ...before.army, spearman: SAVE_LIMITS.count },
+    };
+    const realm = awaySummary(after, lost, MAX_CATCHUP);
+    const { text } = realm.chronicle.at(-1)!;
+    expect(text).toContain('soldiers)');
+    expect(text.length).toBeLessThanOrEqual(SAVE_LIMITS.textChars);
+    expect(text).toMatch(/^[\x20-\x7e]+$/);
+    expect(parse(serialize(realm))).toEqual(realm);
+  });
+
   it('stays short with every store lost and a full Chronicle of events', () => {
     const huge = SAVE_LIMITS.amount;
     const before = {
       ...createRealm(1),
-      stores: { grain: huge, flour: 0, wood: huge, ore: huge, tools: 0 },
+      stores: { ...createRealm(1).stores, grain: huge, wood: huge, ore: huge },
       idle: SAVE_LIMITS.count,
     };
     const events = Array.from({ length: CHRONICLE_MAX - 1 }, (_, i) => ({
@@ -396,7 +479,21 @@ describe('awaySummary', () => {
       ...createRealm(1),
       idle: 0,
       chronicle: events,
-      stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
+      stores: {
+        grain: 0,
+        flour: 0,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
     };
     const realm = awaySummary(after, before, MAX_CATCHUP);
     const { text } = realm.chronicle.at(-1)!;

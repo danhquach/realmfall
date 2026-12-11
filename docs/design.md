@@ -54,8 +54,10 @@ is the only way to lose (§4).
 | Wood | Woodcutters (0.8/s each) | Every building, smiths |
 | Ore | Miners (0.4/s each) | Blacksmith, Storehouse levels 2+, smiths |
 | Tools | Smiths (1 per 5 s each, from 1 ore and 1 wood) | Workers (§5 *Tools*) |
+| Gold | Nothing yet: it has no income until the Market (#154) | Soldiers' upkeep (§21) |
+| Spears, bows, crossbows, halberds, swords, shields, armour | Fletchers and armourers (§21 *Making*) | Training and equipping soldiers (§21) |
 
-There is no gold and no tax.
+Gold exists as a good but has no income until the Market (#154) brings it, and there is no tax. The weapon goods are made from wood and ore.
 
 - **Eating:** every person eats 0.5 food per second. Grain is worth 1 food,
   flour 3, so a person eats 0.5 grain/s or 1/6 flour/s. People eat flour
@@ -77,11 +79,11 @@ There is no gold and no tax.
 
 | | |
 |---|---|
-| Stores | 100 grain, 0 flour, 60 wood, 0 ore, 0 tools |
+| Stores | 100 grain, 0 flour, 60 wood, 0 ore, 0 tools, 0 gold, no weapons |
 | People | 10 |
 | Buildings | 3 Houses, 2 Farms, 1 Woodcutter's camp; Storehouse level 0 |
 | Housing | 15 |
-| Store caps | 300 grain, 150 flour, 200 wood, 100 ore, 30 tools (Storehouse level 0) |
+| Store caps | 300 grain, 150 flour, 200 wood, 100 ore, 30 tools, 100 gold and 100 of each weapon good (Storehouse level 0) |
 | Mood | 60 (Content) |
 | Realm | Hearthmoor |
 
@@ -89,11 +91,11 @@ The opening is fed with room to spare: food first needs 4 farmers (6 grain/s aga
 
 ## 4. People
 
-Population is everyone in the realm. The lord never assigns anyone.
+Population is everyone in the realm: civilians, soldiers and recruits in training (§21). The lord never assigns anyone.
 
 ### Jobs and workplaces
 
-Each workplace has a fixed number of worker places, and output comes only from
+Each workplace has a fixed number of worker places (Barracks have none: they train recruits, §21), and output comes only from
 filled places (§5). Builders are the one job without a building: there are
 2 + ⌊population / 10⌋ builder places, filled only while a building site is
 being worked (§6).
@@ -107,13 +109,15 @@ takes from the people the earlier steps left over:
    farm places.
 3. **Builders:** builder places, while a site is being worked or any site in the queue can start (its cost is in store, §6).
 4. **Woodcutters:** every camp place.
-5. **Tavern keepers, then smiths, then miners:** every place.
+5. **Tavern keepers, then smiths, then miners, then fletchers, then armourers:** every place.
 6. **Farmers again:** any farm places still empty.
 7. Anyone left over is **idle**: they eat and do nothing.
 
+Only **civilians** are sorted: everyone except soldiers and recruits (§21). Soldiers and recruits keep out of the jobs (the sort rebuilds the jobs from the civilians each second), but they are part of the population: they eat, need housing and count for mood, petitions and the Mill's reach. Builder places (2 + ⌊population / 10⌋) count them too.
+
 "Output" here includes tools and the mood work factor (§7). The same seed and
 the same decisions always give the same assignment. The People tile shows who
-does what, one row per job (6 farmers, 2 woodcutters, 2 idle at the start; §14).
+does what, one row per job, then soldiers, recruits and the idle (6 farmers, 2 woodcutters, 2 idle at the start; §14).
 
 ### Growth
 
@@ -131,7 +135,7 @@ As before, measured against grain plus flour.
   penalty below applies to the flour they actually make, so s never depends on itself.
 - **People leave:** hunger builds at s per second; each 4 points of hunger,
   one person leaves. Hunger resets to 0 once grain or flour is above 0.
-- **Who leaves first:** idle people, then miners, smiths, Tavern keepers, woodcutters, builders, millers and farmers, in that order, so farmers stay longest.
+- **Who leaves first:** idle people, then recruits (the newest first; their weapons go back to the store, §21), fletchers, armourers, miners, smiths, Tavern keepers, woodcutters, builders, millers, soldiers (chosen as in desertion, §21) and farmers, in that order, so farmers stay longest.
 - **Penalty:** while s > 0 every job except farming (millers included) works at (1 − s), and the
   realm does not grow. Farming is not reduced, so starvation can't feed on
   itself.
@@ -169,10 +173,13 @@ only): each level costs more and does more.
 | Mine | 80 wood | 60 | — | 3 miners | Ore |
 | Blacksmith | 60 wood, 20 ore | 60 | A Mine | 1 smith | Tools |
 | Tavern | 70 wood | 50 | — | 1 keeper | Mood for up to 30 people (§7) |
+| Barracks | 80 wood, 20 ore | 60 | A Mine | — | Trains foot soldiers, one recruit at a time each (§21) |
+| Fletcher | 60 wood | 40 | — | 1 fletcher | Bows and crossbows (§21) |
+| Armory | 80 wood, 30 ore | 60 | A Blacksmith | 2 armourers | Spears, halberds, swords, shields and armour (§21) |
 | Storehouse level n | see below | 30 × 2ⁿ⁻¹ | Level n − 1; a Mine from level 2 | — | Bigger caps |
 
 House, Farm and Woodcutter's camp are the **basic buildings**: people start
-them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building.
+them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Barracks, Fletcher and Armory are commands only: nobody petitions for them (§21).
 
 A building whose requirement is later lost keeps working (nothing is ever
 destroyed in the first build).
@@ -188,6 +195,8 @@ on every good.
 | 1 | 800 | 400 | 500 | 250 | 75 | 120 wood |
 | 2 | 2,000 | 1,000 | 1,500 | 600 | 180 | 360 wood, 40 ore |
 | 3 | 5,000 | 2,500 | 4,000 | 1,500 | 450 | 1,080 wood, 120 ore |
+
+Gold and each weapon good (spears, bows, crossbows, halberds, swords, shields, armour) have the same cap as Ore at every level.
 
 Each level past 3 multiplies the previous level's caps and cost by 3, so a
 level's cost always fits under the caps of the level below. The new caps apply
@@ -206,7 +215,9 @@ when the level is built.
 - A smith makes one tool every 5 s from 1 ore and 1 wood, and stops while
   either runs out or the tools store is full. Like a Mill, it works only with
   ore and wood that exist (the store plus what is dug and cut that second), and
-  with the tools store full it makes just the tools that wear out.
+  with the tools store full it makes just the tools that wear out. Smiths take
+  their ore and wood first, then fletchers, then armourers (§21 *Making*).
+- Fletchers and armourers are workers like the rest: they get tools too, after the miners.
 - The People tile shows, under the jobs, how many workers have tools
   ("12 of 30 workers have tools"): the whole tools in store, up to the workers
   (Tavern keepers are not counted).
@@ -419,7 +430,7 @@ The economy idles, decisions wait. While you're away the village only grows.
 - **Away** covers offline catch-up and a background tab coming back, for any
   absence of a minute or more. Live play is unchanged, and an absence under a
   minute (a reload) is replayed exactly as live play.
-- **Replayed in full,** in the same 0.25 s steps: work, eating, caps, growth, tools, the queue and people building on their own.
+- **Replayed in full,** in the same 0.25 s steps: work, eating, caps, growth, tools, the queue, people building on their own and soldiers in training (§21).
 - **Waits for the player** (skipped, not saved up):
   - mood is held at its value when you left: no band changes and no one
     leaves from mood while away;
@@ -428,13 +439,15 @@ The economy idles, decisions wait. While you're away the village only grows.
     where it was;
   - hunger departures: no one leaves from hunger and the realm can't fall,
     though a shortfall still slows work and stops growth;
+  - desertion (§21): no soldier deserts while away, even with no gold;
   - Plague and Festival.
 - **Good events** (Bountiful harvest, Rich vein, Travellers settle) still
   happen, at most one per hour away: the first event
   slot after each full hour.
 - Goals reached while away are written after the "Away" line.
 - The "Away" Chronicle line sums up the absence: time away, the change in
-  each store and in people, the buildings finished and the good events.
+  grain, flour, wood, ore and tools, and in people (with "(+3 soldiers)" after them when soldiers were trained
+  meanwhile), the buildings finished and the good events (gold and weapons are left out, to keep the line short).
 
 The test for every new system: does being away make the player's next
 decision worse? If yes, it waits for the player.
@@ -472,7 +485,7 @@ Each event that can happen is equally likely. None touches gold or rivals.
 Every meaningful change is written as one line, tagged with the year. It's the
 game's main feedback channel and its story. It keeps the newest 200 lines.
 
-Each line has one kind, and the panel has a toggle per kind (all on by
+Training soldiers is not written (one line per recruit would drown the Chronicle). Each line has one kind, and the panel has a toggle per kind (all on by
 default). Filtering only changes the view: hidden lines stay in the Chronicle
 and count toward its cap.
 
@@ -483,7 +496,7 @@ and count toward its cap.
 | Buildings | Sites started, finished and waiting for their cost, and the sites people plan |
 | Events | Random events (§12) |
 | Away | The time-away summary (§11) |
-| Realm | Mood band changes, goals reached, the realm's fall |
+| Realm | Mood band changes, goals reached, desertions (§21), the realm's fall |
 
 **The log pane.** The Chronicle is its own pane of fixed size, newest line at
 the top; its lines scroll inside it, so a new line never moves the rest of the
@@ -505,15 +518,15 @@ place, and only lists scroll inside their tile. The aim is easy reading, so
 every tile keeps one thing per row rather than packing more in.
 
 There are three areas under the stores bar: **Your decisions** (Petitions and
-Buildings); **the village** (People, Goals and the build queue); and the
+Buildings); **the village** (People, Goals, the Army and the build queue); and the
 **Chronicle**.
 
 - **Wide (1000 px and up, 700 px tall and up):** a dashboard, at most 1600 px
   wide and centred.
-  Your decisions fill the left column, Petitions over Buildings; People over
-  Goals fill the middle; the build queue runs under both, its five slots in
-  one row; the Chronicle fills the right column. Keyboard and reading order
-  go area by area: Petitions, Buildings, People, Goals, the queue, the
+  Your decisions fill the left column, Petitions over Buildings; People over Goals fill the middle, one column that scrolls as one;
+  the build queue runs under both, its five slots in
+  one row; the Army sits at the top of the right column, over the Chronicle, which takes the rest. Keyboard and reading order
+  go area by area: Petitions, Buildings, People, Goals, the Army, the queue, the
   Chronicle.
 - **Medium (700 to 999 px, or wider but under 700 px tall):** Your decisions on the left; the village over
   the Chronicle on the right, half the height each. The village scrolls as
@@ -528,7 +541,14 @@ Buildings); **the village** (People, Goals and the build queue); and the
 
 1. **Stores bar:** the realm's name, the year, people with housing and mood
    with its band and reasons (§7) on one row; each good with its cap and rate
-   on the next; and the **New game** button. It is always on screen.
+   on the next; and the **New game** button. It is always on screen. Gold and
+   the weapon goods (§21) sit on a third row, each as its amount and cap with no rate,
+   and only while they matter: a good shows once its store is over 0 or a
+   building that makes it stands (bows and crossbows with a Fletcher; spears,
+   halberds, swords, shields and armour with an Armory); gold shows once it is over 0.
+   The row is always there and every good has its place in it: one that doesn't matter yet is only invisible
+   (`visibility`, not removed), so the bar keeps its height from the first frame and nothing below it moves
+   when one first appears.
 2. **Notices:** the New game question and the fallen realm (§4). They float
    over the screen just under the stores bar, so they never push it down.
 3. **Petitions:** what needs the lord's answer. A card per open petition, in
@@ -544,13 +564,17 @@ Buildings); **the village** (People, Goals and the build queue); and the
    needs, so it's never told by colour alone.
 5. **People:** one row per job, every job always shown, zeros included
    (farmers, millers, woodcutters, miners, smiths, Tavern keepers, builders,
-   idle); then the tools line (§5) and what people are building on their own
+   fletchers, armourers), then soldiers, recruits and the idle; then the tools line (§5) and what people are building on their own
    (§6: "People are building on their own: House, Farm."), each on its own
    row.
 6. **Goals** (§10).
-7. **Build queue:** a slot per site (§6), each with its progress, who asked
+7. **Army** (§21): a row per unit type, always the same six, each with how many
+   stand, its weapons in store and a **Train** button that says what it needs
+   when it can't be pressed ("Needs: a Barracks", "Needs spears: 0 / 1", "Queue full"); under them the
+   training list with a Cancel per recruit, and the line "12 soldiers · 12 armed · 5 armoured".
+8. **Build queue:** a slot per site (§6), each with its progress, who asked
    for it and Cancel.
-8. **Chronicle** pane (§13).
+9. **Chronicle** pane (§13).
 
 Every action works by keyboard, and nothing (urgency, mood, a greyed command)
 is shown by colour alone.
@@ -579,6 +603,9 @@ player's pointer or focus.
   fills the row under the name, two lines high.
 - A command's button keeps one size whatever it says.
 - The People tile keeps a row for every job.
+- The Army tile keeps a row for every unit type, and its training list a fixed height of its own that scrolls inside.
+  Its count line wraps in a narrow column and always keeps two lines, so it never changes height. On a short window the tile scrolls
+  inside itself and the Chronicle keeps room for its filters and a few lines (11em).
 
 ## 15. Art
 
@@ -592,7 +619,7 @@ player's pointer or focus.
 - **Transparent background,** PNG, no metadata naming a machine, user or tool
   account.
 - **Sprite set:** House, Farm, Woodcutter's camp, Mill, Mine, Blacksmith,
-  Storehouse, Tavern, building site, villager, ground and tree. Ground is the
+  Storehouse, Tavern, Barracks, Fletcher, Armory, building site, villager, ground and tree. Ground is the
   one full tile: it is the background the others stand on.
 - **Source:** each sprite is drawn as text in `src/art/sprites.ts` (one
   character per pixel: a palette index 0–f or "." for transparent);
@@ -623,11 +650,13 @@ Everything above is untested. The balance runner (§18) must check at least:
    the grant and refuse mood swings.
 5. Flour (worth 3 food), tools (+50%, 10-year wear), Tavern reach and supply.
 6. Storehouse caps and costs, and the event mix.
+7. The Army (§21): the making times and inputs, the 0.1 gold/s upkeep (not charged until the Market, #154), the counter
+   multipliers and the armour bonus.
 
 ## 17. First build scope
 
 A playable web build of §3–§15 with save and time away. Nothing in §20 is in
-it.
+it. The Army (§21) was added after it (#156).
 
 ## 18. Tech
 
@@ -645,6 +674,7 @@ it.
   stores hold its cost; no commands are given. Under the table it says how the
   run ended: fallen, stalled (20 years with no new building, Storehouse level
   or population peak) or never stalled.
+- Its table shows the five core goods (grain to tools); the scripted lord gives no commands, so it never builds an Army.
 - Balance checks on the runner (§16): grant when affordable never stalls over
   100 years on seed 1; refuse all ends fallen or stagnant. As §7 expects, a
   refusing realm stalls near 290 people, which takes it about 280 years, so
@@ -659,7 +689,7 @@ After the playable build, ordered by how much they add to the endless loop:
 2. **Citizen tiers.** Peasants → artisans → scholars, each needing more goods
    and unlocking better jobs and new petitions.
 3. **A village picture** again, once it can show the true counts, with walking villagers.
-4. **The parked systems** (§20), each decided and redesigned here first.
+4. **The parked systems** (§20), each decided and redesigned here first. The Army is done (§21); its Wall, the Stable and the rivals are next.
 
 ### Future upgrades (not planned)
 
@@ -682,127 +712,12 @@ The prototype's prestige reset:
 
 ## 20. Parked
 
-Army, rivals, raids, world map, traits, market and trader are not in the new
+Rivals, raids, world map, traits, market and trader are not in the new
 game. They are kept below **word for word** from the previous design, to be
 decided after the playable build. Only their heading levels changed; the §
 numbers inside them point to the previous design's sections, not this one.
-
-### 6. Army
-
-#### Unit types
-
-Three unit types counter each other in a cycle:
-
-```
-Spearmen ──beat──► Cavalry ──beat──► Archers ──beat──► Spearmen
-```
-
-| Unit | Trained at | Train cost | Upkeep | Base power | Carry | Special |
-|---|---|---|---|---|---|---|
-| Spearmen | Barracks | 1 peasant, 5 iron, 10 gold | 1 food/s, 0.5 gold/s | 2 | 10 | — |
-| Archers | Archery range | 1 peasant, 8 wood, 10 gold | 1 food/s, 0.5 gold/s | 2 | 10 | +25% when defending (capital or garrison) |
-| Cavalry | Stable | 1 peasant, 5 iron, 20 gold | 1.5 food/s, 1 gold/s | 3 | 25 | Needs a Horse pasture (§8); all-cavalry armies march faster |
-| Wagon | Barracks | 1 peasant, 30 wood, 10 gold | 0.5 food/s, 0.25 gold/s | 0 | 100 | Doesn't fight; slows the march (§8) |
-
-Each type costs a different resource, so the counter you want depends on what
-your economy produces. A unit type can't be trained until its building is done
-(§5), so the army grows in steps: Spearmen first, then Archers, then Cavalry,
-which also needs held land.
-
-#### Training
-
-Training takes time.
-
-| Unit | Train time |
-|---|---|
-| Spearmen | 5 s |
-| Archers | 6 s |
-| Cavalry | 10 s |
-| Wagon | 8 s |
-
-- **Ordering:** the train cost is paid and an idle peasant is taken when you
-  order a unit. Each building has its own training queue (up to 10 units) and
-  trains one unit at a time, so a Barracks and an Archery range train in
-  parallel.
-- **In training:** a recruit eats like a soldier but doesn't fight, pay tax or
-  draw upkeep until it's done.
-- **Cancel:** any queued unit can be cancelled for a full refund; the recruit
-  goes back to idle.
-- **Stable and pastures:** each held Horse pasture supports 10 cavalry (§8).
-  Cavalry (existing plus queued) can't be ordered past that cap, and while you hold no pasture or are
-  over the cap, the Stable's queue pauses (paid costs stay paid). Cavalry you
-  already have stays.
-- Recruits don't desert (§6 Rules): they draw no upkeep yet.
-- Finished units join the field army. Training isn't written to the Chronicle,
-  one line per unit would drown it.
-
-#### Carrying loot
-
-When you send an attack you choose how many of each unit type march, wagons
-included; the rest stays home. The marching army's **carry capacity** is the
-sum of each unit's Carry above.
-
-- **Loot** from a won battle against a rival capital (Attack or Plunder, §7) is
-  the rival's stores, up to the army's capacity. When the stores are bigger
-  than the capacity, each resource is taken in proportion to how much of it the
-  rival holds; the rest is left behind.
-- Only units that survive the battle carry: capacity is counted after losses.
-  Soldier losses are spread across soldier types (not wagons) in proportion to
-  how many of each marched. Loot reaches your stores when the army gets home, and store
-  caps apply then (§3).
-- **Wagons** carry the most but have no power: they count toward the army's
-  size (and so its march time) and make it slower (§8), and they can be lost
-  like soldiers. Wagons aren't soldiers in the battle-loss formulas (§7): a
-  won battle doesn't cost wagons, and a lost one loses ⌈50%⌉ of them along
-  with the soldiers.
-- Wagons can't be garrisoned and don't count toward a garrison's minimum (§8);
-  they stay in the field army.
-- Wagons stay out of the counter maths (§6 Counters) and the win chance: an
-  army of only wagons can't attack.
-
-Example: 20 Spearmen (200) and 2 Wagons (200) can bring home 400. Against a
-rival holding 600 food, 400 wood, 100 iron and 200 gold (1,300 in all), they
-take 400 / 1,300 ≈ 31% of each, rounded down: 184 food, 123 wood, 30 iron and
-61 gold.
-
-#### Counters
-
-Against the enemy type it beats, a unit fights at ×1.5. Against the type that
-beats it, ×0.67. Against its own type, ×1.
-
-A unit's **effective power** is its base power × its average multiplier,
-weighted by the enemy army's mix. For example, a spearman facing an army that
-is half cavalry, half archers fights at 2 × (0.5 × 1.5 + 0.5 × 0.67) ≈ 2.2.
-
-**Weapons.** Forges make weapons (§5) into their own store, capped by the
-Storehouse like any other (§3). Each whole weapon in store arms one soldier,
-up to the number of soldiers. An armed soldier fights at × (1 + 0.5 × Forges
-level): × 1.5 at level 1, × 3.5 at level 5. Soldiers who fall in battle lose
-their weapons (their share of the armed ones); a disbanded or deserting
-soldier leaves the weapon in store. A Forge makes one weapon every 5 s from 2
-iron, and stops while iron runs out or the weapons store is full. Forges keep
-working until the store is full even when every soldier is armed, so spare
-weapons wait for new recruits; the iron in them is spent.
-
-**Army power** = Σ effective power of every field unit, × the weapon bonus for
-each armed one, × its slotted trait modifiers (§9). Units in garrisons don't
-count.
-
-Example: 20 Spearmen (base 40) against 20 Cavalry (base 60). Raw power says you
-lose (31%). With counters, your spearmen fight at 40 × 1.5 = 60 and their
-cavalry at 60 × 0.67 = 40, so you win 69% of the time.
-
-#### Rules
-
-- **Scouting reveals the mix.** A rival's unit mix is a level 3 scouting fact
-  (§7), so you can build the counter before you march.
-- **Rival armies reflect their trait.** Horse lords field mostly cavalry, Poison
-  archers mostly archers; others are mixed.
-- **Bandits** are mostly spearmen.
-- **Desertion:** while gold is at 0, one unit deserts every 2 s (most expensive
-  upkeep first).
-- **Disband:** the unit goes back to being an idle peasant. Its training cost is
-  not refunded.
+The Army was parked here too and is now designed anew in §21; where the text
+below says "Army" or "§6", read §21.
 
 ### 7. Rivals
 
@@ -918,6 +833,8 @@ the pool still to be revealed.
 | Level and trait | Level | Trait | | |
 | Power | | Range | Exact | |
 | Army | Size: small / medium / large | Exact count | Unit mix (§6) | |
+
+(The Army rows here and in the rest of this section are superseded by §21.)
 | Resources | Wealth: poor / modest / rich | Which stores it holds most of | Each store (range) | Each store, exact |
 | People | | | Range | Exact |
 | Defences | | Wall level | | Defence tower level |
@@ -1252,9 +1169,10 @@ From *Resources*:
 
 | Resource | Produced by | Consumed by |
 |---|---|---|
-| Iron | Miners (0.4/s each), Iron mines, loot | Spearmen, cavalry, Forges (weapons), Forge, Wall |
-| Gold | Tax (0.25/s per employed worker), Markets (+1/s each), Gold veins, loot | Soldier upkeep (0.5/s each; cavalry 1/s; wagons 0.25/s), training units, buildings, scouting, tribute |
+| Iron | Miners (0.4/s each), Iron mines, loot | Spearmen, cavalry, Forges (weapons), Forge, Wall || Gold | Tax (0.25/s per employed worker), Markets (+1/s each), Gold veins, loot | Soldier upkeep (0.5/s each; cavalry 1/s; wagons 0.25/s), training units, buildings, scouting, tribute |
 | Weapons | Forges (1 per 5 s each, from 2 iron) | Arm soldiers (§6); lost with soldiers who fall in battle |
+
+(The Weapons row and the soldier upkeep in the Gold row are superseded by §21.)
 
 From *Buildings*:
 
@@ -1268,7 +1186,7 @@ From *Buildings*:
 | Wall (levels 1–5) | 50 × 2ⁿ wood, 15 × 2ⁿ iron | 40 × 2ⁿ | Barracks | Capital defence +20% per level (§7) |
 | Defence tower (levels 1–3) | 40 × 2ⁿ wood, 20 × 2ⁿ gold | 40 × 2ⁿ | Wall level 1 | Each level allows one more scout level (§7) |
 
-Barracks, Archery range and Stable are built once each.
+Barracks, Archery range and Stable are built once each. (The Barracks, Archery range, Stable and Forge rows are superseded by §21.)
 
 | Upgrade | Cost (level n + 1) | Build work | Needs | Each level past 1 |
 |---|---|---|---|---|
@@ -1280,7 +1198,7 @@ From *Time* and *Away time*:
 - **Year:** 8 s of game time. Yearly effects (rival growth) apply once per
   year passed.
 - **Replayed in full:** the economy, store caps, growth, hunger, construction
-  and training, in the same 0.25 s steps as live play. Rivals grow and refill
+  and training (superseded by §21), in the same 0.25 s steps as live play. Rivals grow and refill
   as usual, and stop at their level's ceiling (#78).
 - What waited picks up once you're back: a challenge that is due is offered,
   a met one pays out, and the trader restocks if it is due.
@@ -1321,7 +1239,7 @@ From *Known issues from the prototype*:
    Trait trader prices and swap costs (§9) soak up some gold, but not food.
 6. **The map is untested.** Garrison sizes, site yields, march time and rival
    expansion rate need a prototype before they can be trusted.
-7. **Construction, training and scouting are untested.** These need the
+7. **Construction, training and scouting are untested.** (Training and the Army are superseded by §21.) These need the
    balance runner: new building costs, build work and requirements, train
    times, wall bonus, carry capacities and wagon speed (§5, §6); rival level
    odds, power factors, wall and tower ranges, stores, people and refill rate,
@@ -1379,3 +1297,143 @@ From *Next systems*:
 5. **Diplomacy.** Alliances, marriages to merge realms, spies.
 6. **Rival behaviour.** Rivals fight each other, ally against you, and have
    personalities (greedy, cautious, zealous).
+
+## 21. Army
+
+Soldiers, the buildings that arm them and the unit types that counter each
+other (#156). It redesigns the parked Army (§20) for this game. Not here: the
+Wall and battles (#157), rivals, and everything that needs the Market, the Stable
+or Horse pastures (#154); those are marked where they would plug in.
+
+**Every number below is a starting value and untested** (§16).
+
+### Goods
+
+Gold and seven weapon goods (§3): spears, bows, crossbows, halberds, swords,
+shields and armour. Each has a Storehouse cap equal to Ore's at every level
+(§5) and starts at 0. Gold has no income until the Market (#154).
+
+### Buildings
+
+The Barracks, Fletcher and Armory are in the §5 table: build more, a flat cost
+each. They are ordered by command only (§9); no petition opens for them (§8).
+The Barracks needs a Mine, the Armory a Blacksmith. The Fletcher employs 1
+fletcher, the Armory 2 armourers; the Barracks employs no one (it trains
+recruits, below). Fletchers and armourers are sorted into their places after the
+miners (§4), and each place speeds up with a tool like any other (§5).
+
+### Making
+
+A fletcher or armourer works at the mood work speed (§7), 50% faster with a
+tool, × (1 − s) while starving (§4). A worker makes one good in the time below.
+
+| Good | Made at | Inputs per good | Time |
+|---|---|---|---|
+| Bow | Fletcher | 2 wood | 5 s |
+| Crossbow | Fletcher | 2 wood, 1 ore | 8 s |
+| Spear | Armory | 1 wood, 1 ore | 5 s |
+| Halberd | Armory | 1 wood, 2 ore | 6 s |
+| Sword | Armory | 2 ore | 6 s |
+| Shield | Armory | 2 wood | 4 s |
+| Armour | Armory | 3 ore | 8 s |
+
+- **Which good:** at each step all the makers of a building work on the one good
+  of that building with the smallest stock (a tie goes to the first in the table
+  above), skipping a good whose store is full and a good whose inputs are out.
+  With nothing to make they idle.
+- **Inputs that exist:** like the smith (§5) they use only wood and ore that
+  exist that second (the store plus what is cut and dug) and stop at the cap, so
+  no store goes below 0 and nothing is lost to the cap. The wood and ore are
+  shared in the order smiths, fletchers, armourers.
+
+### Units
+
+| Unit | Needs | Base power | Upkeep | Special |
+|---|---|---|---|---|
+| Spearman | 1 spear | 2 | 0.1 gold/s | — |
+| Archer | 1 bow | 2 | 0.1 gold/s | +25% when defending |
+| Crossbowman | 1 crossbow | 3 | 0.1 gold/s | — |
+| Halberdier | 1 halberd | 3 | 0.1 gold/s | — |
+| Swordsman | 1 sword, 1 shield | 3 | 0.1 gold/s | — |
+| Cavalry | 1 sword, 1 horse | 4 | 0.2 gold/s | Trained at a Stable |
+
+The Stable and the horse (a good from the Horse pasture) come with #154. Cavalry
+is in the table and the counters so invaders and rivals can field it later, but
+the player can't train it yet.
+
+### Counters
+
+Against a type it beats a unit fights at ×1.5, against a type that beats it at
+×0.67, and against any other (its own type included) at ×1.
+
+| Unit | Beats | Is beaten by |
+|---|---|---|
+| Spearman | Cavalry | Archer, Swordsman |
+| Archer | Spearman, Halberdier | Swordsman, Cavalry |
+| Crossbowman | Swordsman, Halberdier | Cavalry |
+| Halberdier | Swordsman, Cavalry | Archer, Crossbowman |
+| Swordsman | Archer, Spearman | Crossbowman, Halberdier |
+| Cavalry | Archer, Crossbowman | Spearman, Halberdier |
+
+Every type beats at least one and is beaten by at least one, no two types beat
+each other, and none beats all the others (a test checks this).
+
+### Army power
+
+A unit's **effective power** is its base power (+25% for an Archer when
+defending) × its average multiplier weighted by the enemy's mix of types; an
+empty enemy mix gives ×1. **Armour:** each whole armour in store equips one
+soldier, handed out in table order (Spearmen first) like tools (§5), never used
+up; an armoured soldier fights at ×1.25. The army's power is the sum over its
+soldiers. This is the pure function `armyPower(units, enemyMix, {defending, armoured})`
+that battles (#157) will use; nothing in this build reads it yet.
+
+### Training
+
+- **Ordering** (the Army tile, §14): ordering a unit takes its weapon or
+  weapons from the store at once, and one person (below); after 5 s it is a
+  soldier. It needs a Barracks standing, its weapons in store (whole goods) and
+  room in the queue.
+- **One shared queue** holds at most 10 recruits. Each Barracks trains one recruit
+  at a time, so the first recruits in the queue, as many as there are Barracks,
+  train in parallel and the rest wait their turn.
+- **Cancel:** a queued recruit can be cancelled: its weapons are refunded up to
+  the caps (§3) and the person goes back to idle.
+- **Recruits** are people: they eat, need housing and count in the population,
+  but draw no upkeep and don't fight yet. They are not in any job. A recruit
+  who leaves (§4) takes no weapon with him: the weapons go back to the store.
+- Training is not written to the Chronicle (§13); no one counts them in batches.
+- TODO(#154 RF-425): Cavalry is trained at a Stable from a horse and a sword.
+  The Train button for it says "Needs: a Stable" until then.
+
+### People
+
+- **A recruit comes from the idle first.** With no one idle, from the job that
+  leaves first (§4 *Who leaves first*). Recruiting is refused when it would
+  leave no civilian (it never takes the last farmer): "No one to spare".
+- Soldiers are kept apart from the jobs, in the realm's army (a count per unit
+  type) and the training queue. They eat like everyone else.
+- A soldier who leaves (hunger, an Angry realm, Plague) is the one a desertion
+  would pick (below) and is gone; unlike a deserter he does not become idle.
+
+### Upkeep and desertion
+
+- **Upkeep:** each soldier draws gold every second (table above); recruits draw none.
+- **Desertion:** with the gold store at 0 and upkeep owed, one soldier deserts every 2 s
+  (the unit with the highest upkeep first, then the most numerous, then the first
+  in the table). He becomes idle, and the Chronicle writes it (Realm):
+  "A Spearman deserted: no gold for upkeep." As soon as the upkeep is paid again
+  the 2 s count starts over.
+- **Away:** no soldier deserts while away (§11); the count waits for the player.
+- **Not charged yet:** the whole upkeep step sits behind one check,
+  `upkeepCharged(realm)`, which is false until the Market (#154) brings in gold:
+  soldiers draw no gold and none desert. TODO(#154 RF-425): upkeep starts once
+  the Market brings gold. The step itself, and its desertion, are in place and tested on their own.
+
+### Screen
+
+The Army tile and the arms row of the stores bar are in §14. The tile shows,
+per unit type, how many stand, the goods it needs and in store, and its Train
+button; the training list; and "N soldiers · N armed · M armoured", where armed is
+every soldier (the weapon is taken when they are ordered, so none stands unarmed) and
+armoured is the whole armour in store, up to the soldiers.

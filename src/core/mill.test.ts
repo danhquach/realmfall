@@ -29,7 +29,17 @@ import {
   type Realm,
 } from './realm.ts';
 
-const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 };
+const NOBODY = {
+  farmer: 0,
+  miller: 0,
+  woodcutter: 0,
+  miner: 0,
+  smith: 0,
+  keeper: 0,
+  builder: 0,
+  fletcher: 0,
+  armourer: 0,
+};
 
 /**
  * A village of `people` with `mills` Mills, sorted into places, nothing for people to build:
@@ -42,7 +52,21 @@ function village(people: number, mills: number, fields: Partial<Realm> = {}): Re
     idle: people,
     jobs: NOBODY,
     mood: 60,
-    stores: { grain: 100, flour: 0, wood: 0, ore: 0, tools: 0 },
+    stores: {
+      grain: 100,
+      flour: 0,
+      wood: 0,
+      ore: 0,
+      tools: 0,
+      gold: 0,
+      spears: 0,
+      bows: 0,
+      crossbows: 0,
+      halberds: 0,
+      swords: 0,
+      shields: 0,
+      armour: 0,
+    },
     buildings: {
       house: Math.floor(people / 5),
       farm: 8,
@@ -51,6 +75,9 @@ function village(people: number, mills: number, fields: Partial<Realm> = {}): Re
       mine: 0,
       blacksmith: 0,
       tavern: 0,
+      barracks: 0,
+      fletcher: 0,
+      armory: 0,
     },
     ...fields,
   });
@@ -161,7 +188,18 @@ describe('millers in the sort (§4 Jobs)', () => {
   it('takes millers before farmers, and farmers grow for the grain the millers grind', () => {
     // 2 Farms hold 6 farmers.
     const r = village(36, 2, {
-      buildings: { house: 7, farm: 2, camp: 0, mill: 2, mine: 0, blacksmith: 0, tavern: 0 },
+      buildings: {
+        house: 7,
+        farm: 2,
+        camp: 0,
+        mill: 2,
+        mine: 0,
+        blacksmith: 0,
+        tavern: 0,
+        barracks: 0,
+        fletcher: 0,
+        armory: 0,
+      },
     });
     expect(r.jobs.miller).toBe(4);
     // 4 millers grind 6 grain/s into flour for all 36 (6 flour/s): 1.1 × 6 ÷ 1.5 → 5 farmers,
@@ -173,7 +211,18 @@ describe('millers in the sort (§4 Jobs)', () => {
 
   it('says "1 miller" for one', () => {
     const r = village(9, 1, {
-      buildings: { house: 2, farm: 1, camp: 0, mill: 1, mine: 0, blacksmith: 0, tavern: 0 },
+      buildings: {
+        house: 2,
+        farm: 1,
+        camp: 0,
+        mill: 1,
+        mine: 0,
+        blacksmith: 0,
+        tavern: 0,
+        barracks: 0,
+        fletcher: 0,
+        armory: 0,
+      },
     });
     expect(peopleLine(r)).toBe('3 farmers, 1 miller, 5 idle');
   });
@@ -187,8 +236,33 @@ describe('millers in the sort (§4 Jobs)', () => {
       sortJobs(
         {
           ...village(1, mills),
-          buildings: { house: 1, farm: 2, camp: 0, mill: mills, mine: 0, blacksmith: 0, tavern: 0 },
-          stores: { grain, flour, wood: 0, ore: 0, tools: 0 },
+          buildings: {
+            house: 1,
+            farm: 2,
+            camp: 0,
+            mill: mills,
+            mine: 0,
+            blacksmith: 0,
+            tavern: 0,
+            barracks: 0,
+            fletcher: 0,
+            armory: 0,
+          },
+          stores: {
+            grain,
+            flour,
+            wood: 0,
+            ore: 0,
+            tools: 0,
+            gold: 0,
+            spears: 0,
+            bows: 0,
+            crossbows: 0,
+            halberds: 0,
+            swords: 0,
+            shields: 0,
+            armour: 0,
+          },
         },
         false,
       );
@@ -214,6 +288,9 @@ describe('millers in the sort (§4 Jobs)', () => {
             mine: 0,
             blacksmith: 0,
             tavern: 0,
+            barracks: 0,
+            fletcher: 0,
+            armory: 0,
           },
         }),
         false,
@@ -233,8 +310,32 @@ describe('millers in the sort (§4 Jobs)', () => {
       { grain: 0, flour: 400 },
     ]) {
       const r = village(36, 2, {
-        buildings: { house: 9, farm: 8, camp: 11, mill: 2, mine: 0, blacksmith: 0, tavern: 0 },
-        stores: { ...stores, wood: 0, ore: 0, tools: 0 },
+        buildings: {
+          house: 9,
+          farm: 8,
+          camp: 11,
+          mill: 2,
+          mine: 0,
+          blacksmith: 0,
+          tavern: 0,
+          barracks: 0,
+          fletcher: 0,
+          armory: 0,
+        },
+        stores: {
+          ...stores,
+          wood: 0,
+          ore: 0,
+          tools: 0,
+          gold: 0,
+          spears: 0,
+          bows: 0,
+          crossbows: 0,
+          halberds: 0,
+          swords: 0,
+          shields: 0,
+          armour: 0,
+        },
       });
       expect(r.jobs.miller).toBe(4);
       expect(farmersNeeded(r)).toBe(5);
@@ -246,8 +347,33 @@ describe('millers in the sort (§4 Jobs)', () => {
   it('gives the same sort at every grain and flour level', () => {
     const at = (grain: number, flour: number) =>
       village(36, 2, {
-        buildings: { house: 9, farm: 1, camp: 0, mill: 2, mine: 0, blacksmith: 0, tavern: 0 },
-        stores: { grain, flour, wood: 0, ore: 0, tools: 0 },
+        buildings: {
+          house: 9,
+          farm: 1,
+          camp: 0,
+          mill: 2,
+          mine: 0,
+          blacksmith: 0,
+          tavern: 0,
+          barracks: 0,
+          fletcher: 0,
+          armory: 0,
+        },
+        stores: {
+          grain,
+          flour,
+          wood: 0,
+          ore: 0,
+          tools: 0,
+          gold: 0,
+          spears: 0,
+          bows: 0,
+          crossbows: 0,
+          halberds: 0,
+          swords: 0,
+          shields: 0,
+          armour: 0,
+        },
       }).jobs;
     const first = at(0, 0);
     expect(first).toMatchObject({ farmer: 3, miller: 3 });
@@ -258,8 +384,33 @@ describe('millers in the sort (§4 Jobs)', () => {
   it('keeps millers steady every second, with no flapping, at any flour level', () => {
     for (const flour of [0, 50, 150, 400]) {
       let r = village(36, 2, {
-        buildings: { house: 9, farm: 1, camp: 0, mill: 2, mine: 0, blacksmith: 0, tavern: 0 },
-        stores: { grain: 0, flour, wood: 0, ore: 0, tools: 0 },
+        buildings: {
+          house: 9,
+          farm: 1,
+          camp: 0,
+          mill: 2,
+          mine: 0,
+          blacksmith: 0,
+          tavern: 0,
+          barracks: 0,
+          fletcher: 0,
+          armory: 0,
+        },
+        stores: {
+          grain: 0,
+          flour,
+          wood: 0,
+          ore: 0,
+          tools: 0,
+          gold: 0,
+          spears: 0,
+          bows: 0,
+          crossbows: 0,
+          halberds: 0,
+          swords: 0,
+          shields: 0,
+          armour: 0,
+        },
       });
       const millers = new Set<number>();
       for (let sec = 0; sec < 60 && population(r) === 36; sec++) {
@@ -273,8 +424,33 @@ describe('millers in the sort (§4 Jobs)', () => {
   it('recovers a lone person with a Mill, empty stores and Farms, instead of falling', () => {
     let r: Realm = {
       ...village(1, 1),
-      buildings: { house: 1, farm: 2, camp: 0, mill: 1, mine: 0, blacksmith: 0, tavern: 0 },
-      stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
+      buildings: {
+        house: 1,
+        farm: 2,
+        camp: 0,
+        mill: 1,
+        mine: 0,
+        blacksmith: 0,
+        tavern: 0,
+        barracks: 0,
+        fletcher: 0,
+        armory: 0,
+      },
+      stores: {
+        grain: 0,
+        flour: 0,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
     };
     r = sortJobs(r, false);
     for (let i = 0; i < 4 * 24; i++) r = tick(r, 0.25);
@@ -317,8 +493,33 @@ describe('what millers make (§3)', () => {
   const mill = (fields: Partial<Realm> = {}) =>
     staffed(
       village(6, 1, {
-        stores: { grain: 100, flour: 50, wood: 0, ore: 0, tools: 0 },
-        buildings: { house: 2, farm: 8, camp: 0, mill: 1, mine: 0, blacksmith: 0, tavern: 0 },
+        stores: {
+          grain: 100,
+          flour: 50,
+          wood: 0,
+          ore: 0,
+          tools: 0,
+          gold: 0,
+          spears: 0,
+          bows: 0,
+          crossbows: 0,
+          halberds: 0,
+          swords: 0,
+          shields: 0,
+          armour: 0,
+        },
+        buildings: {
+          house: 2,
+          farm: 8,
+          camp: 0,
+          mill: 1,
+          mine: 0,
+          blacksmith: 0,
+          tavern: 0,
+          barracks: 0,
+          fletcher: 0,
+          armory: 0,
+        },
         ...fields,
       }),
       { miller: 2 },
@@ -345,13 +546,45 @@ describe('what millers make (§3)', () => {
   });
 
   it('stops when the grain runs out', () => {
-    const r = mill({ stores: { grain: 0, flour: 50, wood: 0, ore: 0, tools: 0 } });
+    const r = mill({
+      stores: {
+        grain: 0,
+        flour: 50,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
+    });
     expect(grinding(r)).toBe(0);
     expect(rates(r, 1).flour).toBeCloseTo(-1);
   });
 
   it('grinds only the grain there is within a step, never below zero', () => {
-    const r = mill({ stores: { grain: 1, flour: 50, wood: 0, ore: 0, tools: 0 } });
+    const r = mill({
+      stores: {
+        grain: 1,
+        flour: 50,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
+    });
     // A whole second would want 3 grain; 1 exists.
     expect(grinding(r, 1)).toBeCloseTo(1);
     const next = tick(r, 1);
@@ -363,7 +596,23 @@ describe('what millers make (§3)', () => {
   });
 
   it('never drives grain or flour below zero over a long run', () => {
-    let r = mill({ stores: { grain: 20, flour: 0, wood: 0, ore: 0, tools: 0 } });
+    let r = mill({
+      stores: {
+        grain: 20,
+        flour: 0,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
+    });
     for (let i = 0; i < 400; i++) {
       r = tick(r, 0.25);
       expect(r.stores.grain).toBeGreaterThanOrEqual(0);
@@ -382,7 +631,23 @@ describe('what millers make (§3)', () => {
 
   it('makes flour from grain that arrives within the step when the store is empty', () => {
     const r = staffed(
-      village(6, 1, { stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 } }),
+      village(6, 1, {
+        stores: {
+          grain: 0,
+          flour: 0,
+          wood: 0,
+          ore: 0,
+          tools: 0,
+          gold: 0,
+          spears: 0,
+          bows: 0,
+          crossbows: 0,
+          halberds: 0,
+          swords: 0,
+          shields: 0,
+          armour: 0,
+        },
+      }),
       { miller: 2, farmer: 1 },
     );
     // One farmer grows 1.5/s, the millers grind all of it: 1.5 flour/s, 1 eaten.
@@ -393,7 +658,23 @@ describe('what millers make (§3)', () => {
 
   it('stops when flour is at its cap: they grind only what people eat', () => {
     const cap = storeCaps(createRealm(1)).flour;
-    const r = mill({ stores: { grain: 100, flour: cap, wood: 0, ore: 0, tools: 0 } });
+    const r = mill({
+      stores: {
+        grain: 100,
+        flour: cap,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
+    });
     expect(grinding(r)).toBeCloseTo(1); // 6 people eat 1 flour/s
     expect(rates(r, 1).flour).toBeCloseTo(0);
     const next = tick(r, 1);
@@ -404,7 +685,23 @@ describe('what millers make (§3)', () => {
 
   it('grinds only what fits under the cap within a step', () => {
     const cap = storeCaps(createRealm(1)).flour;
-    const r = mill({ stores: { grain: 100, flour: cap - 0.5, wood: 0, ore: 0, tools: 0 } });
+    const r = mill({
+      stores: {
+        grain: 100,
+        flour: cap - 0.5,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
+    });
     // Room for 0.5 and 1 eaten: 1.5 flour/s over a second.
     expect(grinding(r, 1)).toBeCloseTo(1.5);
     expect(tick(r, 1).stores.flour).toBeCloseTo(cap);
@@ -419,7 +716,23 @@ describe('what millers make (§3)', () => {
 
   it('is eaten first: people eat flour made this second before grain', () => {
     const r = staffed(
-      village(18, 1, { stores: { grain: 100, flour: 0, wood: 0, ore: 0, tools: 0 } }),
+      village(18, 1, {
+        stores: {
+          grain: 100,
+          flour: 0,
+          wood: 0,
+          ore: 0,
+          tools: 0,
+          gold: 0,
+          spears: 0,
+          bows: 0,
+          crossbows: 0,
+          halberds: 0,
+          swords: 0,
+          shields: 0,
+          armour: 0,
+        },
+      }),
       { miller: 2 },
     );
     // 18 people eat 3 flour/s; the 2 millers make exactly that, so no grain is eaten.
@@ -433,7 +746,18 @@ describe('what millers make (§3)', () => {
     expect(moodTarget(mill())).toBeCloseTo(70);
     const bare = staffed(
       village(6, 0, {
-        buildings: { house: 2, farm: 8, camp: 0, mill: 0, mine: 0, blacksmith: 0, tavern: 0 },
+        buildings: {
+          house: 2,
+          farm: 8,
+          camp: 0,
+          mill: 0,
+          mine: 0,
+          blacksmith: 0,
+          tavern: 0,
+          barracks: 0,
+          fletcher: 0,
+          armory: 0,
+        },
       }),
       {
         farmer: 2,
@@ -446,7 +770,26 @@ describe('what millers make (§3)', () => {
 describe('starving with millers (§4 Starvation)', () => {
   /** 20 people, stores empty, farmers and millers as given. */
   const starving = (jobs: Partial<Realm['jobs']>) =>
-    staffed(village(20, 2, { stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 } }), jobs);
+    staffed(
+      village(20, 2, {
+        stores: {
+          grain: 0,
+          flour: 0,
+          wood: 0,
+          ore: 0,
+          tools: 0,
+          gold: 0,
+          spears: 0,
+          bows: 0,
+          crossbows: 0,
+          halberds: 0,
+          swords: 0,
+          shields: 0,
+          armour: 0,
+        },
+      }),
+      jobs,
+    );
 
   it("counts the millers' flour, worth 3 food, as food made", () => {
     // 6 farmers grow 9 grain/s = 9 food against 10 eaten: short by a tenth without millers.
@@ -481,8 +824,33 @@ describe('a realm with enough Mills feeds the same people on fewer farmers (§4)
   /** Under 25 s, so no event (§11) lands in the run. 36 people in 7 Houses with `farms` Farms and `mills` Mills, run for `seconds`; nothing to build. */
   function run(mills: number, farms: number, seconds: number): Realm {
     let r = village(36, mills, {
-      buildings: { house: 7, farm: farms, camp: 0, mill: mills, mine: 0, blacksmith: 0, tavern: 0 },
-      stores: { grain: 30, flour: 0, wood: 0, ore: 0, tools: 0 },
+      buildings: {
+        house: 7,
+        farm: farms,
+        camp: 0,
+        mill: mills,
+        mine: 0,
+        blacksmith: 0,
+        tavern: 0,
+        barracks: 0,
+        fletcher: 0,
+        armory: 0,
+      },
+      stores: {
+        grain: 30,
+        flour: 0,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
     });
     for (let i = 0; i < seconds * 4; i++) r = tick(r, 0.25);
     return r;
@@ -502,7 +870,18 @@ describe('a realm with enough Mills feeds the same people on fewer farmers (§4)
     // 11 Woodcutter's camps give 22 places, so 14 farmers and 22 woodcutters take all 36 people.
     const place = (mills: number) =>
       village(36, mills, {
-        buildings: { house: 7, farm: 8, camp: 11, mill: mills, mine: 0, blacksmith: 0, tavern: 0 },
+        buildings: {
+          house: 7,
+          farm: 8,
+          camp: 11,
+          mill: mills,
+          mine: 0,
+          blacksmith: 0,
+          tavern: 0,
+          barracks: 0,
+          fletcher: 0,
+          armory: 0,
+        },
       });
     expect(place(0).jobs.farmer).toBe(14);
     expect(place(0).idle).toBe(0);

@@ -1,5 +1,5 @@
 /** Tools: who holds them and how much faster they work (docs/design.md §5 Tools). Pure helpers over plain numbers. */
-import { type Job, YEAR_SECONDS } from './model.ts';
+import { type Job, JOBS, YEAR_SECONDS } from './model.ts';
 
 /** The numbers of docs/design.md §3 and §5. */
 export const TOOLS = {
@@ -20,7 +20,7 @@ export const TOOLS = {
 
 /**
  * The order tools are handed out in (§5): the sort order of §4 Jobs, millers and farmers first;
- * idle people get none. Builders come after farmers, then woodcutters, then smiths and miners.
+ * idle people get none. Builders come after farmers, then woodcutters, then smiths, miners, fletchers and armourers.
  * Tavern keepers are not among the jobs a tool speeds up (§5), so they hold none and are left out.
  */
 export const EQUIP_ORDER: readonly Job[] = [
@@ -30,12 +30,14 @@ export const EQUIP_ORDER: readonly Job[] = [
   'woodcutter',
   'smith',
   'miner',
+  'fletcher',
+  'armourer',
 ];
 
 /** How many workers of each job hold a tool when `tools` whole tools are handed out in EQUIP_ORDER. */
 export function equip(tools: number, jobs: Record<Job, number>): Record<Job, number> {
   let left = Math.max(0, Math.floor(tools));
-  const out = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 };
+  const out = Object.fromEntries(JOBS.map((j) => [j, 0])) as Record<Job, number>;
   for (const job of EQUIP_ORDER) {
     const got = Math.min(left, jobs[job]);
     out[job] = got;

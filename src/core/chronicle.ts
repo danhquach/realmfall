@@ -1,6 +1,6 @@
 /** The Chronicle: one line per meaningful change (docs/design.md §12). */
-import { type ChronicleEntry, type ChronicleKind, type Realm, RESOURCES } from './model.ts';
-import { population } from './people.ts';
+import { type ChronicleEntry, type ChronicleKind, CORE_GOODS, type Realm } from './model.ts';
+import { population, soldiers } from './people.ts';
 
 /** The Chronicle keeps only this many of its latest lines (§12). */
 export const CHRONICLE_MAX = 200;
@@ -30,16 +30,21 @@ export function awaySummary(realm: Realm, before: Realm, seconds: number): Realm
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const signed = (n: number) => `${n >= 0 ? '+' : ''}${amount(n)}`;
-  const stores = RESOURCES.map((k) => `${k} ${signed(realm.stores[k] - before.stores[k])}`);
+  // Only the five core goods: gold and the weapons would push the line past the save's text limit (§11).
+  const stores = CORE_GOODS.map((k) => `${k} ${signed(realm.stores[k] - before.stores[k])}`);
   const change = (of: (r: Realm) => number) => `${amount(of(before))} to ${amount(of(realm))}`;
   // Lines are shared, never copied, so the new ones are those `before` lacks.
   const old = new Set(before.chronicle);
   const events = realm.chronicle.filter((c) => !old.has(c) && c.kind === 'events').length;
+  // Soldiers trained meanwhile (§21): said only when there are some, so the line stays short.
+  const trained = soldiers(realm) - soldiers(before);
+  const army =
+    trained > 0 ? ` (+${amount(trained)} ${trained === 1 ? 'soldier' : 'soldiers'})` : '';
   return chronicle(
     realm,
     'away',
     `Away ${hours}h ${minutes}m: ${stores.join(', ')}; ` +
-      `people ${change(population)}; ${events} ${events === 1 ? 'event' : 'events'}.`,
+      `people ${change(population)}${army}; ${events} ${events === 1 ? 'event' : 'events'}.`,
   );
 }
 

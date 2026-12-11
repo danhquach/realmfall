@@ -47,7 +47,17 @@ import {
   type Realm,
 } from './realm.ts';
 
-const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 };
+const NOBODY = {
+  farmer: 0,
+  miller: 0,
+  woodcutter: 0,
+  miner: 0,
+  smith: 0,
+  keeper: 0,
+  builder: 0,
+  fletcher: 0,
+  armourer: 0,
+};
 const ALL_REFUSED = Object.fromEntries(
   CONSTRUCTIONS.map((c) => [c, Infinity]),
 ) as Realm['refusedUntil'];
@@ -76,8 +86,35 @@ function works(
     idle: people,
     jobs: NOBODY,
     mood: 60,
-    stores: { grain: 300, flour: 0, wood: 0, ore: 0, tools: 0, ...stores },
-    buildings: { house: 0, farm: 8, camp: 0, mill: 0, mine: 0, blacksmith: 0, tavern: 0, ...built },
+    stores: {
+      grain: 300,
+      flour: 0,
+      wood: 0,
+      ore: 0,
+      tools: 0,
+      gold: 0,
+      spears: 0,
+      bows: 0,
+      crossbows: 0,
+      halberds: 0,
+      swords: 0,
+      shields: 0,
+      armour: 0,
+      ...stores,
+    },
+    buildings: {
+      house: 0,
+      farm: 8,
+      camp: 0,
+      mill: 0,
+      mine: 0,
+      blacksmith: 0,
+      tavern: 0,
+      barracks: 0,
+      fletcher: 0,
+      armory: 0,
+      ...built,
+    },
     refusedUntil: ALL_REFUSED,
     chronicle: [],
     ...fields,
@@ -125,7 +162,21 @@ describe('the Mine and the Blacksmith (§5)', () => {
   it('cannot order the Blacksmith until a Mine stands, not even a queued one', () => {
     const rich = {
       ...createRealm(1),
-      stores: { grain: 0, flour: 0, wood: 200, ore: 50, tools: 0 },
+      stores: {
+        grain: 0,
+        flour: 0,
+        wood: 200,
+        ore: 50,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
     };
     expect(orderBlock(rich, 'blacksmith')).toBe('Needs: Mine');
     expect(order(rich, 'blacksmith')).toBe(rich);
@@ -144,7 +195,21 @@ describe('the Mine and the Blacksmith (§5)', () => {
   it('Storehouse level 1 needs nothing; level 2 and up need a Mine', () => {
     const rich = {
       ...createRealm(1),
-      stores: { grain: 0, flour: 0, wood: 500, ore: 100, tools: 0 },
+      stores: {
+        grain: 0,
+        flour: 0,
+        wood: 500,
+        ore: 100,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
     };
     expect(unmetNeeds(rich, 'storehouse')).toEqual([]);
     const one = order(rich, 'storehouse');
@@ -467,7 +532,17 @@ describe('smiths (§3, §4, §5)', () => {
 
 describe('tools (§5)', () => {
   it('equip one worker per whole tool, millers and farmers first, builders, woodcutters, smiths, then miners', () => {
-    const jobs = { farmer: 4, miller: 2, woodcutter: 2, miner: 3, smith: 1, keeper: 0, builder: 3 };
+    const jobs = {
+      farmer: 4,
+      miller: 2,
+      woodcutter: 2,
+      miner: 3,
+      smith: 1,
+      keeper: 0,
+      builder: 3,
+      fletcher: 0,
+      armourer: 0,
+    };
     const at = (tools: number) => equip(tools, jobs);
     expect(at(0)).toEqual(NOBODY);
     expect(at(1)).toEqual({ ...NOBODY, miller: 1 });
@@ -501,6 +576,8 @@ describe('tools (§5)', () => {
       woodcutter: 5,
       miner: 6,
       builder: 9,
+      fletcher: 0,
+      armourer: 0,
     });
     expect(workers(r)).toBe(30);
     expect(toolsLine(r)).toBe('12 of 30 workers have tools');

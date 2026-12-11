@@ -5,6 +5,7 @@ import {
   CHRONICLE_MAX,
   CONSTRUCTION_INFO,
   CONSTRUCTIONS,
+  DESERT_EVERY,
   JOBS,
   GOALS,
   MOOD,
@@ -13,6 +14,8 @@ import {
   QUEUE_MAX,
   REQUESTERS,
   RESOURCES,
+  TRAIN,
+  UNITS,
   STOREHOUSE_MAX,
   YEAR_SECONDS,
   places,
@@ -21,10 +24,11 @@ import {
   type Order,
   type Petition,
   type Realm,
+  type Recruit,
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -182,6 +186,15 @@ function petition(v: unknown): Petition {
   };
 }
 
+/** A recruit in training (§21): a unit type from the list and its time left, no more than a full training. */
+function recruit(v: unknown): Recruit {
+  const o = obj(v);
+  return {
+    unit: oneOf(own(o, 'unit'), UNITS),
+    left: num(own(o, 'left'), 0, TRAIN.seconds),
+  };
+}
+
 function entry(v: unknown, year: number): ChronicleEntry {
   const o = obj(v);
   return {
@@ -253,10 +266,25 @@ function realm(v: unknown): Realm {
     tavernSupply: record(own(o, 'tavernSupply'), ['flour', 'grain'], count),
     goals,
     chronicle: arr(own(o, 'chronicle'), CHRONICLE_MAX).map((e) => entry(e, year)),
+    army: record(own(o, 'army'), UNITS, count),
+    // The shared training queue holds at most 10 recruits (§21).
+    training: arr(own(o, 'training'), TRAIN.queueMax).map(recruit),
+    // Seconds of unpaid upkeep banked toward a desertion: play never banks a whole one (§21),
+    // so the bound is the largest number below DESERT_EVERY.
+    unpaid: num(own(o, 'unpaid'), 0, DESERT_EVERY - Number.EPSILON),
   };
   // Output comes only from filled places (§4): no more workers than a workplace holds.
   // Builder places shrink as people leave, so builders are re-sorted, not checked.
-  for (const job of ['farmer', 'miller', 'woodcutter', 'miner', 'smith', 'keeper'] as const)
+  for (const job of [
+    'farmer',
+    'miller',
+    'woodcutter',
+    'miner',
+    'smith',
+    'keeper',
+    'fletcher',
+    'armourer',
+  ] as const)
     if (loaded.jobs[job] > places(loaded, job)) fail();
   // Each Tavern is supplied once at most (§7). Keepers can leave mid-second, so a save may hold
   // more supply than keepers; taverns() keeps it to the keepers at read time.

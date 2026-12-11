@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../core/loop.ts';
-import { createRealm, fallenText, isFallen, order, population, type Realm } from '../core/realm.ts';
+import {
+  createRealm,
+  fallenText,
+  isFallen,
+  order,
+  population,
+  RESOURCES,
+  type Realm,
+} from '../core/realm.ts';
 import { serialize } from '../core/save.ts';
 import { AUTOSAVE_MS, SAVE_KEY, loadSave, startAutosave, type KeyValueStore } from './autosave.ts';
 import { resetSave, startGame, type GameDeps } from './game.ts';
@@ -55,7 +63,17 @@ function fallen(seed = 7): Realm {
   return {
     ...realm,
     idle: 0,
-    jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 },
+    jobs: {
+      farmer: 0,
+      miller: 0,
+      woodcutter: 0,
+      miner: 0,
+      smith: 0,
+      keeper: 0,
+      builder: 0,
+      fletcher: 0,
+      armourer: 0,
+    },
     stores: { ...realm.stores, grain: 0 },
   };
 }
@@ -134,7 +152,7 @@ describe('startGame', () => {
     expect(() => (game = startGame(deps(store)))).not.toThrow();
     expect(game!.realm).toEqual(createRealm(1001));
     expect(Object.keys(game!.realm)).not.toContain('soldiers');
-    expect(Object.keys(game!.realm.stores)).toEqual(['grain', 'flour', 'wood', 'ore', 'tools']);
+    expect(Object.keys(game!.realm.stores)).toEqual([...RESOURCES]);
   });
 
   it('plays on unsaved when storage is blocked', () => {
@@ -266,7 +284,17 @@ describe('a fallen realm', () => {
       stores: { ...realm.stores, grain: 0 },
       buildings: { ...realm.buildings, farm: 0 },
     };
-    const jobs = { farmer: 0, miller: 0, woodcutter: 2, miner: 0, smith: 0, keeper: 0, builder: 1 };
+    const jobs = {
+      farmer: 0,
+      miller: 0,
+      woodcutter: 2,
+      miner: 0,
+      smith: 0,
+      keeper: 0,
+      builder: 1,
+      fletcher: 0,
+      armourer: 0,
+    };
     return serialize({ ...starving, jobs, idle: 3 }, NOW);
   }
 

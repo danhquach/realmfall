@@ -26,7 +26,11 @@ const TABLE = [
   { caps: [800, 400, 500, 250, 75], cost: [120, 0] },
   { caps: [2000, 1000, 1500, 600, 180], cost: [360, 40] },
   { caps: [5000, 2500, 4000, 1500, 450], cost: [1080, 120] },
-];
+].map((row) => ({
+  ...row,
+  // Gold and each of the seven weapon goods cap at Ore's cap (§5).
+  caps: [...row.caps, ...Array(8).fill(row.caps[3])],
+}));
 
 const at = (level: number): Realm => ({ ...createRealm(1), storehouse: level });
 const capsOf = (level: number) => RESOURCES.map((k) => storehouseLevel(level).caps[k]);
@@ -51,9 +55,9 @@ describe('Storehouse levels (§5)', () => {
   });
 
   it('spells out levels 4 and 5 from level 3', () => {
-    expect(capsOf(4)).toEqual([15000, 7500, 12000, 4500, 1350]);
+    expect(capsOf(4)).toEqual([15000, 7500, 12000, 4500, 1350, ...Array(8).fill(4500)]);
     expect(storehouseLevel(4).cost).toEqual({ wood: 3240, ore: 360 });
-    expect(capsOf(5)).toEqual([45000, 22500, 36000, 13500, 4050]);
+    expect(capsOf(5)).toEqual([45000, 22500, 36000, 13500, 4050, ...Array(8).fill(13500)]);
     expect(storehouseLevel(5).cost).toEqual({ wood: 9720, ore: 1080 });
   });
 
@@ -107,7 +111,21 @@ describe('Storehouse levels (§5)', () => {
   it('applies the new caps when the level is built, not before', () => {
     const rich: Realm = {
       ...at(0),
-      stores: { grain: 100, flour: 0, wood: 150, ore: 0, tools: 0 },
+      stores: {
+        grain: 100,
+        flour: 0,
+        wood: 150,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
     };
     const queued = order(rich, 'storehouse');
     expect(queued.queue).toHaveLength(1);

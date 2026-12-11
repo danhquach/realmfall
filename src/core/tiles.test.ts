@@ -19,6 +19,10 @@ describe('the People tile (§14)', () => {
       { name: 'Smiths', count: 0 },
       { name: 'Tavern keepers', count: 0 },
       { name: 'Builders', count: 0 },
+      { name: 'Fletchers', count: 0 },
+      { name: 'Armourers', count: 0 },
+      { name: 'Soldiers', count: 0 },
+      { name: 'Recruits', count: 0 },
       { name: 'Idle', count: 2 },
     ]);
     expect(jobRows(realm).map((r) => r.name)).toEqual(JOB_ROW_NAMES);

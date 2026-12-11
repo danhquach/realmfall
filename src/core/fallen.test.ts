@@ -13,11 +13,32 @@ import {
 } from './realm.ts';
 import { parse, serialize } from './save.ts';
 
-const NO_JOBS = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 };
+const NO_JOBS = {
+  farmer: 0,
+  miller: 0,
+  woodcutter: 0,
+  miner: 0,
+  smith: 0,
+  keeper: 0,
+  builder: 0,
+  fletcher: 0,
+  armourer: 0,
+};
 
 /** No one left, and no workplace, so anyone added stays idle through the re-sort (§4). */
 function empty(seed = 1): Realm {
-  const buildings = { house: 3, farm: 0, camp: 0, mill: 0, mine: 0, blacksmith: 0, tavern: 0 };
+  const buildings = {
+    house: 3,
+    farm: 0,
+    camp: 0,
+    mill: 0,
+    mine: 0,
+    blacksmith: 0,
+    tavern: 0,
+    barracks: 0,
+    fletcher: 0,
+    armory: 0,
+  };
   return { ...createRealm(seed), idle: 0, jobs: { ...NO_JOBS }, buildings };
 }
 
@@ -41,7 +62,24 @@ describe('isFallen (design §4)', () => {
   });
 
   it('ignores stores, buildings and the queue: only people count', () => {
-    const rich = { ...empty(), stores: { grain: 200, flour: 0, wood: 200, ore: 50, tools: 0 } };
+    const rich = {
+      ...empty(),
+      stores: {
+        grain: 200,
+        flour: 0,
+        wood: 200,
+        ore: 50,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
+    };
     expect(isFallen({ ...rich, buildings: { ...rich.buildings, farm: 3 } })).toBe(true);
   });
 
@@ -124,7 +162,24 @@ describe('markFallen', () => {
 
 describe('tick on a fallen realm', () => {
   it('stands still: no clock, growth or events, only the one line', () => {
-    const start = { ...empty(), stores: { grain: 200, flour: 0, wood: 0, ore: 0, tools: 0 } };
+    const start = {
+      ...empty(),
+      stores: {
+        grain: 200,
+        flour: 0,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
+    };
     let r = start;
     for (let i = 0; i < 1000; i++) r = tick(r, STEP);
     expect(r.time).toBe(0);
