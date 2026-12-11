@@ -31,6 +31,8 @@ import {
   randomEvent,
   canAfford,
   CHRONICLE_KINDS,
+  fight,
+  WALL,
   CHRONICLE_MAX,
   chronicleView,
   canStart,
@@ -1774,7 +1776,7 @@ describe('construction queue (design §5)', () => {
 
   it('House, Farm, camp, Mill, Mine and Storehouse level 1 need nothing', () => {
     for (const c of CONSTRUCTIONS) {
-      if (!['blacksmith', 'barracks', 'armory'].includes(c))
+      if (!['blacksmith', 'barracks', 'armory', 'wall'].includes(c))
         expect(unmetNeeds(crew(0), c)).toEqual([]);
     }
     expect(needText({ building: 'farm', level: 1 })).toBe('Farm');
@@ -1786,6 +1788,7 @@ describe('construction queue (design §5)', () => {
     expect(CONSTRUCTIONS.map((c) => CONSTRUCTION_INFO[c].max)).toEqual([
       ...Array(10).fill(Infinity),
       STOREHOUSE_MAX,
+      WALL.max,
     ]);
   });
 
@@ -2704,6 +2707,7 @@ describe('Chronicle (design §12)', () => {
       [awaySummary(base, base, 3600), base, ['away']],
       [reachGoals({ ...base, storehouse: 1 }), base, ['realm']],
       [tick(nobody, 0.25), nobody, ['realm']],
+      [fight(base, 1, { ...base.army, spearman: 2 }, false), base, ['army']],
     ];
     for (const [after, before, expected] of cases) expect(kinds(after, before)).toEqual(expected);
     const seen = new Set(cases.flatMap(([a, b]) => kinds(a, b)));

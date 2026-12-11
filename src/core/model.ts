@@ -69,8 +69,8 @@ export const BUILDINGS = [
 
 export type Building = (typeof BUILDINGS)[number];
 
-/** What can be ordered: every building, and the next Storehouse level (§5). */
-export const CONSTRUCTIONS = [...BUILDINGS, 'storehouse'] as const;
+/** What can be ordered: every building, the next Storehouse level and the next Wall level (§5). */
+export const CONSTRUCTIONS = [...BUILDINGS, 'storehouse', 'wall'] as const;
 
 export type Construction = (typeof CONSTRUCTIONS)[number];
 
@@ -139,6 +139,7 @@ export const CHRONICLE_KINDS = [
   'commands',
   'events',
   'buildings',
+  'army',
   'away',
   'realm',
 ] as const;
@@ -159,6 +160,13 @@ export interface Recruit {
   left: number;
 }
 
+/** An invasion announced by a scout report and not yet arrived (§22): its number and the units it holds. */
+export interface Scouted {
+  /** Invasion n arrives at n × 60 s. */
+  slot: number;
+  units: Record<Unit, number>;
+}
+
 export interface Realm {
   /** The run's seed: every random roll in the run derives from it. */
   seed: number;
@@ -177,6 +185,8 @@ export interface Realm {
   buildings: Record<Building, number>;
   /** Storehouse level, from 0 (docs/design.md §5). */
   storehouse: number;
+  /** Wall level, from 0 (§5, §22). */
+  wall: number;
   /** Building sites, at most one being worked at a time (§6). */
   queue: Order[];
   /** Realm-wide mood, 0 to 100 (docs/design.md §7). */
@@ -204,6 +214,10 @@ export interface Realm {
   training: Recruit[];
   /** Seconds banked toward the next desertion while gold is out and upkeep is owed, under 2 (§21). */
   unpaid: number;
+  /** Invasions fought so far, repelled and lost (§22); skipped ones are in neither. `live` is how many of them were fought in live play, not away: only those count toward the early cap. */
+  invasions: { repelled: number; lost: number; live: number };
+  /** The announced invasion, if any (§22). */
+  scouted: Scouted | null;
 }
 
 /** Game seconds per year (docs/design.md §10). */

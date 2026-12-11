@@ -1,15 +1,26 @@
 import { advance } from './loop.ts';
 import {
   BUILDINGS,
+  beats,
   canAfford,
+  canOrder,
   createRealm,
   grant,
+  order,
   orderCost,
   population,
+  queued,
+  recruits,
   refuse,
+  soldiers,
+  train,
+  trainBlock,
   CORE_GOODS,
+  type Construction,
   type Realm,
   type Resource,
+  type Unit,
+  UNITS,
   YEAR_SECONDS,
 } from './realm.ts';
 
@@ -20,11 +31,12 @@ import {
  * scripts/sim.mjs prints the table.
  *
  * The player only answers petitions; people pick their own jobs (§4) and build
- * their own Houses, Farms and camps (§6), and no command is given (§9).
+ * their own Houses, Farms and camps (§6), and no command is given (§9), except by
+ * the `defend` policy, which also raises an army and the Wall (§18, §22).
  */
 
-/** How the scripted lord answers every open petition (§8). */
-export const POLICIES = ['grant-affordable', 'grant-all', 'refuse-all'] as const;
+/** How the scripted lord answers every open petition (§8); `defend` also commands (§18). */
+export const POLICIES = ['grant-affordable', 'grant-all', 'refuse-all', 'defend'] as const;
 
 export type Policy = (typeof POLICIES)[number];
 
@@ -33,8 +45,11 @@ export interface YearRow {
   stores: Record<Resource, number>;
   population: number;
   mood: number;
-  /** Buildings standing plus Storehouse levels: what the realm has built so far. */
+  /** Buildings standing plus Storehouse and Wall levels: what the realm has built so far. */
   built: number;
+  /** Invasions repelled and lost so far (§22). */
+  repelled: number;
+  lost: number;
 }
 
 export const SIM_LIMITS = {
@@ -46,9 +61,9 @@ export const SIM_LIMITS = {
   stallYears: 20,
 } as const;
 
-/** Buildings standing plus Storehouse levels. */
+/** Buildings standing plus Storehouse and Wall levels. */
 function builtCount(realm: Realm): number {
-  return BUILDINGS.reduce((n, b) => n + realm.buildings[b], realm.storehouse);
+  return BUILDINGS.reduce((n, b) => n + realm.buildings[b], realm.storehouse + realm.wall);
 }
 
 function row(realm: Realm, year: number): YearRow {
@@ -58,14 +73,51 @@ function row(realm: Realm, year: number): YearRow {
     population: population(realm),
     mood: realm.mood,
     built: builtCount(realm),
+    repelled: realm.invasions.repelled,
+    lost: realm.invasions.lost,
   };
+}
+
+/** Soldiers and recruits `defend` keeps at most, as a share of the population (§18). */
+const DEFEND_SHARE = 1 / 6;
+
+/** Orders `c` when it can be ordered, none is queued and its cost is in store. */
+function orderWhenAffordable(realm: Realm, c: Construction): Realm {
+  if (queued(realm, c) > 0 || !canOrder(realm, c) || !canAfford(realm, orderCost(realm, c)))
+    return realm;
+  return order(realm, c);
+}
+
+/** The unit `defend` trains now (§18): one that counters the announced invasion's most numerous type if its weapons are in store, else any it can. */
+function defenderToTrain(realm: Realm): Unit | null {
+  const units = realm.scouted?.units;
+  const most = units && UNITS.reduce((a, b) => (units[b] > units[a] ? b : a));
+  const ready = UNITS.filter((u) => trainBlock(realm, u) === null);
+  return ready.find((u) => most && beats(u, most)) ?? ready[0] ?? null;
+}
+
+/**
+ * The `defend` policy's commands (§18): a Barracks, then once it stands a Fletcher and an Armory, each once
+ * paid for; a unit trained now and then while soldiers are under a sixth of the people; and the next Wall level.
+ */
+function defend(realm: Realm): Realm {
+  let next = realm;
+  for (const c of ['barracks', 'fletcher', 'armory'] as const)
+    if (next.buildings[c] === 0 && (c === 'barracks' || next.buildings.barracks > 0))
+      next = orderWhenAffordable(next, c);
+  next = orderWhenAffordable(next, 'wall');
+  if ((soldiers(next) + recruits(next)) / population(next) < DEFEND_SHARE) {
+    const unit = defenderToTrain(next);
+    if (unit) next = train(next, unit);
+  }
+  return next;
 }
 
 /**
  * Answers every open petition by `policy` (§8): grant-all grants each one that
  * can be granted (its cost is paid when work starts, §6); grant-affordable
  * grants only those whose cost the stores already hold and leaves the rest
- * waiting; refuse-all refuses each one.
+ * waiting; refuse-all refuses each one. `defend` grants when affordable and adds its commands.
  */
 export function decide(realm: Realm, policy: Policy): Realm {
   let next = realm;
@@ -74,7 +126,7 @@ export function decide(realm: Realm, policy: Policy): Realm {
     else if (policy === 'grant-all' || canAfford(next, orderCost(next, building)))
       next = grant(next, building);
   }
-  return next;
+  return policy === 'defend' ? defend(next) : next;
 }
 
 /**
@@ -129,6 +181,12 @@ export function formatTable(rows: readonly YearRow[]): string {
   const cells = [COLUMNS.map((c) => c.title), ...rows.map((r) => COLUMNS.map((c) => c.cell(r)))];
   const widths = COLUMNS.map((_, i) => Math.max(...cells.map((line) => line[i]!.length)));
   return cells.map((line) => line.map((s, i) => s.padStart(widths[i]!)).join('  ')).join('\n');
+}
+
+/** The line under the verdict: how many invasions were repelled and how many lost (§22). */
+export function invasionLine(rows: readonly YearRow[]): string {
+  const last = rows.at(-1);
+  return `Invasions: ${last?.repelled ?? 0} repelled, ${last?.lost ?? 0} lost.`;
 }
 
 /** One line under the table: how the run ended (§16). */

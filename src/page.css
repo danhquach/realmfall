@@ -473,6 +473,17 @@ h3 {
   margin: 0 0 4px;
   min-height: 2.8em;
 }
+/* The Wall and the announced invasion (§14, §22): the warning keeps three lines of height, empty or
+   not, and is cut there with its full text as a tooltip, so it never moves the rows below it. */
+.wall-line {
+  margin: 0 0 2px;
+}
+.warn-line {
+  margin: 0 0 4px;
+  height: 4.2em;
+  overflow: hidden;
+  font-weight: bold;
+}
 .units li {
   flex-wrap: nowrap;
   justify-content: flex-start;

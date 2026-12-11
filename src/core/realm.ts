@@ -7,7 +7,9 @@ export * from './stores.ts';
 export * from './buildings.ts';
 export * from './tools.ts';
 export * from './units.ts';
+export * from './wall.ts';
 export * from './army.ts';
+export * from './invasion.ts';
 export * from './people.ts';
 export * from './fallen.ts';
 export * from './mood.ts';
@@ -37,6 +39,7 @@ import {
 import { isFallen, markFallen } from './fallen.ts';
 import { petitionsEverySecond } from './petitions.ts';
 import { trainingStep, upkeep, upkeepCharged } from './army.ts';
+import { invasionSlots } from './invasion.ts';
 import { reachGoals } from './goals.ts';
 import { type Realm, RESOURCES, YEAR_SECONDS } from './model.ts';
 import { growthSpeed, MOOD } from './mood.ts';
@@ -103,6 +106,7 @@ export function createRealm(seed: number): Realm {
       armory: 0,
     },
     storehouse: 0,
+    wall: 0,
     queue: [],
     // Set by the everySecond() call below to the grain and flour in store.
     foodBefore: 0,
@@ -119,6 +123,7 @@ export function createRealm(seed: number): Realm {
       fletcher: 0,
       armory: 0,
       storehouse: 0,
+      wall: 0,
     },
     atCap: {
       grain: 0,
@@ -142,6 +147,8 @@ export function createRealm(seed: number): Realm {
     army: { spearman: 0, archer: 0, crossbowman: 0, halberdier: 0, swordsman: 0, cavalry: 0 },
     training: [],
     unpaid: 0,
+    invasions: { repelled: 0, lost: 0, live: 0 },
+    scouted: null,
   });
 }
 
@@ -199,6 +206,9 @@ export function everySecond(realm: Realm, away = false): Realm {
  * Fallen (§4): once no one is left, the step ends there, the Chronicle gets
  * one "has fallen" line, and every later tick returns the realm unchanged.
  *
+ * Invasions (§22): the scout report lands 30 s before each invasion and the invasion itself at n × 60 s, on
+ * invasionRng(seed, n); while away only the first one after each full hour is fought.
+ *
  * Army (§21): recruits train (also while away), and the upkeep step runs only when
  * upkeepCharged() says so (not yet: gold has no income until the Market, #154).
  *
@@ -234,7 +244,7 @@ interface Happening {
   run: (realm: Realm) => Realm;
 }
 
-/** Every event in (from, to], in time order. While `away`, only the hourly good events (§11). */
+/** Every event and invasion in (from, to], in time order. While `away`, only the hourly good events and invasions (§11). */
 function happenings(seed: number, from: number, to: number, away: Away | null): Happening[] {
   const list: Happening[] = [];
   for (let n = Math.floor(from / EVENT.every) + 1; n <= Math.floor(to / EVENT.every); n++) {
@@ -257,7 +267,8 @@ function happenings(seed: number, from: number, to: number, away: Away | null): 
         },
       });
   }
-  return list;
+  // Events come before an invasion landing the same second (a stable sort keeps their order).
+  return [...list, ...invasionSlots(from, to, away)].sort((a, b) => a.at - b.at);
 }
 
 /**

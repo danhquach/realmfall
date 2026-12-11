@@ -110,10 +110,15 @@ export function awayFrom(realm: Realm): Away {
 }
 
 /**
- * Whether event slot `at` fires while away: only the first slot after each
- * full hour away does, so there is at most one good event per hour (§11).
+ * Whether slot `at` of a stream with a slot every `every` seconds fires while away: only the
+ * first slot after each full hour away does, so there is at most one a hour (§11).
  */
-export function awayEventDue(away: Away, at: number): boolean {
+export function awaySlotDue(away: Away, at: number, every: number): boolean {
   const hours = Math.floor((at - away.since) / AWAY_EVENT_EVERY);
-  return hours >= 1 && at - EVENT.every < away.since + hours * AWAY_EVENT_EVERY;
+  return hours >= 1 && at - every < away.since + hours * AWAY_EVENT_EVERY;
+}
+
+/** Whether event slot `at` fires while away: at most one good event per hour away (§11). */
+export function awayEventDue(away: Away, at: number): boolean {
+  return awaySlotDue(away, at, EVENT.every);
 }

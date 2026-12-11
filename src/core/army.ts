@@ -104,7 +104,7 @@ function desert(realm: Realm): Realm {
     idle: realm.idle + 1,
     army: { ...realm.army, [unit]: realm.army[unit] - 1 },
   };
-  return chronicle(next, 'realm', `A ${UNIT_INFO[unit].name} deserted: no gold for upkeep.`);
+  return chronicle(next, 'army', `A ${UNIT_INFO[unit].name} deserted: no gold for upkeep.`);
 }
 
 /**

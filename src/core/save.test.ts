@@ -175,7 +175,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(15);
+    expect(SAVE_VERSION).toBe(16);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -1871,10 +1871,10 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 15: a save from before the army starts a new game', () => {
-    expect(SAVE_VERSION).toBe(15);
+  it('is version 16: a save from before invasions starts a new game', () => {
+    expect(SAVE_VERSION).toBe(16);
     const old = saved(garrisoned());
-    old.version = 14;
+    old.version = 15;
     expect(parse(JSON.stringify(old))).toBeNull();
   });
 

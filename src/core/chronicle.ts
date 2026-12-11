@@ -5,6 +5,9 @@ import { population, soldiers } from './people.ts';
 /** The Chronicle keeps only this many of its latest lines (§12). */
 export const CHRONICLE_MAX = 200;
 
+/** The most characters a line may have: the save refuses a longer one, so lines are kept under it. */
+export const CHRONICLE_TEXT_MAX = 200;
+
 /**
  * Adds a `kind` Chronicle line dated to the current year, dropping the oldest past
  * CHRONICLE_MAX (§12).

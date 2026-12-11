@@ -57,6 +57,6 @@ describe('the Buildings tile (§14)', () => {
   it('has a line for every building', () => {
     const realm = createRealm(3);
     for (const c of CONSTRUCTIONS)
-      expect(buildingDetail(realm, c)).toMatch(/^(Room for|Raises|\d+ of \d+ )/);
+      expect(buildingDetail(realm, c)).toMatch(/^(Room for|Raises|\+\d+% defence|\d+ of \d+ )/);
   });
 });

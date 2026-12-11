@@ -107,6 +107,7 @@ describe('sprite set (design §15)', () => {
         'barracks',
         'fletcher',
         'armory',
+        'wall',
         'site',
         'villager',
         'ground',
