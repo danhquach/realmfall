@@ -1,8 +1,16 @@
 /** Buildings, upgrades and the construction queue (docs/design.md §5). */
-import { chronicle } from './chronicle.ts';
+import { amount, chronicle } from './chronicle.ts';
 import { type Construction, type Cost, type Order, type Realm, RESOURCES } from './model.ts';
 import { PEOPLE, places, population, shortfall } from './people.ts';
-import { addStore, canAfford, pay, STOREHOUSE_MAX, storehouseLevel } from './stores.ts';
+import {
+  addStore,
+  canAfford,
+  pay,
+  storeCaps,
+  STOREHOUSE_MAX,
+  storehouseLevel,
+  withinCaps,
+} from './stores.ts';
 
 /** A requirement (§5): a whole population, or a finished building at a level. */
 export type Need = { people: number } | { building: Construction; level: number };
@@ -68,7 +76,7 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   },
 };
 
-/** Orders the construction queue holds at most (§5). */
+/** Sites the queue holds at most (§6). */
 export const QUEUE_MAX = 5;
 
 /** Most buildings one order builds (§5). */
@@ -162,7 +170,8 @@ function orderLabel(c: Construction, n: number, count = 1, article = 'a '): stri
 
 /**
  * True when an order of `count` × `c` would be taken now: queue room, room
- * below its max for all of them, unlocked and affordable.
+ * below its max for all of them, unlocked, and a cost no store's cap is
+ * below (it is paid when work starts, §6).
  */
 export function canOrder(realm: Realm, c: Construction, count = 1): boolean {
   const n = orderCount(realm, c, count);
@@ -171,31 +180,77 @@ export function canOrder(realm: Realm, c: Construction, count = 1): boolean {
     n >= 1 &&
     (CONSTRUCTION_INFO[c].levelled || n === count) &&
     unmetNeeds(realm, c).length === 0 &&
-    canAfford(realm, orderCost(realm, c, n))
+    withinCaps(realm, orderCost(realm, c, n))
   );
 }
 
-/**
- * Orders `count` × `c` as one queue order (§5): pays its cost and adds it to
- * the end of the queue with its cost and build work fixed. A level is always
- * one. Nothing changes if canOrder() is false.
- */
-export function order(realm: Realm, c: Construction, count = 1): Realm {
-  if (!canOrder(realm, c, count)) return realm;
-  const n = orderCount(realm, c, count);
-  const cost = orderCost(realm, c, n);
-  const label = orderLabel(c, nextN(realm, c) + 1, n);
-  const work = orderWork(realm, c, n);
-  const next = {
-    ...pay(realm, cost),
-    queue: [...realm.queue, { building: c, count: n, cost, work, done: 0 }],
-  };
-  return chronicle(next, 'buildings', `Ordered ${label}.`);
+/** Adds a site of `count` × `c` at the back of the queue, cost and work fixed, nothing paid yet (§6). */
+function enqueue(realm: Realm, c: Construction, count: number, line: (label: string) => string) {
+  const cost = orderCost(realm, c, count);
+  const label = orderLabel(c, nextN(realm, c) + 1, count);
+  const work = orderWork(realm, c, count);
+  const site = { building: c, count, cost, work, done: 0, started: false, waiting: false };
+  return chronicle({ ...realm, queue: [...realm.queue, site] }, 'buildings', line(label));
 }
 
 /**
- * Cancels queue order `index` (§5) and refunds exactly what was paid; any refund
- * past a store's cap is lost. Cancelling a level also cancels every higher
+ * Orders `count` × `c` as one site at the back of the queue (§6). Its cost is
+ * taken when work starts. A level is always one. Nothing changes if canOrder()
+ * is false.
+ *
+ * TODO(#111 Commands): an order goes to the front of the queue, behind a site already started (§9).
+ */
+export function order(realm: Realm, c: Construction, count = 1): Realm {
+  if (!canOrder(realm, c, count)) return realm;
+  return enqueue(realm, c, orderCount(realm, c, count), (label) => `Ordered ${label}.`);
+}
+
+/** The basic buildings people start on their own (§6), in the order they are checked. */
+export const BASIC = ['farm', 'house', 'camp'] as const satisfies readonly Construction[];
+
+/** People start a camp while wood is under this share of its cap (§6). */
+export const WOOD_SHORT = 0.3;
+
+/** People start a House while population is at least housing minus this (§6). */
+export const HOUSING_SLACK = 2;
+
+/** Why people would start each basic building now (§6), ignoring the queue. */
+function basicNeeded(realm: Realm, c: (typeof BASIC)[number]): boolean {
+  switch (c) {
+    case 'farm': {
+      const food = realm.stores.grain + realm.stores.flour;
+      return realm.jobs.farmer >= places(realm, 'farmer') && food < realm.foodBefore;
+    }
+    case 'house':
+      return population(realm) >= housingCap(realm) - HOUSING_SLACK;
+    case 'camp':
+      return (
+        realm.jobs.woodcutter >= places(realm, 'woodcutter') &&
+        realm.stores.wood < storeCaps(realm).wood * WOOD_SHORT
+      );
+  }
+}
+
+/**
+ * People start their own basic buildings (§6), checked once a second: a Farm
+ * when every farm place is filled and grain plus flour fell over the last
+ * second, a House when population ≥ housing − 2, a Woodcutter's camp when
+ * every camp place is filled and wood is under 30% of its cap. In that order,
+ * at most one site of each in the queue, and only while the queue has room;
+ * each joins the back of the queue.
+ */
+export function peopleBuild(realm: Realm): Realm {
+  let next = realm;
+  for (const c of BASIC) {
+    if (next.queue.length >= QUEUE_MAX || queued(next, c) > 0 || !basicNeeded(next, c)) continue;
+    next = enqueue(next, c, 1, (label) => `People plan ${label}.`);
+  }
+  return next;
+}
+
+/**
+ * Cancels queue order `index` (§6) and gives back what work on it had taken;
+ * any refund past a store's cap is lost. Cancelling a level also cancels every higher
  * level of the same building queued after it. Nothing changes if there is no
  * such order.
  */
@@ -212,7 +267,8 @@ export function cancelOrder(realm: Realm, index: number): Realm {
     if (o.building === c) n += o.count;
     if (!gone(o, i)) return;
     const stores = { ...next.stores };
-    for (const k of RESOURCES) stores[k] = addStore(next, k, o.cost[k] ?? 0);
+    // A site not yet started has taken nothing.
+    if (o.started) for (const k of RESOURCES) stores[k] = addStore(next, k, o.cost[k] ?? 0);
     const label = orderLabel(c, n, o.count);
     next = chronicle({ ...next, stores }, 'buildings', `Cancelled ${label}.`);
   });
@@ -229,46 +285,122 @@ export function buildRate(realm: Realm): number {
 }
 
 /**
- * Seconds until each queued order is done at the current build rate, counting
- * the orders ahead of it; null while no work is being done (§5).
+ * Seconds until each queued site is done at the current build rate, counting
+ * the sites worked before it: the site being worked first, then the rest in
+ * queue order. A site waiting for its cost has no time and holds up no one
+ * (§6). Null while no work is being done.
  */
-export function timeLeft(realm: Realm): number[] | null {
+export function timeLeft(realm: Realm): (number | null)[] | null {
   const rate = buildRate(realm);
   if (!(rate > 0)) return null;
+  const first = activeSite(realm);
+  const rest = realm.queue.map((_, i) => i).filter((i) => i !== first);
+  const left: (number | null)[] = [];
   let ahead = 0;
-  return realm.queue.map((o) => (ahead += o.work - o.done) / rate);
+  for (const i of first >= 0 ? [first, ...rest] : rest) {
+    const o = realm.queue[i]!;
+    left[i] = o.started || canAfford(realm, o.cost) ? (ahead += o.work - o.done) / rate : null;
+  }
+  return left;
 }
 
-/** One queue row for the build panel (§5). */
+/** The level or count site `index` reaches: what stands plus the sites of its kind up to it. */
+function siteN(realm: Realm, index: number): number {
+  const c = realm.queue[index]!.building;
+  let n = built(realm, c);
+  for (let i = 0; i <= index; i++) if (realm.queue[i]!.building === c) n += realm.queue[i]!.count;
+  return n;
+}
+
+/** "the House", "3 Houses" or "Storehouse level 2" for site `index`. */
+function siteLabel(realm: Realm, index: number, article = 'a '): string {
+  const o = realm.queue[index]!;
+  return orderLabel(o.building, siteN(realm, index), o.count, article);
+}
+
+/**
+ * True when site `index` can start now (§6): not started, its cost in store,
+ * and for a level, no lower level of it still ahead in the queue.
+ */
+export function canStart(realm: Realm, index: number): boolean {
+  const o = realm.queue[index];
+  if (!o || o.started || !canAfford(realm, o.cost)) return false;
+  return (
+    !CONSTRUCTION_INFO[o.building].levelled || siteN(realm, index) === built(realm, o.building) + 1
+  );
+}
+
+/** The site being worked (§6): one already started, or else the first that can start; -1 for none. */
+export function activeSite(realm: Realm): number {
+  const started = realm.queue.findIndex((o) => o.started);
+  return started >= 0 ? started : realm.queue.findIndex((_, i) => canStart(realm, i));
+}
+
+/** The first good `cost` lacks: "wood: 42 / 60"; null when the stores cover it. */
+function lacking(realm: Realm, cost: Cost): string | null {
+  const k = RESOURCES.find((r) => realm.stores[r] < (cost[r] ?? 0));
+  return k === undefined
+    ? null
+    : `${k}: ${amount(Math.floor(realm.stores[k]))} / ${amount(cost[k]!)}`;
+}
+
+/**
+ * The first site waits while its cost can't be paid (§6): the Chronicle says
+ * so once ("The Mill waits for wood: 42 / 60."), checked once a second.
+ */
+export function siteWaits(realm: Realm): Realm {
+  const first = realm.queue[0];
+  if (!first || first.started || first.waiting) return realm;
+  const short = lacking(realm, first.cost);
+  if (short === null) return realm;
+  const label = siteLabel(realm, 0, 'The ');
+  const verb = first.count > 1 ? 'wait' : 'waits';
+  const queue = [{ ...first, waiting: true }, ...realm.queue.slice(1)];
+  return chronicle({ ...realm, queue }, 'buildings', `${label} ${verb} for ${short}.`);
+}
+
+/** One queue row for the build panel (§6). */
 export interface OrderView {
   /** "House", "3 Houses" or "Storehouse level 2". */
   label: string;
   done: number;
   work: number;
-  /** Seconds until done at the current build rate, counting the orders ahead; null with no builders. */
+  /** Seconds until done at the current build rate, counting the sites ahead; null with no builders. */
   secondsLeft: number | null;
+  /** The good it waits for before work can start, "wood: 12 / 25"; null once started or paid for. */
+  waitsFor: string | null;
 }
 
-/** The queue as the build panel shows it: each order with its progress and time left (§5). */
+/** The queue as the build panel shows it: each site with its progress and time left (§6). */
 export function queueView(realm: Realm): OrderView[] {
   const left = timeLeft(realm);
-  const made: Partial<Record<Construction, number>> = {};
-  return realm.queue.map((o, i) => {
-    const n = (made[o.building] = (made[o.building] ?? built(realm, o.building)) + o.count);
-    return {
-      label: orderLabel(o.building, n, o.count, ''),
-      done: o.done,
-      work: o.work,
-      secondsLeft: left?.[i] ?? null,
-    };
-  });
+  return realm.queue.map((o, i) => ({
+    label: siteLabel(realm, i, ''),
+    done: o.done,
+    work: o.work,
+    secondsLeft: left?.[i] ?? null,
+    waitsFor: o.started ? null : lacking(realm, o.cost),
+  }));
 }
 
-/** Finishes the first order: the building takes effect and is written to the Chronicle (§5). */
-function finishOrder(realm: Realm): Realm {
-  const { building: c, count } = realm.queue[0]!;
+/** Takes site `index`'s cost and starts work on it, written to the Chronicle (§6). */
+function startSite(realm: Realm, index: number): Realm {
+  const label = siteLabel(realm, index);
+  const queue = realm.queue.map((o, i) =>
+    i === index ? { ...o, started: true, waiting: false } : o,
+  );
+  return chronicle(
+    { ...pay(realm, realm.queue[index]!.cost), queue },
+    'buildings',
+    `Work starts on ${label}.`,
+  );
+}
+
+/** Finishes site `index`: the building takes effect and is written to the Chronicle (§6). */
+function finishSite(realm: Realm, index: number): Realm {
+  const { building: c, count } = realm.queue[index]!;
   const n = built(realm, c) + count;
-  const queue = realm.queue.slice(1);
+  const queue = realm.queue.filter((_, i) => i !== index);
   if (c === 'storehouse')
     return chronicle(
       { ...realm, queue, storehouse: n },
@@ -282,20 +414,26 @@ function finishOrder(realm: Realm): Realm {
 }
 
 /**
- * Puts `work` builder-seconds into the queue (§5): all of it goes to the first
- * order, and what is left once that one is done carries on to the next.
+ * Puts `work` builder-seconds into the queue (§6), one site at a time: the
+ * site already started, or else the first whose cost is in store, which takes
+ * its cost as work starts. What is left once a site is done carries on to the
+ * next site that can start. With no site that can start, the work is lost.
  */
 export function construct(realm: Realm, work: number): Realm {
   let next = realm;
-  while (work > 0 && next.queue.length > 0) {
-    const first = next.queue[0]!;
-    const need = first.work - first.done;
+  while (work > 0) {
+    const i = activeSite(next);
+    if (i < 0) break;
+    if (!next.queue[i]!.started) next = startSite(next, i);
+    const site = next.queue[i]!;
+    const need = site.work - site.done;
     // The epsilon keeps float noise in summed steps from leaving a sliver of work.
     if (work >= need - 1e-9) {
-      next = finishOrder(next);
+      next = finishSite(next, i);
       work -= need;
     } else {
-      next = { ...next, queue: [{ ...first, done: first.done + work }, ...next.queue.slice(1)] };
+      const queue = next.queue.map((o, j) => (j === i ? { ...o, done: o.done + work } : o));
+      next = { ...next, queue };
       work = 0;
     }
   }

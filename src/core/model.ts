@@ -19,13 +19,20 @@ export const CONSTRUCTIONS = [...BUILDINGS, 'storehouse'] as const;
 
 export type Construction = (typeof CONSTRUCTIONS)[number];
 
-/** One order in the construction queue: its cost and build work are fixed when ordered (§5). */
+/**
+ * One building site in the queue (§6): its cost and build work are fixed when
+ * queued; the cost is taken when work starts.
+ */
 export interface Order {
   building: Construction;
   /** How many it builds: 1 to BUILD_MAX of a building, 1 for a Storehouse level. */
   count: number;
-  /** What was paid, refunded in full on cancel. */
+  /** What it costs, taken when work starts and refunded (up to the caps) on cancel. */
   cost: Cost;
+  /** True once work has started and the cost is taken (§6). */
+  started: boolean;
+  /** True once the Chronicle has said it waits for its cost, so it says so once (§6). */
+  waiting: boolean;
   /** Build work needed, in builder-seconds. */
   work: number;
   /** Build work done so far. */
@@ -67,8 +74,10 @@ export interface Realm {
   buildings: Record<Building, number>;
   /** Storehouse level, from 0 (docs/design.md §5). */
   storehouse: number;
-  /** Construction orders, the first one being built (§5). */
+  /** Building sites, at most one being worked at a time (§6). */
   queue: Order[];
+  /** Grain plus flour at the last once-a-second check, to tell whether food fell (§6). */
+  foodBefore: number;
   /** Milestones already reached. */
   milestones: Milestone[];
   chronicle: ChronicleEntry[];

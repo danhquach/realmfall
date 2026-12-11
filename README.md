@@ -19,7 +19,9 @@ village view are coming next.
   first, then build while a site waits, then cut wood. Everyone eats flour
   first, then grain.
 - **Build.** Houses raise the population cap, Farms and Woodcutter's camps add
-  worker places; Storehouse levels raise every store's cap.
+  worker places; Storehouse levels raise every store's cap. People start their
+  own Houses, Farms and camps when they need them. A site takes its cost when
+  work starts and waits while the stores are short.
 - **Events.** Harvests, plagues and rich veins come at random.
 - **Chronicle.** A running history of your realm.
 

@@ -28,9 +28,17 @@ function played(): Realm {
   // Storehouse 3 reaches a milestone.
   realm = { ...realm, storehouse: 3 };
   realm = advance(realm, 600).realm;
-  realm = { ...realm, stores: { ...realm.stores, grain: 500, wood: 1000, ore: 200 } };
+  // People have built their own Houses, Farms and camps by now (§6); pin a
+  // smaller village so places stay known: 2 Farms hold 6 farmers, 1 camp 2.
+  realm = {
+    ...realm,
+    buildings: { house: 40, farm: 2, camp: 1 },
+    idle: 20,
+    jobs: { farmer: 0, woodcutter: 0, miner: 0, builder: 0 },
+    stores: { ...realm.stores, grain: 3000, wood: 2000, ore: 200 },
+  };
   // Fed, so the first order is part-way done at save time.
-  realm = order(order(order(realm, 'house'), 'farm'), 'camp');
+  realm = order(order(order(realm, 'house', 3), 'farm'), 'camp');
   return advance(realm, 5).realm;
 }
 
@@ -62,20 +70,22 @@ describe('save round trip', () => {
     const realm = played();
     expect(realm.chronicle.length).toBeGreaterThan(3);
     expect(realm.milestones).toContain('storehouse');
-    expect(realm.buildings).toMatchObject({ house: 4, farm: 2, camp: 1 });
+    expect(realm.buildings).toMatchObject({ house: 40, farm: 2, camp: 1 });
     expect(realm.queue.map((o) => o.building)).toEqual(['house', 'farm', 'camp']);
+    expect(realm.queue[0]).toMatchObject({ started: true, waiting: false });
     expect(realm.queue[0]!.done).toBeGreaterThan(0);
+    expect(realm.queue[1]).toMatchObject({ started: false, done: 0 });
     expect(parse(serialize(realm))).toEqual(realm);
   });
 
   it('keeps the queue and its progress through a load and offline time', () => {
     const realm = played();
     const loaded = parse(serialize(realm))!;
-    // The builders carry on from where they were: the first House finishes on time.
-    const left = realm.queue[0]!.work - realm.queue[0]!.done;
-    const away = advance(loaded, Math.ceil(left / realm.jobs.builder)).realm;
-    expect(away.buildings.house).toBe(realm.buildings.house + 1);
-    expect(away.queue[0]!.building).toBe('farm');
+    // The builders carry on from where they were, as if the game never closed.
+    expect(advance(loaded, 60)).toEqual(advance(realm, 60));
+    const away = advance(loaded, 60).realm;
+    expect(away.buildings.house).toBe(realm.buildings.house + 3);
+    expect(away.queue.map((o) => o.building)).not.toContain('house');
   });
 
   it('starts a new game from an older save without a queue', () => {
@@ -104,8 +114,22 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
     expect(parse(JSON.stringify(v4))).toBeNull();
+  });
+
+  it('starts a new game from a version 7 save, whose sites were paid when queued', () => {
+    const old = saved();
+    const queue = (old.realm.queue as Record<string, unknown>[]).map((o) => {
+      const v7 = { ...o };
+      delete v7.started;
+      delete v7.waiting;
+      return v7;
+    });
+    const realm = { ...old.realm };
+    delete realm.foodBefore;
+    expect(parse(JSON.stringify({ ...old, version: 7, realm: { ...realm, queue } }))).toBeNull();
+    expect(parse(JSON.stringify({ ...old, version: 7 }))).toBeNull();
   });
 
   it('starts a new game from a version 6 save with Huts and a Huts level', () => {
@@ -274,6 +298,18 @@ describe('parse rejects bad saves', () => {
     ['idle', -1],
     ['idle', 0.5],
     ['idle', SAVE_LIMITS.count * 10],
+    // A site's state (§6): flags are booleans, a site not started has no work
+    // done, and only one site is worked at a time.
+    [['queue', 0, 'started'], 'yes'],
+    [['queue', 0, 'started'], 1],
+    [['queue', 0, 'waiting'], null],
+    [['queue', 1, 'done'], 1],
+    [['queue', 1, 'started'], true],
+    [['queue', 0, 'waiting'], true], // a started site no longer waits
+    ['foodBefore', -1],
+    ['foodBefore', '100'],
+    ['foodBefore', null],
+    ['foodBefore', SAVE_LIMITS.amount * 3],
     [['jobs', 'farmer'], -2],
     [['jobs', 'miner'], null],
     ['growth', -0.1],
@@ -305,20 +341,150 @@ describe('parse rejects bad saves', () => {
     ['queue', [{ building: 'castle', count: 1, cost: {}, work: 20, done: 0 }]],
     ['queue', [{ building: '__proto__', count: 1, cost: {}, work: 20, done: 0 }]],
     ['queue', [{ building: 'toString', count: 1, cost: {}, work: 20, done: 0 }]],
-    ['queue', [{ building: 'house', count: 1, cost: null, work: 20, done: 0 }]],
-    ['queue', [{ building: 'house', count: 1, cost: [25], work: 20, done: 0 }]],
-    ['queue', [{ building: 'house', count: 1, cost: { wood: -1 }, work: 20, done: 0 }]],
-    ['queue', [{ building: 'house', count: 1, cost: { wood: '25' }, work: 20, done: 0 }]],
     [
       'queue',
-      [{ building: 'house', count: 1, cost: { wood: SAVE_LIMITS.amount * 10 }, work: 20, done: 0 }],
+      [
+        {
+          building: 'house',
+          count: 1,
+          cost: null,
+          work: 20,
+          done: 0,
+          started: true,
+          waiting: false,
+        },
+      ],
     ],
-    ['queue', [{ building: 'house', count: 1, cost: {}, work: 0, done: 0 }]],
-    ['queue', [{ building: 'house', count: 1, cost: {}, work: -20, done: 0 }]],
-    ['queue', [{ building: 'house', count: 1, cost: {}, work: null, done: 0 }]], // Infinity reads back as null
-    ['queue', [{ building: 'house', count: 1, cost: {}, work: SAVE_LIMITS.amount * 10, done: 0 }]],
-    ['queue', [{ building: 'house', count: 1, cost: {}, work: 20, done: -1 }]],
-    ['queue', [{ building: 'house', count: 1, cost: {}, work: 20, done: 21 }]], // more done than needed
+    [
+      'queue',
+      [
+        {
+          building: 'house',
+          count: 1,
+          cost: [25],
+          work: 20,
+          done: 0,
+          started: true,
+          waiting: false,
+        },
+      ],
+    ],
+    [
+      'queue',
+      [
+        {
+          building: 'house',
+          count: 1,
+          cost: { wood: -1 },
+          work: 20,
+          done: 0,
+          started: true,
+          waiting: false,
+        },
+      ],
+    ],
+    [
+      'queue',
+      [
+        {
+          building: 'house',
+          count: 1,
+          cost: { wood: '25' },
+          work: 20,
+          done: 0,
+          started: true,
+          waiting: false,
+        },
+      ],
+    ],
+    [
+      'queue',
+      [
+        {
+          building: 'house',
+          count: 1,
+          cost: { wood: SAVE_LIMITS.amount * 10 },
+          work: 20,
+          done: 0,
+          started: true,
+          waiting: false,
+        },
+      ],
+    ],
+    [
+      'queue',
+      [{ building: 'house', count: 1, cost: {}, work: 0, done: 0, started: true, waiting: false }],
+    ],
+    [
+      'queue',
+      [
+        {
+          building: 'house',
+          count: 1,
+          cost: {},
+          work: -20,
+          done: 0,
+          started: true,
+          waiting: false,
+        },
+      ],
+    ],
+    [
+      'queue',
+      [
+        {
+          building: 'house',
+          count: 1,
+          cost: {},
+          work: null,
+          done: 0,
+          started: true,
+          waiting: false,
+        },
+      ],
+    ], // Infinity reads back as null
+    [
+      'queue',
+      [
+        {
+          building: 'house',
+          count: 1,
+          cost: {},
+          work: SAVE_LIMITS.amount * 10,
+          done: 0,
+          started: true,
+          waiting: false,
+        },
+      ],
+    ],
+    [
+      'queue',
+      [
+        {
+          building: 'house',
+          count: 1,
+          cost: {},
+          work: 20,
+          done: -1,
+          started: true,
+          waiting: false,
+        },
+      ],
+    ],
+    [
+      'queue',
+      [
+        {
+          building: 'house',
+          count: 1,
+          cost: {},
+          work: 20,
+          done: 21,
+          started: true,
+          waiting: false,
+        },
+      ],
+    ], // more done than needed
     ['queue', [{ building: 'house', count: 1, cost: {}, work: 20 }]],
     ['queue', [{ building: 'market', count: 1, cost: {}, work: 40, done: 0 }]], // a parked building
     ['queue', [{ building: 'barracks', count: 1, cost: {}, work: 40, done: 0 }]],
@@ -349,6 +515,50 @@ describe('parse rejects bad saves', () => {
   });
 });
 
+describe('building sites in a save (§6)', () => {
+  it.each([[['queue', 0, 'started']], [['queue', 0, 'waiting']], [['foodBefore']]])(
+    'rejects a save without %j',
+    (path) => {
+      expect(parse(without(path))).toBeNull();
+    },
+  );
+
+  it('saves again after a second with both food stores at the limit', () => {
+    const save = saved();
+    Object.assign(save.realm.stores as object, {
+      grain: SAVE_LIMITS.amount,
+      flour: SAVE_LIMITS.amount,
+    });
+    const later = advance(parse(JSON.stringify(save))!, 1).realm;
+    expect(parse(serialize(later))).toEqual(later);
+    // Grain plus flour noted at the limit of both stores still loads.
+    save.realm.foodBefore = 2 * SAVE_LIMITS.amount;
+    expect(parse(JSON.stringify(save))!.foodBefore).toBe(2 * SAVE_LIMITS.amount);
+  });
+
+  it('rejects a started level with a lower level of it queued ahead', () => {
+    const level = { building: 'storehouse', count: 1, cost: {}, work: 30, done: 0, waiting: false };
+    const save = saved();
+    save.realm.queue = [
+      { ...level, started: false },
+      { ...level, started: true },
+    ];
+    expect(parse(JSON.stringify(save))).toBeNull();
+    save.realm.queue = [
+      { ...level, started: true },
+      { ...level, started: false },
+    ];
+    expect(parse(JSON.stringify(save))).not.toBeNull();
+  });
+
+  it('keeps a waiting site waiting, so its line is not written twice', () => {
+    const save = saved();
+    const queue = save.realm.queue as Record<string, unknown>[];
+    queue[1] = { ...queue[1], waiting: true };
+    expect(parse(JSON.stringify(save))!.queue[1]).toMatchObject({ started: false, waiting: true });
+  });
+});
+
 describe('workers in a save', () => {
   it('loads every workplace filled to its places (§4)', () => {
     const save = saved();
@@ -363,7 +573,15 @@ describe('construction queue in a save', () => {
     Object.assign(save.realm, fields);
     return JSON.stringify(save);
   };
-  const storehouseOrder = { building: 'storehouse', count: 1, cost: {}, work: 30, done: 0 };
+  const storehouseOrder = {
+    building: 'storehouse',
+    count: 1,
+    cost: {},
+    work: 30,
+    done: 0,
+    started: true,
+    waiting: false,
+  };
 
   it('keeps Storehouse level plus queued levels within the save limit', () => {
     const at = { storehouse: SAVE_LIMITS.storehouse, queue: [] };
@@ -373,18 +591,34 @@ describe('construction queue in a save', () => {
 
   it('loads an empty queue and a cost with resources left out', () => {
     expect(parse(withQueue({ queue: [] }))!.queue).toEqual([]);
-    const free = { building: 'house', count: 1, cost: {}, work: 20, done: 20 };
+    const free = {
+      building: 'house',
+      count: 1,
+      cost: {},
+      work: 20,
+      done: 20,
+      started: true,
+      waiting: false,
+    };
     expect(parse(withQueue({ queue: [free] }))!.queue).toEqual([free]);
   });
 
   it('does not copy __proto__ or unknown keys from an order or its cost', () => {
     const order = JSON.parse(
       '{"__proto__":{"polluted":true},"extra":1,"building":"house","count":1,' +
-        '"cost":{"__proto__":{"polluted":true},"wood":25,"stone":3},"work":20,"done":5}',
+        '"cost":{"__proto__":{"polluted":true},"wood":25,"stone":3},"work":20,"done":5,"started":true,"waiting":false}',
     );
     const loaded = parse(withQueue({ queue: [order] }))!;
     expect(loaded.queue).toEqual([
-      { building: 'house', count: 1, cost: { wood: 25 }, work: 20, done: 5 },
+      {
+        building: 'house',
+        count: 1,
+        cost: { wood: 25 },
+        work: 20,
+        done: 5,
+        started: true,
+        waiting: false,
+      },
     ]);
     expect(Object.getPrototypeOf(loaded.queue[0])).toBe(Object.prototype);
     expect(Object.getPrototypeOf(loaded.queue[0]!.cost)).toBe(Object.prototype);
@@ -398,6 +632,8 @@ describe('construction queue in a save', () => {
       cost: { wood: SAVE_LIMITS.amount },
       work: 20,
       done: 0,
+      started: true,
+      waiting: false,
     };
     const realm = parse(withQueue({ queue: [huge] }))!;
     const cancelled = cancelOrder(realm, 0);
@@ -406,14 +642,30 @@ describe('construction queue in a save', () => {
   });
 
   it('accepts the smallest positive build work and finishes it at once', () => {
-    const tiny = { building: 'house', count: 1, cost: {}, work: Number.MIN_VALUE, done: 0 };
+    const tiny = {
+      building: 'house',
+      count: 1,
+      cost: {},
+      work: Number.MIN_VALUE,
+      done: 0,
+      started: true,
+      waiting: false,
+    };
     const realm = parse(withQueue({ queue: [tiny] }))!;
     expect(realm.queue).toEqual([tiny]);
     expect(tick({ ...realm, jobs: { ...realm.jobs, builder: 1 } }, 0.25).queue).toEqual([]);
   });
 
   it('shows a huge loaded queue without throwing', () => {
-    const big = { building: 'house', count: 1, cost: {}, work: SAVE_LIMITS.amount, done: 0 };
+    const big = {
+      building: 'house',
+      count: 1,
+      cost: {},
+      work: SAVE_LIMITS.amount,
+      done: 0,
+      started: false,
+      waiting: false,
+    };
     const realm = parse(withQueue({ queue: Array(QUEUE_MAX).fill(big) }))!;
     const view = queueView({ ...realm, jobs: { ...realm.jobs, builder: 1 } });
     expect(view).toHaveLength(QUEUE_MAX);
@@ -421,7 +673,15 @@ describe('construction queue in a save', () => {
   });
 
   it('ticks a full queue with builders at the count limit quickly', () => {
-    const big = { building: 'house', count: 1, cost: {}, work: SAVE_LIMITS.amount, done: 0 };
+    const big = {
+      building: 'house',
+      count: 1,
+      cost: {},
+      work: SAVE_LIMITS.amount,
+      done: 0,
+      started: false,
+      waiting: false,
+    };
     const save = saved();
     Object.assign(save.realm, {
       queue: Array(QUEUE_MAX).fill(big),
@@ -452,6 +712,8 @@ describe('levels and build counts in a save', () => {
     cost: { wood: 25 },
     work: 20,
     done: 0,
+    started: true,
+    waiting: false,
     ...fields,
   });
   const withQueue = (queue: unknown[], buildings: Record<string, unknown> = {}) => {
@@ -466,7 +728,17 @@ describe('levels and build counts in a save', () => {
     const realm: Realm = {
       ...base,
       storehouse: 2,
-      queue: [{ building: 'house', count: 3, cost: { wood: 75 }, work: 60, done: 10 }],
+      queue: [
+        {
+          building: 'house',
+          count: 3,
+          cost: { wood: 75 },
+          work: 60,
+          done: 10,
+          started: true,
+          waiting: false,
+        },
+      ],
     };
     expect(parse(serialize(realm))).toEqual(realm);
   });

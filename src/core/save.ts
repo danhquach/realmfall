@@ -19,7 +19,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -100,6 +100,11 @@ function int(v: unknown, min: number, max: number): number {
   return n;
 }
 
+function bool(v: unknown): boolean {
+  if (typeof v !== 'boolean') fail();
+  return v;
+}
+
 function oneOf<T extends string>(v: unknown, list: readonly T[]): T {
   if (!list.includes(v as T)) fail();
   return v as T;
@@ -119,7 +124,7 @@ function record<K extends string, V>(v: unknown, keys: readonly K[], read: (v: u
   return out;
 }
 
-/** A construction order: what was paid, its build work, and work done no more than that. */
+/** A building site: its cost, its build work, work done no more than that, and whether it started or waits (§6). */
 function order(v: unknown): Order {
   const o = obj(v);
   const paid = obj(own(o, 'cost'));
@@ -132,12 +137,19 @@ function order(v: unknown): Order {
   const building = oneOf(own(o, 'building'), CONSTRUCTIONS);
   // A level is one order; anything else builds 1 to BUILD_MAX.
   const most = CONSTRUCTION_INFO[building].levelled ? 1 : BUILD_MAX;
+  const started = bool(own(o, 'started'));
+  const done = num(own(o, 'done'), 0, work);
+  const waiting = bool(own(o, 'waiting'));
+  // A site not started has taken nothing and has no work done; only a site not started waits (§6).
+  if ((!started && done !== 0) || (started && waiting)) fail();
   return {
     building,
     count: int(own(o, 'count'), 1, most),
     cost,
     work,
-    done: num(own(o, 'done'), 0, work),
+    done,
+    started,
+    waiting,
   };
 }
 
@@ -162,6 +174,17 @@ function realm(v: unknown): Realm {
   const buildings = record(own(o, 'buildings'), BUILDINGS, count);
   const storehouse = int(own(o, 'storehouse'), 0, SAVE_LIMITS.storehouse);
   const queue = arr(own(o, 'queue'), QUEUE_MAX).map(order);
+  // One site is worked at a time (§6), and a level starts only once no lower level of it is queued.
+  const started = queue.filter((q) => q.started);
+  if (started.length > 1) fail();
+  const s = queue.findIndex((q) => q.started);
+  const kind = queue[s]?.building;
+  if (
+    kind &&
+    CONSTRUCTION_INFO[kind].levelled &&
+    queue.slice(0, s).some((q) => q.building === kind)
+  )
+    fail();
   // Built plus queued stays within each building's max (the Storehouse's top level).
   for (const c of CONSTRUCTIONS) {
     const max = CONSTRUCTION_INFO[c].max;
@@ -182,6 +205,8 @@ function realm(v: unknown): Realm {
     buildings,
     storehouse,
     queue,
+    // Grain plus flour a second ago: two stores' worth.
+    foodBefore: num(own(o, 'foodBefore'), 0, 2 * SAVE_LIMITS.amount),
     milestones,
     chronicle: arr(own(o, 'chronicle'), CHRONICLE_MAX).map((e) => entry(e, year)),
   };

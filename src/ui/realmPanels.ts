@@ -165,10 +165,10 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     setText(
       queueStatus,
       view.length === 0
-        ? `Empty. Up to ${QUEUE_MAX} orders.`
+        ? `Empty. Up to ${QUEUE_MAX} sites.`
         : realm.jobs.builder === 0
-          ? 'Waiting: no builders.'
-          : `${view.length} / ${QUEUE_MAX} orders.`,
+          ? `${view.length} / ${QUEUE_MAX} sites. Waiting: no builders.`
+          : `${view.length} / ${QUEUE_MAX} sites.`,
     );
     queueRows.forEach(({ li, label, cancel }, i) => {
       const o = view[i];
@@ -178,7 +178,13 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
         o.secondsLeft === null || !Number.isFinite(o.secondsLeft)
           ? 'waiting'
           : `${Math.ceil(o.secondsLeft)} s left`;
-      setText(label, `${o.label}: ${Math.floor(o.done)} / ${o.work} work, ${left}`);
+      // A site waits for its cost before work starts (§6).
+      setText(
+        label,
+        o.waitsFor !== null
+          ? `${o.label}: waits for ${o.waitsFor}`
+          : `${o.label}: ${Math.floor(o.done)} / ${o.work} work, ${left}`,
+      );
       setLabel(cancel, `Cancel ${o.label}`);
     });
   };

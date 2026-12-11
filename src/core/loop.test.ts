@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AWAY_SUMMARY_MIN, MAX_CATCHUP, STEP, advance, catchUp, parseSpeed, play } from './loop.ts';
 import {
   CHRONICLE_MAX,
+  QUEUE_MAX,
   RESOURCES,
   awaySummary,
   createRealm,
@@ -84,17 +85,30 @@ describe('advance', () => {
   });
 });
 
+/** A queued House whose cost (more tools than any store holds) never comes in. */
+const neverStarts = {
+  building: 'house' as const,
+  count: 1,
+  cost: { tools: 1e9 },
+  work: 20,
+  done: 0,
+  started: false,
+  waiting: false,
+};
+
 /**
  * A run with one Farm and many mouths: wood hits its cap and grain runs out.
  * The 3 farmers are too few to feed all 10 but outlast the rest, so the realm
- * never falls (§4) and keeps running.
+ * never falls (§4) and keeps running. A full queue of sites that never start
+ * keeps people from building their own way out (§6).
  */
 function busy(seed: number): Realm {
   const realm = createRealm(seed);
   const jobs = { farmer: 0, woodcutter: 0, miner: 0, builder: 0 };
   const stores = { grain: 50, flour: 0, wood: 190, ore: 20, tools: 0 };
   const buildings = { house: 3, farm: 1, camp: 4 };
-  return { ...realm, jobs, idle: 10, stores, buildings };
+  const queue = Array(QUEUE_MAX).fill(neverStarts);
+  return { ...realm, jobs, idle: 10, stores, buildings, queue };
 }
 
 /** `n` ticks of live play. */
@@ -131,27 +145,34 @@ describe('catchUp', () => {
     expect(catchUp(start, 3600)).toEqual(awaySummary(away, start, 3600));
   });
 
-  it('matches live play for the economy and construction', () => {
-    // Fed, so live play has no hunger. People re-sort from the population, which
-    // a Plague changes only online, so jobs are left out; no event touches wood.
+  it("keeps building while away: the queue and people's own sites (§6)", () => {
+    // Offline skips bad events, and people plan Houses and Farms from the
+    // population a Plague changes, so an hour away builds its own way rather
+    // than matching live play site for site.
     const realm = createRealm(77);
     const stores = { ...realm.stores, wood: 150 };
     const start = order(order({ ...realm, stores }, 'house'), 'storehouse');
-    expect(start.queue).toHaveLength(2);
-    const online = live(start, 3600);
     const offline = catchUp(start, 3600);
-    const economy = (r: Realm) => ({
-      time: r.time,
-      year: r.year,
-      wood: r.stores.wood,
-      buildings: r.buildings,
-      storehouse: r.storehouse,
-      queue: r.queue,
-    });
-    expect(offline.buildings.house).toBe(4);
     expect(offline.storehouse).toBe(1);
-    expect(economy(offline)).toEqual(economy(online));
-    expect(offline.chronicle.at(-1)).toMatchObject({ kind: 'away', year: online.year });
+    expect(offline.buildings.house).toBeGreaterThan(4);
+    expect(offline.buildings.farm).toBeGreaterThan(2);
+    expect(offline.queue.filter((o) => o.started).length).toBeLessThanOrEqual(1);
+    expect(offline.chronicle.at(-1)).toMatchObject({ kind: 'away' });
+    expect(parse(serialize(offline))).toEqual(offline);
+  });
+
+  it('builds while away exactly as play under the offline rules would', () => {
+    // The same queue, people's own sites and builder timing as live steps with
+    // bad events skipped, the one way time away differs from live play (§10).
+    const realm = createRealm(77);
+    const start = order(
+      order({ ...realm, stores: { ...realm.stores, wood: 150 } }, 'house'),
+      'storehouse',
+    );
+    let stepped = start;
+    for (let i = 0; i < 3600 / STEP; i++) stepped = tick(stepped, STEP, { since: start.time });
+    expect(catchUp(start, 3600)).toEqual(awaySummary(stepped, start, 3600));
+    expect(stepped.storehouse).toBe(1);
   });
 
   it('replays at most MAX_CATCHUP (8 h)', () => {
@@ -189,17 +210,16 @@ describe('catchUp', () => {
       'storehouse',
     );
     expect(start.queue).toHaveLength(2);
-    const online = live(start, 120);
-    const away = catchUp(start, 120);
-    expect(away.queue).toEqual(online.queue);
-    expect(away.buildings).toEqual(online.buildings);
-    expect(away.storehouse).toBe(online.storehouse);
-    expect(away.buildings.house).toBe(4);
+    const seconds = AWAY_SUMMARY_MIN - STEP;
+    const online = live(start, seconds);
+    const away = catchUp(start, seconds);
+    expect(away).toEqual(online);
+    expect(away.buildings.house).toBeGreaterThanOrEqual(4);
     expect(away.storehouse).toBe(1);
-    expect(away.queue).toEqual([]);
-    // 4 s of 3 builders: 12 of the House's 20 work.
+    // 4 s of 3 builders: 12 of the House's 20 work; the Storehouse level waits its turn.
     const partway = catchUp(start, 5);
-    expect(partway.queue).toEqual([{ ...start.queue[0]!, done: 12 }, start.queue[1]]);
+    expect(partway.queue[0]).toEqual({ ...start.queue[0]!, started: true, done: 12 });
+    expect(partway.queue[1]).toEqual(start.queue[1]);
   });
 
   it('keeps the Chronicle at its cap', () => {

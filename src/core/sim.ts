@@ -1,16 +1,12 @@
 import { advance } from './loop.ts';
 import {
   createRealm,
-  housingCap,
   order,
-  PEOPLE,
-  places,
   population,
   queued,
   RESOURCES,
   storeCaps,
   YEAR_SECONDS,
-  type Construction,
   type Realm,
   type Resource,
 } from './realm.ts';
@@ -46,21 +42,14 @@ function row(realm: Realm, year: number): YearRow {
 
 /**
  * One year of decisions, made at the start of the year. People pick their own
- * jobs (§4); the scripted player orders, one of each at a time: a Farm when
- * every farm place is filled, a House when housing is one House from full, a
- * Woodcutter's camp when every camp place is, and a Storehouse level when a
- * store is nearly capped. Each is ordered only while none of its kind is
- * queued, so the queue never clogs.
+ * jobs (§4) and build their own Houses, Farms and camps (§6); the scripted
+ * player orders the next Storehouse level when a store is nearly capped and
+ * none is queued, so the queue never clogs.
  */
 export function decide(realm: Realm): Realm {
-  const once = (c: Construction) => (queued(realm, c) === 0 ? order(realm, c) : realm);
-  if (realm.jobs.farmer >= places(realm, 'farmer')) realm = once('farm');
-  if (population(realm) + PEOPLE.houseHousing >= housingCap(realm)) realm = once('house');
-  if (realm.jobs.woodcutter >= places(realm, 'woodcutter')) realm = once('camp');
   const caps = storeCaps(realm);
-  if (RESOURCES.some((k) => realm.stores[k] >= caps[k] * STRATEGY.storeFull))
-    realm = once('storehouse');
-  return realm;
+  const full = RESOURCES.some((k) => realm.stores[k] >= caps[k] * STRATEGY.storeFull);
+  return full && queued(realm, 'storehouse') === 0 ? order(realm, 'storehouse') : realm;
 }
 
 /**
