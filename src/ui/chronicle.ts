@@ -5,15 +5,10 @@ import {
   type ChronicleKind,
   type Realm,
 } from '../core/realm.ts';
-import { traitText } from './dom.ts';
 
 const KIND_NAMES: Record<ChronicleKind, string> = {
   events: 'Events',
-  raids: 'Raids',
-  battles: 'Battles',
-  rivals: 'Rivals',
   buildings: 'Buildings',
-  traits: 'Traits',
   away: 'Away',
   realm: 'Realm',
 };
@@ -23,7 +18,7 @@ function line(entry: ChronicleEntry): HTMLLIElement {
   const year = document.createElement('span');
   year.className = 'year';
   year.textContent = `Year ${entry.year}`;
-  li.append(year, ' ', ...traitText(entry.text));
+  li.append(year, ' ', entry.text);
   return li;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../core/loop.ts';
-import { createRealm, fallenText, isFallen, train, type Realm } from '../core/realm.ts';
+import { createRealm, fallenText, isFallen, order, type Realm } from '../core/realm.ts';
 import { serialize } from '../core/save.ts';
 import { AUTOSAVE_MS, SAVE_KEY, loadSave, startAutosave, type KeyValueStore } from './autosave.ts';
 import { resetSave, startGame, type GameDeps } from './game.ts';
@@ -44,7 +44,7 @@ function deps(store: KeyValueStore, now = NOW): GameDeps & { seeds: number[] } {
 /** A realm some way into its run, saved at NOW. */
 function playedSave(): { realm: Realm; save: string } {
   let realm = createRealm(7);
-  realm = { ...realm, time: 40, year: 6, stores: { ...realm.stores, gold: 123 } };
+  realm = { ...realm, time: 40, year: 6, stores: { ...realm.stores, wood: 123 } };
   return { realm, save: serialize(realm, NOW) };
 }
 
@@ -55,7 +55,6 @@ function fallen(seed = 7): Realm {
     ...realm,
     idle: 0,
     jobs: { farmer: 0, woodcutter: 0, miner: 0, builder: 0 },
-    soldiers: 0,
     stores: { ...realm.stores, food: 0 },
   };
 }
@@ -67,7 +66,7 @@ describe('resetSave', () => {
     expect(realm).toEqual(createRealm(42));
     expect(calls).toEqual([`remove ${SAVE_KEY}`, `set ${SAVE_KEY}`]);
     expect(loadSave(store)).toEqual({ realm: createRealm(42), savedAt: NOW });
-    expect(items.get(SAVE_KEY)).not.toContain('"gold":123');
+    expect(items.get(SAVE_KEY)).not.toContain('"wood":123');
   });
 
   it('starts the same realm from the same seed', () => {
@@ -79,9 +78,12 @@ describe('resetSave', () => {
   });
 
   it('keeps the remembered tab, a view setting rather than part of the run', () => {
-    const { store, items } = memoryStorage({ [SAVE_KEY]: playedSave().save, [TAB_KEY]: 'army' });
+    const { store, items } = memoryStorage({
+      [SAVE_KEY]: playedSave().save,
+      [TAB_KEY]: 'chronicle',
+    });
     resetSave(store, 1, NOW);
-    expect(items.get(TAB_KEY)).toBe('army');
+    expect(items.get(TAB_KEY)).toBe('chronicle');
   });
 
   it('still starts a new realm when storage is blocked', () => {
@@ -106,7 +108,7 @@ describe('startGame', () => {
 
   it.each([
     ['not JSON', '{'],
-    ['a prototype key', `{"__proto__":{"version":4},"version":4}`],
+    ['a prototype key', `{"__proto__":{"version":5},"version":5}`],
     ['markup in the name', playedSave().save.replace('"Hearthmoor"', '"<b>x</b>"')],
     [
       'a bidi override in the name',
@@ -119,6 +121,19 @@ describe('startGame', () => {
     const game = startGame(deps(store));
     expect(game.realm).toEqual(createRealm(1001));
     expect(Object.getPrototypeOf(game.realm)).toBe(Object.prototype);
+  });
+
+  it('starts a fresh realm from a version 4 save with soldiers, rivals and gold', () => {
+    const old = JSON.parse(playedSave().save);
+    old.version = 4;
+    Object.assign(old.realm, { soldiers: 3, desertion: 0, rivals: [], traits: {}, slots: [] });
+    Object.assign(old.realm.stores, { gold: 40, weapons: 0 });
+    const { store } = memoryStorage({ [SAVE_KEY]: JSON.stringify(old) });
+    let game: ReturnType<typeof startGame> | undefined;
+    expect(() => (game = startGame(deps(store)))).not.toThrow();
+    expect(game!.realm).toEqual(createRealm(1001));
+    expect(Object.keys(game!.realm)).not.toContain('soldiers');
+    expect(Object.keys(game!.realm.stores)).toEqual(['food', 'wood', 'iron']);
   });
 
   it('plays on unsaved when storage is blocked', () => {
@@ -199,13 +214,13 @@ describe('a new game', () => {
     const { store } = memoryStorage({ [SAVE_KEY]: playedSave().save });
     const here = startGame(deps(store));
     const before = here.realm;
-    store.setItem(SAVE_KEY, serialize({ ...before, stores: { ...before.stores, gold: 1 } }, NOW));
+    store.setItem(SAVE_KEY, serialize({ ...before, stores: { ...before.stores, wood: 1 } }, NOW));
     here.sync();
     expect(here.realm).toBe(before);
     // A removed or bad save is no new game either.
     store.removeItem(SAVE_KEY);
     here.sync();
-    store.setItem(SAVE_KEY, '{"version":4,"realm":{"__proto__":{"seed":1}}}');
+    store.setItem(SAVE_KEY, '{"version":5,"realm":{"__proto__":{"seed":1}}}');
     here.sync();
     expect(here.realm).toBe(before);
   });
@@ -254,7 +269,7 @@ describe('a fallen realm', () => {
     expect(kinds.filter((k) => k === 'realm')).toHaveLength(1);
     // The "Away" line covers the time up to the fall.
     expect(kinds.at(-1)).toBe('away');
-    expect(game.realm.chronicle.at(-1)!.text).toMatch(/people 6 to 0; soldiers 0 to 0/);
+    expect(game.realm.chronicle.at(-1)!.text).toMatch(/people 6 to 0; 0 events\./);
   });
 
   it('takes no player actions', () => {
@@ -262,7 +277,7 @@ describe('a fallen realm', () => {
     const game = startGame(deps(store));
     const before = game.realm;
     game.act((r) => ({ ...r, idle: 5 }));
-    game.act((r) => train(r));
+    game.act((r) => order(r, 'hut'));
     expect(game.realm).toBe(before);
   });
 

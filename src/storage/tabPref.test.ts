@@ -29,18 +29,21 @@ describe('parseTab', () => {
   it.each([
     ['nothing stored', null],
     ['an empty string', ''],
-    ['another case', 'Army'],
-    ['padding', ' army'],
-    ['a trailing newline', 'army\n'],
-    ['a JSON string', '"army"'],
+    ['another case', 'Build'],
+    ['padding', ' build'],
+    ['a trailing newline', 'build\n'],
+    ['a JSON string', '"build"'],
+    ['a removed tab', 'army'],
+    ['another removed tab', 'rivals'],
+    ['a removed tab, traits', 'traits'],
     ['a prototype key', '__proto__'],
     ['an inherited name', 'constructor'],
     ['an Object method', 'toString'],
     ['markup', '<img src=x onerror=alert(1)>'],
-    ['a bidi override', '‮army'],
-    ['a zero-width space', 'ar​my'],
-    ['a look-alike letter', 'аrmy'],
-    ['an oversized value', 'army'.repeat(1_000_000)],
+    ['a bidi override', '‮build'],
+    ['a zero-width space', 'bu​ild'],
+    ['a look-alike letter', 'bu\u{456}ld'],
+    ['an oversized value', 'build'.repeat(1_000_000)],
     ['a number', 1],
     ['an object', { toString: () => 'army' }],
     ['an array', ['army']],
@@ -52,8 +55,15 @@ describe('parseTab', () => {
 describe('loadTab and saveTab', () => {
   it('restores the tab saved last', () => {
     vi.stubGlobal('localStorage', memoryStorage());
-    saveTab('rivals');
-    expect(loadTab()).toBe('rivals');
+    saveTab('chronicle');
+    expect(loadTab()).toBe('chronicle');
+  });
+
+  it.each(['army', 'rivals', 'traits'])('falls back to build for a stored %s tab', (old) => {
+    const storage = memoryStorage();
+    vi.stubGlobal('localStorage', storage);
+    storage.setItem('realmfall.tab', old);
+    expect(loadTab()).toBe('build');
   });
 
   it('opens on the default tab when nothing is stored', () => {
@@ -64,7 +74,7 @@ describe('loadTab and saveTab', () => {
   it('opens on the default tab when the stored value is bad', () => {
     const storage = memoryStorage();
     vi.stubGlobal('localStorage', storage);
-    for (const bad of ['__proto__', '<img src=x onerror=alert(1)>', '‮army']) {
+    for (const bad of ['__proto__', '<img src=x onerror=alert(1)>', '‮build']) {
       storage.setItem('realmfall.tab', bad);
       expect(loadTab()).toBe(DEFAULT_TAB);
     }
@@ -73,6 +83,6 @@ describe('loadTab and saveTab', () => {
   it('plays on when storage is blocked', () => {
     vi.stubGlobal('localStorage', throwing());
     expect(loadTab()).toBe(DEFAULT_TAB);
-    expect(() => saveTab('army')).not.toThrow();
+    expect(() => saveTab('chronicle')).not.toThrow();
   });
 });

@@ -1,7 +1,7 @@
 const KEY = 'realmfall.tab';
 
 /** The workspace tabs (docs/design.md §18). Chronicle is a tab at phone width only. */
-export const TABS = ['build', 'army', 'rivals', 'traits', 'chronicle'] as const;
+export const TABS = ['build', 'chronicle'] as const;
 export type Tab = (typeof TABS)[number];
 export const DEFAULT_TAB: Tab = 'build';
 

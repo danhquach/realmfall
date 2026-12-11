@@ -5,19 +5,11 @@ import {
   JOBS,
   QUEUE_MAX,
   RESOURCES,
-  RIVAL_ACTIONS,
-  RIVAL_LEVEL_INFO,
-  SOLDIER,
-  armedSoldiers,
-  armyPower,
   assign,
   atMax,
-  attack,
   built,
-  canAfford,
   canOrder,
   cancelOrder,
-  disband,
   housingCap,
   needText,
   order,
@@ -27,25 +19,17 @@ import {
   queueView,
   queued,
   rates,
-  rivalView,
-  scout,
   storeCaps,
-  traitLabel,
-  train,
-  tribute,
   unassign,
   unmetNeeds,
-  winChance,
   type Construction,
   type Cost,
   type Job,
   type Realm,
 } from '../core/realm.ts';
-import type { Rng } from '../core/rng.ts';
-import { button, el, panel, setEnabled, setLabel, setText, setTraitText } from './dom.ts';
+import { button, el, panel, setEnabled, setLabel, setText } from './dom.ts';
 import { mountGoalsPanel } from './goalsPanel.ts';
 import type { Layout } from './layout.ts';
-import { mountTraitPanel } from './traitPanel.ts';
 
 /** Applies a player action: the caller swaps in the returned realm and redraws. */
 export type Act = (change: (realm: Realm) => Realm) => void;
@@ -57,24 +41,13 @@ const JOB_LABELS: Record<Job, string> = {
   builder: 'Builders',
 };
 
-/** "25 wood, 30 gold"; "free" for an empty cost. */
+/** "25 wood, 30 iron"; "free" for an empty cost. */
 function formatCost(cost: Cost): string {
   const parts = RESOURCES.filter((k) => cost[k] !== undefined).map((k) => `${cost[k]} ${k}`);
   return parts.length > 0 ? parts.join(', ') : 'free';
 }
 
-/**
- * The Chronicle lines `after` added on top of `before`. Entries are shared, so
- * the old last line is found by identity; this holds at the 200-line cap as
- * long as one action writes fewer than 200 lines (it writes at most three).
- */
-function newLines(before: Realm, after: Realm): string[] {
-  const last = before.chronicle.at(-1);
-  const from = last ? after.chronicle.lastIndexOf(last) + 1 : 0;
-  return after.chronicle.slice(from).map((e) => e.text);
-}
-
-/** One build-list row; Huts, Markets and Forges also pick how many to build at once. */
+/** One build-list row; Huts also pick how many to build at once. */
 interface BuildRow {
   c: Construction;
   li: HTMLLIElement;
@@ -84,23 +57,13 @@ interface BuildRow {
   picker: { less: HTMLButtonElement; shown: HTMLSpanElement; more: HTMLButtonElement } | null;
 }
 
-interface RivalRow {
-  li: HTMLLIElement;
-  label: HTMLSpanElement;
-  info: HTMLSpanElement;
-  scoutBtn: HTMLButtonElement;
-  tributeBtn: HTMLButtonElement;
-  attackBtn: HTMLButtonElement;
-}
-
 /**
  * Builds the status bar (name, year, stores, people), the Goals dropdown and
- * the Build (People, Buildings), Army, Rivals and Traits tabs inside `layout`
- * once (docs/design.md §18), and returns the function that refreshes them from a realm.
- * Controls are created once and kept, so keyboard focus survives the per-frame
- * redraw. `battleRng` rolls the battles the player starts.
+ * the Build tab (People, Buildings) inside `layout` once (docs/design.md §18),
+ * and returns the function that refreshes them from a realm. Controls are
+ * created once and kept, so keyboard focus survives the per-frame redraw.
  */
-export function mountRealmPanels(layout: Layout, act: Act, battleRng: Rng): (realm: Realm) => void {
+export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => void {
   const title = el('h1');
   const subtitle = el('p', 'subtitle');
   const storeList = el('dl', 'stores');
@@ -174,76 +137,10 @@ export function mountRealmPanels(layout: Layout, act: Act, battleRng: Rng): (rea
   });
   buildings.append(el('h3', undefined, 'Queue'), queueStatus, queueList);
 
-  const army = panel('Army');
-  const armyLine = el('p');
-  const armyList = el('ul', 'rows');
-  army.append(armyLine, armyList);
-  const soldiersLabel = el('span', 'label');
-  const disbandBtn = button('−', () => act((r) => disband(r)));
-  disbandBtn.setAttribute('aria-label', 'Disband one spearman');
-  const trainBtn = button('+', () => act((r) => train(r)));
-  trainBtn.setAttribute('aria-label', `Train one spearman (${formatCost(SOLDIER.cost)})`);
-  const trainLi = el('li');
-  trainLi.append(soldiersLabel, el('span', 'controls'));
-  trainLi.lastElementChild!.append(disbandBtn, trainBtn);
-  armyList.append(trainLi);
-  const armyNote = el('p', 'note');
-  army.append(armyNote);
-
-  const rivals = panel('Rivals');
-  const rivalList = el('ul', 'rivals');
-  // Battle, scouting and tribute results, announced as they happen.
-  const report = el('p', 'report');
-  report.setAttribute('aria-live', 'polite');
-  rivals.append(rivalList, report);
-  // Rows are keyed by rival name (names are unique), so when a conquered rival
-  // leaves the list the rows after it never start pointing at another rival.
-  const rivalRows = new Map<string, RivalRow>();
-
-  /** Runs a rival action and shows the Chronicle lines it wrote, dated. */
-  const rivalAct = (change: (realm: Realm) => Realm) =>
-    act((r) => {
-      const next = change(r);
-      const lines = newLines(r, next);
-      if (lines.length > 0) setText(report, `Year ${next.year}: ${lines.join(' ')}`);
-      return next;
-    });
-
-  /** The rival named `name` in `realm`, by index; -1 (a no-op for every action) once it's gone. */
-  const at = (realm: Realm, name: string) => realm.rivals.findIndex((r) => r.name === name);
-
-  const rivalRow = (name: string): RivalRow => {
-    const label = el('span', 'label');
-    const info = el('span', 'info');
-    const scoutText = `Scout (${RIVAL_ACTIONS.scoutGold} gold)`;
-    const scoutBtn = button(scoutText, () => rivalAct((r) => scout(r, at(r, name))));
-    // Accessible names start with the visible text, so voice control can use it.
-    scoutBtn.setAttribute('aria-label', `${scoutText} ${name}`);
-    const tributeText = `Tribute (${RIVAL_ACTIONS.tributeGold} gold)`;
-    const tributeBtn = button(tributeText, () => rivalAct((r) => tribute(r, at(r, name))));
-    tributeBtn.setAttribute('aria-label', `${tributeText} to ${name}`);
-    const attackBtn = button('Attack', () => rivalAct((r) => attack(r, at(r, name), battleRng)));
-    attackBtn.setAttribute('aria-label', `Attack ${name}`);
-    const li = el('li');
-    li.append(label, info, el('span', 'controls'));
-    li.lastElementChild!.append(scoutBtn, tributeBtn, attackBtn);
-    return { li, label, info, scoutBtn, tributeBtn, attackBtn };
-  };
-
   layout.tabs.build.append(people, buildings);
-  layout.tabs.army.append(army);
-  layout.tabs.rivals.append(rivals);
-  const renderTraits = mountTraitPanel(layout.tabs.traits, act);
   const renderGoals = mountGoalsPanel(layout.goals);
-  // The run on show; a new game (another seed) clears the last run's rival report.
-  let run: number | null = null;
 
   return (realm) => {
-    if (realm.seed !== run) {
-      run = realm.seed;
-      setText(report, '');
-    }
-    renderTraits(realm);
     renderGoals(realm);
     setText(title, realm.name);
     setText(subtitle, `Year ${realm.year}`);
@@ -308,53 +205,6 @@ export function mountRealmPanels(layout: Layout, act: Act, battleRng: Rng): (rea
           : `${Math.ceil(o.secondsLeft)} s left`;
       setText(label, `${o.label}: ${Math.floor(o.done)} / ${o.work} work, ${left}`);
       setLabel(cancel, `Cancel ${o.label}`);
-    });
-
-    const power = armyPower(realm);
-    setText(
-      armyLine,
-      `Army power ${Math.round(power)} · Armed ${armedSoldiers(realm)} / ${realm.soldiers}`,
-    );
-    setText(soldiersLabel, `Spearmen ${realm.soldiers}`);
-    setEnabled(disbandBtn, realm.soldiers > 0);
-    const barracks = realm.buildings.barracks > 0;
-    setEnabled(trainBtn, barracks && realm.idle > 0 && canAfford(realm, SOLDIER.cost));
-    setText(
-      armyNote,
-      barracks ? `Each takes an idle peasant and ${formatCost(SOLDIER.cost)}.` : 'Needs: Barracks.',
-    );
-
-    const names = new Set(realm.rivals.map((r) => r.name));
-    for (const [name, row] of rivalRows) {
-      if (!names.has(name)) {
-        row.li.remove();
-        rivalRows.delete(name);
-      }
-    }
-    const scoutGold = { gold: RIVAL_ACTIONS.scoutGold };
-    const tributeGold = { gold: RIVAL_ACTIONS.tributeGold };
-    realm.rivals.forEach((rival, i) => {
-      // The UI reads rivals only through rivalView, so unscouted stats stay hidden.
-      const v = rivalView(rival);
-      let row = rivalRows.get(v.name);
-      if (!row) {
-        row = rivalRow(v.name);
-        rivalRows.set(v.name, row);
-      }
-      // Moves a row only when it is out of place, so a focused button keeps focus.
-      if (rivalList.children[i] !== row.li)
-        rivalList.insertBefore(row.li, rivalList.children[i] ?? null);
-      setText(row.label, `${v.name} · ${v.hostile ? 'hostile' : 'at peace'}`);
-      row.label.classList.toggle('negative', v.hostile);
-      setTraitText(
-        row.info,
-        v.scouted
-          ? `${RIVAL_LEVEL_INFO[v.level].name} · Power ${Math.round(v.power)} · ${traitLabel(v.trait)} · Win chance ${Math.round(winChance(power, v.power) * 100)}%`
-          : 'Level ? · Power ? · Not scouted',
-      );
-      setEnabled(row.scoutBtn, !v.scouted && canAfford(realm, scoutGold));
-      setEnabled(row.tributeBtn, v.hostile && canAfford(realm, tributeGold));
-      setEnabled(row.attackBtn, realm.soldiers > 0);
     });
   };
 }

@@ -1,5 +1,3 @@
-import { TRAIT_INFO, TRAITS, traitLabel, type Trait } from '../core/realm.ts';
-
 /** Writes only on change, so the per-frame redraw doesn't churn the DOM. */
 export function setText(el: HTMLElement, text: string): void {
   if (el.textContent !== text) el.textContent = text;
@@ -43,35 +41,4 @@ export function setLabel(el: HTMLElement, label: string): void {
 export function setEnabled(b: HTMLButtonElement, enabled: boolean): void {
   const value = String(!enabled);
   if (b.getAttribute('aria-disabled') !== value) b.setAttribute('aria-disabled', value);
-}
-
-/** A trait's name and tier, in its tier colour (§9). */
-export function traitName(trait: Trait): HTMLSpanElement {
-  return el('span', `tier-${TRAIT_INFO[trait].tier}`, traitLabel(trait));
-}
-
-const LABELS = TRAITS.map((t) => ({ trait: t, label: traitLabel(t) }));
-
-/** `text` as text nodes, with every trait label in it coloured by tier (§9). */
-export function traitText(text: string): (string | Node)[] {
-  const out: (string | Node)[] = [];
-  let rest = text;
-  for (;;) {
-    let next: { at: number; trait: Trait; label: string } | null = null;
-    for (const { trait, label } of LABELS) {
-      const at = rest.indexOf(label);
-      if (at >= 0 && (!next || at < next.at)) next = { at, trait, label };
-    }
-    if (!next) break;
-    if (next.at > 0) out.push(rest.slice(0, next.at));
-    out.push(traitName(next.trait));
-    rest = rest.slice(next.at + next.label.length);
-  }
-  if (rest) out.push(rest);
-  return out;
-}
-
-/** Like setText, colouring trait labels. */
-export function setTraitText(el: HTMLElement, text: string): void {
-  if (el.textContent !== text) el.replaceChildren(...traitText(text));
 }

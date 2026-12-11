@@ -4,12 +4,10 @@ import { type Realm } from './model.ts';
 import { population } from './people.ts';
 
 /**
- * True once no one is left: no idle peasants, no workers and no soldiers.
- * Anyone at all, a lone soldier included, keeps the realm standing. People who
- * may come later (recruits in training, armies in the field) must be counted in
- * population() so they keep it standing too.
+ * True once no one is left: no idle peasants and no workers. Anyone at all
+ * keeps the realm standing.
  *
- * The fall is final: tick() stops a fallen realm, so no growth, raid or event
+ * The fall is final: tick() stops a fallen realm, so no growth or event
  * changes it again, and only a new game moves on.
  */
 export function isFallen(realm: Realm): boolean {

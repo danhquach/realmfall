@@ -2,54 +2,32 @@ import { describe, expect, it } from 'vitest';
 import { advance } from './loop.ts';
 import {
   CHRONICLE_MAX,
-  RIVAL,
-  RIVAL_LEVEL_INFO,
-  ringPower,
-  type Rival,
+  RESOURCES,
   assign,
-  attack,
   cancelOrder,
-  conquests,
-  raidCap,
-  raidGraceOver,
   createRealm,
-  gainTrait,
   order,
   QUEUE_MAX,
   queueView,
-  scout,
   storeCaps,
-  slotTrait,
   tick,
-  train,
-  OFFER_MAX,
-  TRADER,
-  YEAR_SECONDS,
   type Realm,
 } from './realm.ts';
-import { createRng } from './rng.ts';
 import { SAVE_LIMITS, SAVE_VERSION, parse, parseSave, serialize } from './save.ts';
 
 /**
- * A realm some way into a run: jobs, buildings, soldiers, traits, battles, a
- * Chronicle, and a construction queue part-way through its first order.
+ * A realm some way into a run: jobs, buildings, a Chronicle with a milestone
+ * line, and a construction queue part-way through its first order.
  */
 function played(): Realm {
   let realm = createRealm(12345);
-  realm = { ...realm, idle: 8, stores: { food: 200, wood: 200, iron: 50, gold: 150, weapons: 0 } };
+  realm = { ...realm, idle: 8, stores: { food: 200, wood: 200, iron: 50 } };
   realm = assign(realm, 'miner', 2);
-  realm = order(order(realm, 'hut'), 'barracks');
-  // One builder: the Hut (20 work) and the Barracks (40) are done after 60 s.
+  realm = order(order(realm, 'hut'), 'storehouse');
+  // One builder: the Hut (20 work) and the Storehouse (30) are done after 50 s.
   realm = advance(realm, 60).realm;
-  realm = { ...realm, stores: { food: 200, wood: 200, iron: 50, gold: 150, weapons: 0 } };
-  realm = train(realm, 2);
-  realm = scout(realm, 0);
-  realm = gainTrait(gainTrait(realm, 'timberClans'), 'timberClans');
-  realm = slotTrait(realm, 1, 'timberClans');
-  realm = attack(realm, 0, createRng(7));
-  // Storehouse 3 pays a milestone offer, and its food cap allows a food challenge.
+  // Storehouse 3 reaches a milestone.
   realm = { ...realm, storehouse: 3 };
-  realm = order(realm, 'market');
   realm = advance(realm, 600).realm;
   // Two builders, fed, so the first order is part-way done at save time.
   realm = {
@@ -57,7 +35,7 @@ function played(): Realm {
     jobs: { ...realm.jobs, builder: 2 },
     stores: { ...realm.stores, food: 500, wood: 1000, iron: 200 },
   };
-  realm = order(order(order(realm, 'hut'), 'wall'), 'wall');
+  realm = order(order(order(realm, 'hut'), 'hutLevel'), 'hutLevel');
   return advance(realm, 5).realm;
 }
 
@@ -88,13 +66,9 @@ describe('save round trip', () => {
   it('restores a played realm exactly', () => {
     const realm = played();
     expect(realm.chronicle.length).toBeGreaterThan(3);
-    expect(realm.slots).toContain('timberClans');
-    expect(realm.offers.length).toBeGreaterThan(0);
-    expect(realm.trader.length).toBeGreaterThan(0);
     expect(realm.milestones).toContain('storehouse');
-    expect(realm.battlesWon).toBeGreaterThan(0);
-    expect(realm.buildings).toMatchObject({ hut: 1, barracks: 1, market: 1 });
-    expect(realm.queue.map((o) => o.building)).toEqual(['hut', 'wall', 'wall']);
+    expect(realm.buildings).toMatchObject({ hut: 1 });
+    expect(realm.queue.map((o) => o.building)).toEqual(['hut', 'hutLevel', 'hutLevel']);
     expect(realm.queue[0]!.done).toBeGreaterThan(0);
     expect(parse(serialize(realm))).toEqual(realm);
   });
@@ -106,7 +80,7 @@ describe('save round trip', () => {
     const left = realm.queue[0]!.work - realm.queue[0]!.done;
     const away = advance(loaded, Math.ceil(left / realm.jobs.builder)).realm;
     expect(away.buildings.hut).toBe(realm.buildings.hut + 1);
-    expect(away.queue[0]!.building).toBe('wall');
+    expect(away.queue[0]!.building).toBe('hutLevel');
   });
 
   it('starts a new game from an older save without a queue', () => {
@@ -115,30 +89,40 @@ describe('save round trip', () => {
     expect(parse(JSON.stringify({ ...old, version: 2 }))).toBeNull();
   });
 
-  it('starts a new game from a save before rival levels', () => {
+  it('starts a new game from a version 4 save, with its soldiers, rivals and gold', () => {
     const old = saved();
-    for (const r of old.realm.rivals as Record<string, unknown>[]) {
-      delete r.level;
-      delete r.ceiling;
-    }
-    expect(parse(JSON.stringify({ ...old, version: 3 }))).toBeNull();
-    expect(SAVE_VERSION).toBe(4);
+    const parked = {
+      soldiers: 3,
+      desertion: 0,
+      annexedHousing: 0,
+      rivals: [],
+      traits: {},
+      slots: [null, null, null],
+      slotReadyYear: [1, 1, 1],
+      battlesWon: 0,
+      raidsRepelled: 0,
+      offers: [],
+      challenge: null,
+      challengeYear: 16,
+      trader: [],
+      traderYear: 0,
+    };
+    const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
+    const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
+    expect(SAVE_VERSION).toBe(5);
+    expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
-  it('rejects a rival past its ceiling', () => {
-    const ceiling = played().rivals[0]!.ceiling;
-    expect(parse(corrupt(['rivals', 0, 'power'], ceiling))).not.toBeNull();
-    expect(parse(corrupt(['rivals', 0, 'power'], ceiling * 1.0001))).toBeNull();
-  });
-
-  it('rejects an infinite ceiling written as 1e999', () => {
-    const save = corrupt(['rivals', 0, 'ceiling'], 12345.5);
-    expect(save).toContain('"ceiling":12345.5');
-    expect(parse(save.replace('"ceiling":12345.5', '"ceiling":1e999'))).toBeNull();
-  });
-
-  it.each(['level', 'ceiling'])('rejects a rival without its %s', (key) => {
-    expect(parse(without(['rivals', 0, key]))).toBeNull();
+  it('ignores parked fields a version 5 save carries, and never loads them', () => {
+    const realm = played();
+    const save = saved(realm);
+    Object.assign(save.realm, { soldiers: 3, rivals: [], traits: {}, gold: 5 });
+    Object.assign(save.realm.stores as object, { gold: 40, weapons: 2 });
+    const loaded = parse(JSON.stringify(save))!;
+    expect(loaded).toEqual(realm);
+    for (const key of ['soldiers', 'rivals', 'traits', 'gold'])
+      expect(Object.keys(loaded)).not.toContain(key);
+    expect(Object.keys(loaded.stores)).toEqual([...RESOURCES]);
   });
 
   it('restores a new realm exactly', () => {
@@ -158,36 +142,16 @@ describe('save round trip', () => {
     expect(parse(serialize(realm))).toEqual(realm);
   });
 
-  it('restores an active challenge up to its furthest deadline', () => {
-    const realm = played();
-    for (const challenge of [
-      { kind: 'food' as const, deadline: realm.year + 3 },
-      { kind: 'raid' as const, deadline: realm.year + 6 },
-    ]) {
-      const next = { ...realm, challenge };
-      expect(parse(serialize(next))).toEqual(next);
-    }
-  });
-
-  it('keeps the raid grace period and the first conquest through a load (§7)', () => {
-    const base = createRealm(4);
-    const early = { ...base, time: 9 * YEAR_SECONDS, year: 10, soldiers: 10 };
-    const grace = { ...early, buildings: { ...early.buildings, barracks: 0 } };
-    expect(raidGraceOver(parse(serialize(grace))!)).toBe(false);
-    const ready = { ...early, buildings: { ...early.buildings, barracks: 1 } };
-    const loaded = parse(serialize(ready))!;
-    expect(raidGraceOver(loaded)).toBe(true);
-    expect(raidCap(loaded)).toBe(raidCap(ready));
-    expect(raidCap(loaded)).toBeLessThan(Infinity);
-    const won = attack(ready, 0, () => 0);
-    expect(conquests(won)).toBe(1);
-    const reloaded = parse(serialize(won))!;
-    expect(conquests(reloaded)).toBe(1);
-    expect(raidCap(reloaded)).toBe(Infinity);
-  });
-
   it('writes the version', () => {
     expect(saved().version).toBe(SAVE_VERSION);
+  });
+
+  it('writes no parked keys', () => {
+    const { realm } = saved(createRealm(1));
+    for (const key of ['soldiers', 'rivals', 'traits', 'slots', 'offers', 'trader'])
+      expect(Object.keys(realm)).not.toContain(key);
+    expect(Object.keys(realm.stores as object)).toEqual(['food', 'wood', 'iron']);
+    expect(Object.keys(realm.buildings as object).sort()).toEqual(['hut', 'hutLevel']);
   });
 });
 
@@ -235,27 +199,24 @@ describe('parse rejects bad saves', () => {
     'jobs',
     'growth',
     'hunger',
-    'soldiers',
-    'desertion',
     'buildings',
     'storehouse',
     'queue',
-    'annexedHousing',
-    'rivals',
-    'traits',
-    'slots',
-    'slotReadyYear',
-    'battlesWon',
-    'raidsRepelled',
     'milestones',
-    'offers',
-    'challenge',
-    'challengeYear',
-    'trader',
-    'traderYear',
     'chronicle',
   ])('a missing %s', (key) => {
     expect(parse(without([key]))).toBeNull();
+  });
+
+  it.each([
+    ['stores', 'food'],
+    ['stores', 'wood'],
+    ['stores', 'iron'],
+    ['jobs', 'builder'],
+    ['buildings', 'hut'],
+    ['buildings', 'hutLevel'],
+  ])('a missing %s %s', (...path) => {
+    expect(parse(without(path))).toBeNull();
   });
 
   it.each([
@@ -280,11 +241,7 @@ describe('parse rejects bad saves', () => {
     ['stores', null],
     ['stores', [1, 2, 3, 4]],
     [['stores', 'food'], -1],
-    [['stores', 'gold'], '100'],
     [['stores', 'iron'], true],
-    [['stores', 'weapons'], -1],
-    [['stores', 'weapons'], 'NaN'],
-    [['stores', 'weapons'], null],
     ['idle', -1],
     ['idle', 0.5],
     ['idle', SAVE_LIMITS.count * 10],
@@ -292,15 +249,12 @@ describe('parse rejects bad saves', () => {
     [['jobs', 'miner'], null],
     ['growth', -0.1],
     ['hunger', 'lots'],
-    ['soldiers', 1.25],
-    ['desertion', -1],
     [['jobs', 'builder'], -1],
     [['jobs', 'builder'], '1'],
     [['buildings', 'hut'], 2.5],
-    ['buildings', { hut: 0, market: 0, forge: 0 }], // a save from before the Barracks
-    [['buildings', 'barracks'], 2], // built once
-    [['buildings', 'wall'], 6], // levels 1–5
-    [['buildings', 'tower'], 4], // levels 1–3
+    ['buildings', { hut: 0 }], // no Huts level
+    ['buildings', { hutLevel: 1 }], // no Huts count
+    ['buildings', null],
     ['queue', {}],
     ['queue', null],
     [
@@ -332,91 +286,19 @@ describe('parse rejects bad saves', () => {
     ['queue', [{ building: 'hut', count: 1, cost: {}, work: 20, done: -1 }]],
     ['queue', [{ building: 'hut', count: 1, cost: {}, work: 20, done: 21 }]], // more done than needed
     ['queue', [{ building: 'hut', count: 1, cost: {}, work: 20 }]],
-    ['queue', [{ building: 'barracks', count: 1, cost: {}, work: 40, done: 0 }]], // a second Barracks
-    ['queue', Array(4).fill({ building: 'tower', count: 1, cost: {}, work: 40, done: 0 })], // past level 3
-    [['buildings', 'wall'], 4], // with two levels queued: past level 5
+    ['queue', [{ building: 'market', count: 1, cost: {}, work: 40, done: 0 }]], // a parked building
+    ['queue', [{ building: 'barracks', count: 1, cost: {}, work: 40, done: 0 }]],
+    [['buildings', 'hutLevel'], 6],
+    [['buildings', 'hutLevel'], 0],
     ['storehouse', SAVE_LIMITS.storehouse + 1],
     ['storehouse', -1],
-    ['annexedHousing', -10],
-    ['rivals', []],
-    ['rivals', {}],
-    ['rivals', Array(SAVE_LIMITS.rivals + 1).fill(null)],
-    [['rivals', 0], null],
-    [['rivals', 0, 'name'], 'Fen‮mere'],
-    [['rivals', 0, 'name'], 'Fenmere 0'],
-    [['rivals', 0, 'ring'], 0],
-    [['rivals', 0, 'trait'], 'dragonBlood'],
-    [['rivals', 0, 'trait'], 'toString'],
-    [['rivals', 0, 'power'], -5],
-    [['rivals', 0, 'level'], 'legendary'],
-    [['rivals', 0, 'level'], '__proto__'],
-    [['rivals', 0, 'level'], 'constructor'],
-    [['rivals', 0, 'level'], 'toString'],
-    [['rivals', 0, 'level'], 'hasOwnProperty'],
-    [['rivals', 0, 'level'], null],
-    [['rivals', 0, 'level'], 0],
-    [['rivals', 0, 'level'], '\u202eweak'],
-    [['rivals', 0, 'level'], 'w\u0435ak'],
-    [['rivals', 0, 'level'], 'Weak'],
-    [['rivals', 0, 'level'], ['weak']],
-    [['rivals', 0, 'level'], 'weak\u200b'],
-    [['rivals', 0, 'level'], 'w'.repeat(100_000)],
-    [['rivals', 0, 'ceiling'], -1],
-    [['rivals', 0, 'ceiling'], 1e301],
-    [['rivals', 0, 'ceiling'], '40'],
-    [['rivals', 0, 'ceiling'], null],
-    [['rivals', 0, 'hostile'], 'true'],
-    [['rivals', 0, 'scouted'], 1],
-    ['traits', null],
-    ['traits', []],
-    [['traits', 'timberClans'], null],
-    [['traits', 'timberClans', 'level'], 0],
-    [['traits', 'timberClans', 'level'], 6],
-    [['traits', 'timberClans', 'duplicates'], -1],
-    ['slots', [null, null]],
-    ['slots', [null, null, null, null]],
-    ['slots', [null, 'goldenAge', null]], // not owned
-    ['slots', ['timberClans', 'timberClans', null]], // slotted twice
-    ['slots', [null, '__proto__', null]],
-    ['slotReadyYear', [1, 1]],
-    ['slotReadyYear', [1, 0, 1]],
-    ['battlesWon', -1],
-    ['battlesWon', 1.5],
-    ['raidsRepelled', '5'],
     ['milestones', {}],
     ['milestones', ['sites']],
     ['milestones', ['people', 'people']],
     ['milestones', ['__proto__']],
-    ['milestones', ['people', 'battles', 'storehouse', 'raids', 'people']],
-    ['offers', {}],
-    [
-      'offers',
-      Array(OFFER_MAX + 1).fill({ source: 'challenge', choices: ['goldenAge', 'goldenAge'] }),
-    ],
-    ['offers', [null]],
-    ['offers', [{ source: 'trader', choices: ['goldenAge', 'goldenAge'] }]],
-    ['offers', [{ source: '__proto__', choices: ['goldenAge', 'goldenAge'] }]],
-    ['offers', [{ source: 'challenge', choices: ['goldenAge'] }]],
-    ['offers', [{ source: 'challenge', choices: ['goldenAge', 'goldenAge', 'goldenAge'] }]],
-    ['offers', [{ source: 'milestone', choices: ['goldenAge', 'goldenAge'] }]],
-    ['offers', [{ source: 'challenge', choices: ['goldenAge', 'dragonBlood'] }]],
-    ['offers', [{ source: 'challenge', choices: 'goldenAge' }]],
-    ['challenge', 'food'],
-    ['challenge', { kind: 'sites', deadline: 5 }],
-    ['challenge', { kind: 'food', deadline: 0 }],
-    ['challenge', { kind: 'food', deadline: 1e9 }], // further off than a fresh challenge's
-    ['challenge', { kind: 'raid', deadline: '5' }],
-    ['challengeYear', 0],
-    ['challengeYear', 1e9],
-    ['trader', {}],
-    ['trader', Array(TRADER.stock + 1).fill({ trait: 'timberClans', price: 200 })],
-    ['trader', [{ trait: 'timberClans', price: 149 }]], // below its tier range
-    ['trader', [{ trait: 'timberClans', price: 251 }]], // above it
-    ['trader', [{ trait: 'goldenAge', price: 200.5 }]],
-    ['trader', [{ trait: 'toString', price: 200 }]],
-    ['trader', [{ trait: 'goldenAge' }]],
-    ['traderYear', -1],
-    ['traderYear', 1e9], // after the current year
+    ['milestones', ['battles']], // a removed milestone
+    ['milestones', ['raids']],
+    ['milestones', ['people', 'storehouse', 'people']],
     ['chronicle', {}],
     ['chronicle', Array(CHRONICLE_MAX + 1).fill({ year: 1, kind: 'events', text: 'x' })],
     [['chronicle', 0, 'year'], 1e6], // after the current year
@@ -426,6 +308,10 @@ describe('parse rejects bad saves', () => {
     [['chronicle', 0, 'text'], 'Raided‮ by Fenmere.'],
     [['chronicle', 0, 'text'], 'line\nbreak'],
     [['chronicle', 0, 'text'], '<script>alert(1)</script>\u0000'],
+    [['chronicle', 0, 'kind'], 'raids'], // removed kinds
+    [['chronicle', 0, 'kind'], 'battles'],
+    [['chronicle', 0, 'kind'], 'rivals'],
+    [['chronicle', 0, 'kind'], 'traits'],
   ])('%j set to %j', (path, value) => {
     expect(parse(corrupt(Array.isArray(path) ? path : [path], value))).toBeNull();
   });
@@ -510,36 +396,13 @@ describe('construction queue in a save', () => {
   });
 });
 
-describe('weapons, levels and build counts in a save', () => {
-  it('rejects weapons past the amount limit', () => {
-    expect(parse(corrupt(['stores', 'weapons'], SAVE_LIMITS.amount * 10))).toBeNull();
-  });
-
+describe('levels and build counts in a save', () => {
   it('plays a save with every count and level at its limit without freezing', () => {
-    const save = saved();
-    const b = save.realm.buildings as Record<string, number>;
-    Object.assign(b, {
-      hut: SAVE_LIMITS.count,
-      market: SAVE_LIMITS.count,
-      forge: SAVE_LIMITS.count,
-    });
-    Object.assign(b, { hutLevel: 5, marketLevel: 5, forgeLevel: 5 });
-    const loaded = parse(JSON.stringify(save))!;
+    const loaded = parse(withQueue([], { hut: SAVE_LIMITS.count, hutLevel: 5 }))!;
     expect(loaded).not.toBeNull();
     const later = advance(loaded, 600).realm;
     expect(Object.values(later.stores).every(Number.isFinite)).toBe(true);
     expect(parse(serialize(later))).toEqual(later);
-  });
-
-  it('accepts a rival at ceiling 0 with power 0, not above it', () => {
-    const zero = (power: number) => {
-      const save = saved();
-      const r = (save.realm.rivals as Record<string, unknown>[])[0]!;
-      Object.assign(r, { ceiling: 0, power });
-      return parse(JSON.stringify(save));
-    };
-    expect(zero(0)).not.toBeNull();
-    expect(zero(0.1)).toBeNull();
   });
 
   const orderAt = (fields: Record<string, unknown>) => ({
@@ -557,48 +420,25 @@ describe('weapons, levels and build counts in a save', () => {
     return JSON.stringify(save);
   };
 
-  it('restores weapons, levels and a count order exactly', () => {
+  it('restores levels and a count order exactly', () => {
     const base = played();
     const realm: Realm = {
       ...base,
-      stores: { ...base.stores, weapons: 7.5 },
-      buildings: { ...base.buildings, hutLevel: 3, marketLevel: 2, forgeLevel: 5, forge: 2 },
+      buildings: { ...base.buildings, hutLevel: 3 },
       queue: [{ building: 'hut', count: 3, cost: { wood: 75 }, work: 60, done: 10 }],
     };
     expect(parse(serialize(realm))).toEqual(realm);
   });
 
-  it('writes weapons and levels into the save', () => {
+  it('writes the Huts level into the save', () => {
     const { realm } = saved(createRealm(1));
-    expect((realm.stores as Record<string, number>).weapons).toBe(0);
-    expect(realm.buildings).toMatchObject({ hutLevel: 1, marketLevel: 1, forgeLevel: 1 });
+    expect(realm.buildings).toMatchObject({ hutLevel: 1 });
   });
 
-  it.each([
-    ['stores', 'weapons'],
-    ['buildings', 'hutLevel'],
-    ['buildings', 'marketLevel'],
-    ['buildings', 'forgeLevel'],
-  ])('a missing %s %s', (...path) => {
-    expect(parse(without(path))).toBeNull();
-  });
-
-  it('rejects weapons that JSON reads as Infinity', () => {
-    const save = corrupt(['stores', 'weapons'], 12345.5).replace('12345.5', '1e999');
-    expect(JSON.parse(save).realm.stores.weapons).toBe(Infinity);
-    expect(parse(save)).toBeNull();
-  });
-
-  it('accepts weapons at zero and at the amount limit, and clamps a loaded one to the cap on tick', () => {
-    expect(parse(corrupt(['stores', 'weapons'], 0))).not.toBeNull();
-    const huge = parse(corrupt(['stores', 'weapons'], SAVE_LIMITS.amount))!;
-    expect(tick(huge, 0.25).stores.weapons).toBe(storeCaps(huge).weapons);
-  });
-
-  it.each(['hutLevel', 'marketLevel', 'forgeLevel'])('checks the %s range 1-5', (key) => {
-    for (const level of [1, 5]) expect(parse(corrupt(['buildings', key], level))).not.toBeNull();
+  it('checks the hutLevel range 1-5', () => {
+    for (const level of [1, 5]) expect(parse(withQueue([], { hutLevel: level }))).not.toBeNull();
     for (const level of [0, 6, -1, '2', null, 2.5, Number.NaN])
-      expect(parse(corrupt(['buildings', key], level))).toBeNull();
+      expect(parse(withQueue([], { hutLevel: level }))).toBeNull();
   });
 
   it('rejects a queued level on top of a built level 5', () => {
@@ -632,22 +472,14 @@ describe('weapons, levels and build counts in a save', () => {
     expect(parse(save)).toBeNull();
   });
 
-  it.each(['hutLevel', 'marketLevel', 'forgeLevel', 'wall', 'tower', 'storehouse'])(
+  it.each(['hutLevel', 'storehouse'])(
     'rejects a count of 2 on a %s order, which is always one level',
     (building) => {
       const order = orderAt({ building, cost: {} });
-      expect(parse(withQueue([order], { wall: 0, tower: 0 }))).not.toBeNull();
-      expect(parse(withQueue([{ ...order, count: 2 }], { wall: 0, tower: 0 }))).toBeNull();
+      expect(parse(withQueue([order]))).not.toBeNull();
+      expect(parse(withQueue([{ ...order, count: 2 }]))).toBeNull();
     },
   );
-
-  it('counts every unit of a count order against the building max', () => {
-    const barracks = (count: number) =>
-      orderAt({ building: 'barracks', count, cost: {}, work: 40 });
-    expect(parse(withQueue([barracks(1)], { barracks: 0 }))).not.toBeNull();
-    expect(parse(withQueue([barracks(2)], { barracks: 0 }))).toBeNull();
-    expect(parse(withQueue([barracks(1)], { barracks: 1 }))).toBeNull();
-  });
 
   it.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty'])(
     'rejects %s as the building of a count order',
@@ -690,46 +522,51 @@ describe('parse against prototype pollution', () => {
       '"realm":{',
       '"realm":{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"extra":1,',
     );
-    const traits = save.replace(
-      '"traits":{',
-      '"traits":{"__proto__":{"level":5,"duplicates":0},"polluted":{"level":1,"duplicates":0},',
+    const stores = save.replace(
+      '"stores":{',
+      '"stores":{"__proto__":{"polluted":true},"gold":5,"weapons":1,',
     );
-    const offers = traits.replace('"offers":[{', '"offers":[{"__proto__":{"polluted":true},');
-    expect(offers).not.toBe(traits);
-    const loaded = parse(offers)!;
+    expect(stores).not.toBe(save);
+    const loaded = parse(stores)!;
     expect(loaded).toEqual(realm);
     expect(Object.getPrototypeOf(loaded)).toBe(Object.prototype);
-    expect(Object.getPrototypeOf(loaded.traits)).toBe(Object.prototype);
+    expect(Object.getPrototypeOf(loaded.stores)).toBe(Object.prototype);
     expect(Object.keys(loaded)).not.toContain('extra');
+    expect(Object.keys(loaded.stores)).toEqual(['food', 'wood', 'iron']);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('does not copy __proto__ keys from challenge or trader objects', () => {
+  it('does not copy __proto__ keys from jobs, buildings or Chronicle entries', () => {
     const save = saved();
     const realm = save.realm as Record<string, unknown>;
-    const year = realm.year as number;
-    realm.challenge = JSON.parse(
-      `{"__proto__":{"polluted":true},"kind":"raid","deadline":${year + 1}}`,
+    const jobs = JSON.stringify(realm.jobs).replace('{', '{"__proto__":{"polluted":true},');
+    const buildings = JSON.stringify(realm.buildings).replace(
+      '{',
+      '{"__proto__":{"polluted":true},',
     );
-    realm.trader = [
-      JSON.parse('{"__proto__":{"polluted":true},"trait":"timberClans","price":200}'),
-    ];
+    const chronicle = JSON.stringify(realm.chronicle).replace(
+      '[{',
+      '[{"__proto__":{"polluted":true},',
+    );
+    realm.jobs = JSON.parse(jobs);
+    realm.buildings = JSON.parse(buildings);
+    realm.chronicle = JSON.parse(chronicle);
     const loaded = parse(JSON.stringify(save))!;
-    expect(loaded.challenge).toEqual({ kind: 'raid', deadline: year + 1 });
-    expect(loaded.trader).toEqual([{ trait: 'timberClans', price: 200 }]);
-    expect(Object.getPrototypeOf(loaded.challenge)).toBe(Object.prototype);
-    expect(Object.getPrototypeOf(loaded.trader[0])).toBe(Object.prototype);
+    expect(loaded).not.toBeNull();
+    expect(Object.getPrototypeOf(loaded.jobs)).toBe(Object.prototype);
+    expect(Object.getPrototypeOf(loaded.buildings)).toBe(Object.prototype);
+    expect(Object.getPrototypeOf(loaded.chronicle[0])).toBe(Object.prototype);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
   it('ignores fields inherited from a polluted Object.prototype', () => {
-    const save = without(['soldiers']);
+    const save = without(['idle']);
     const proto = Object.prototype as Record<string, unknown>;
-    proto.soldiers = 5;
+    proto.idle = 5;
     try {
       expect(parse(save)).toBeNull();
     } finally {
-      delete proto.soldiers;
+      delete proto.idle;
     }
   });
 });
@@ -779,7 +616,7 @@ describe('save timestamp', () => {
 });
 
 describe('a loaded realm runs', () => {
-  /** Ticks played() loaded with `fields` and returns the change in population and soldiers. */
+  /** Ticks played() loaded with `fields` and returns the change in idle peasants. */
   function tickLoaded(fields: Record<string, unknown>) {
     const save = saved();
     Object.assign(save.realm, fields);
@@ -788,11 +625,11 @@ describe('a loaded realm runs', () => {
     const start = performance.now();
     const next = tick(realm, 0.25);
     expect(performance.now() - start).toBeLessThan(1000);
-    return { idle: next.idle - realm.idle, soldiers: next.soldiers - realm.soldiers };
+    return { idle: next.idle - realm.idle };
   }
 
   it('works off a starving backlog at the limit quickly', () => {
-    const fed = { food: 0, wood: 0, iron: 0, gold: 0, weapons: 0 };
+    const fed = { food: 0, wood: 0, iron: 0 };
     const { idle } = tickLoaded({
       stores: fed,
       idle: SAVE_LIMITS.count,
@@ -807,66 +644,24 @@ describe('a loaded realm runs', () => {
     expect(idle).toBeLessThanOrEqual(SAVE_LIMITS.backlog / 4 + 1);
   });
 
-  it('works off a desertion backlog at the limit quickly', () => {
-    const broke = { food: 200, wood: 0, iron: 0, gold: 0, weapons: 0 };
-    const fields = { stores: broke, soldiers: SAVE_LIMITS.count, desertion: SAVE_LIMITS.backlog };
-    const { soldiers } = tickLoaded(fields);
-    expect(-soldiers).toBeLessThanOrEqual(SAVE_LIMITS.backlog / 2 + 1);
-  });
-
   it('ticks a realm at the clock and Storehouse limits', () => {
     const year = 1 + Math.floor(SAVE_LIMITS.time / 8);
     tickLoaded({ time: SAVE_LIMITS.time, year, storehouse: SAVE_LIMITS.storehouse });
   });
 
-  it.each(['growth', 'hunger', 'desertion'])('rejects a %s backlog past the limit', (key) => {
+  it.each(['growth', 'hunger'])('rejects a %s backlog past the limit', (key) => {
     expect(parse(corrupt([key], SAVE_LIMITS.backlog + 1))).toBeNull();
     expect(parse(corrupt([key], 1e9))).toBeNull();
   });
 });
 
 describe('late game', () => {
-  /** The strongest rival a save can hold: Elite on the farthest ring, at its ceiling. */
-  const top = (base: Rival): Rival => {
-    const ceiling = ringPower(SAVE_LIMITS.ring, 'elite') * RIVAL_LEVEL_INFO.elite.ceiling;
-    return { ...base, ring: SAVE_LIMITS.ring, level: 'elite', power: ceiling, ceiling };
-  };
-
-  it('holds the strongest rival at its ceiling through battles, and still saves', () => {
-    let realm = played();
-    const max = top(realm.rivals[0]!);
-    realm = { ...realm, soldiers: 1, rivals: [max, ...realm.rivals.slice(1)] };
-    const lost = attack(realm, 0, () => 0.99);
-    expect(lost.rivals[0]!.power).toBe(max.ceiling);
-    expect(parse(serialize(lost))).toEqual(lost);
-    const won = attack(
-      { ...realm, soldiers: 1e9, rivals: [{ ...max, power: 1e9 }, max] },
-      0,
-      () => 0,
-    );
-    const fresh = won.rivals.at(-1)!;
-    expect(fresh.ring).toBe(SAVE_LIMITS.ring);
-    expect(Number.isFinite(fresh.ceiling)).toBe(true);
-    expect(fresh.ceiling).toBeLessThanOrEqual(RIVAL.maxPower);
-    expect(parse(serialize(won))).toEqual(won);
-  });
-
-  it('rejects a ceiling past its level over a rival of its ring', () => {
-    const r = played().rivals[0]!;
-    const most = ringPower(r.ring, r.level) * RIVAL_LEVEL_INFO[r.level].ceiling;
-    expect(parse(corrupt(['rivals', 0, 'ceiling'], most))).not.toBeNull();
-    expect(parse(corrupt(['rivals', 0, 'ceiling'], most * 1.01))).toBeNull();
-    expect(parse(corrupt(['rivals', 0, 'ceiling'], RIVAL.maxPower))).toBeNull();
-  });
-
-  it('keeps a very old realm at its ceilings and saving after 8 hours away', () => {
+  it('keeps a very old realm saving after 8 hours away', () => {
     const save = saved();
-    const rivals = (save.realm.rivals as Rival[]).map((r) => top(r));
-    Object.assign(save.realm, { time: 25_000 * 8, year: 25_001, rivals });
+    Object.assign(save.realm, { time: 25_000 * 8, year: 25_001 });
     const old = parse(JSON.stringify(save))!;
     expect(old).not.toBeNull();
     const later = advance(old, 8 * 60 * 60).realm;
-    expect(later.rivals.every((r) => r.power === r.ceiling)).toBe(true);
     expect(parse(serialize(later))).toEqual(later);
   });
 });
