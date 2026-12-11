@@ -114,7 +114,7 @@ describe('startGame', () => {
       'a bidi override in the name',
       playedSave().save.replace('"Hearthmoor"', '"\\u202eHearthmoor"'),
     ],
-    ['negative people', playedSave().save.replace('"idle":3', '"idle":-1')],
+    ['negative people', playedSave().save.replace('"idle":2', '"idle":-1')],
     ['an oversized save', `"${'x'.repeat(300 * 1024)}"`],
   ])('starts over from a hostile save: %s', (_, bad) => {
     const { store } = memoryStorage({ [SAVE_KEY]: bad });
@@ -258,9 +258,13 @@ describe('a fallen realm', () => {
   });
 
   it('falls during offline catch-up and is fallen once loaded', () => {
-    // Nothing to eat and no farmers: everyone leaves within the hour away.
+    // Nothing to eat and no Farm to work: everyone leaves within the hour away.
     const realm = createRealm(3);
-    const starving = { ...realm, stores: { ...realm.stores, grain: 0 } };
+    const starving = {
+      ...realm,
+      stores: { ...realm.stores, grain: 0 },
+      buildings: { ...realm.buildings, farm: 0 },
+    };
     const jobs = { farmer: 0, woodcutter: 2, miner: 0, builder: 1 };
     const save = serialize({ ...starving, jobs, idle: 3 }, NOW);
     const game = startGame(deps(memoryStorage({ [SAVE_KEY]: save }).store, NOW + 3_600_000));
@@ -277,7 +281,7 @@ describe('a fallen realm', () => {
     const game = startGame(deps(store));
     const before = game.realm;
     game.act((r) => ({ ...r, idle: 5 }));
-    game.act((r) => order(r, 'hut'));
+    game.act((r) => order(r, 'house'));
     expect(game.realm).toBe(before);
   });
 

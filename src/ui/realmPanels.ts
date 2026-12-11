@@ -2,10 +2,8 @@ import {
   BUILD_MAX,
   CONSTRUCTION_INFO,
   CONSTRUCTIONS,
-  JOBS,
   QUEUE_MAX,
   RESOURCES,
-  assign,
   atMax,
   built,
   canOrder,
@@ -15,16 +13,15 @@ import {
   order,
   orderCost,
   orderWork,
+  peopleLine,
   population,
   queueView,
   queued,
   rates,
   storeCaps,
-  unassign,
   unmetNeeds,
   type Construction,
   type Cost,
-  type Job,
   type Realm,
 } from '../core/realm.ts';
 import { button, el, panel, setEnabled, setLabel, setText } from './dom.ts';
@@ -34,20 +31,13 @@ import type { Layout } from './layout.ts';
 /** Applies a player action: the caller swaps in the returned realm and redraws. */
 export type Act = (change: (realm: Realm) => Realm) => void;
 
-const JOB_LABELS: Record<Job, string> = {
-  farmer: 'Farmers',
-  woodcutter: 'Woodcutters',
-  miner: 'Miners',
-  builder: 'Builders',
-};
-
 /** "360 wood, 40 ore"; "free" for an empty cost. */
 function formatCost(cost: Cost): string {
   const parts = RESOURCES.filter((k) => cost[k] !== undefined).map((k) => `${cost[k]} ${k}`);
   return parts.length > 0 ? parts.join(', ') : 'free';
 }
 
-/** One build-list row; Huts also pick how many to build at once. */
+/** One build-list row; buildings (not levels) also pick how many to build at once. */
 interface BuildRow {
   c: Construction;
   li: HTMLLIElement;
@@ -82,21 +72,10 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   const census = el('p', 'census');
   layout.status.append(title, subtitle, storeList, census);
 
+  // People choose their own work (§4): the panel shows who does what, with no controls.
   const people = panel('People');
-  const jobList = el('ul', 'rows');
-  people.append(jobList);
-  const jobRows = JOBS.map((job) => {
-    const label = el('span', 'label');
-    const less = button('−', () => act((r) => unassign(r, job)));
-    less.setAttribute('aria-label', `Unassign one ${job}`);
-    const more = button('+', () => act((r) => assign(r, job)));
-    more.setAttribute('aria-label', `Assign one ${job}`);
-    const li = el('li');
-    li.append(label, el('span', 'controls'));
-    li.lastElementChild!.append(less, more);
-    jobList.append(li);
-    return { job, label, less, more };
-  });
+  const peopleText = el('p');
+  people.append(peopleText);
 
   const buildings = panel('Buildings');
   const buildList = el('ul', 'rows');
@@ -155,12 +134,8 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
       rate.classList.toggle('negative', shown < 0);
     }
 
-    setText(census, `Population ${population(realm)} / ${housingCap(realm)} · Idle ${realm.idle}`);
-    for (const { job, label, less, more } of jobRows) {
-      setText(label, `${JOB_LABELS[job]} ${realm.jobs[job]}`);
-      setEnabled(less, realm.jobs[job] > 0);
-      setEnabled(more, realm.idle > 0);
-    }
+    setText(census, `Population ${population(realm)} / ${housingCap(realm)}`);
+    setText(peopleText, peopleLine(realm));
 
     for (const row of buildRows) {
       const { c, li, label, btn, count } = row;

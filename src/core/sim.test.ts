@@ -5,11 +5,11 @@ import {
   housingCap,
   PEOPLE,
   population,
-  rates,
+  sortJobs,
   STOREHOUSE,
   type Realm,
 } from './realm.ts';
-import { SIM_LIMITS, STRATEGY, decide, formatTable, parseArgs, simulate } from './sim.ts';
+import { SIM_LIMITS, decide, formatTable, parseArgs, simulate } from './sim.ts';
 
 describe('simulate', () => {
   it('plays 100 years in well under 5 s, one row per year', () => {
@@ -42,27 +42,28 @@ describe('simulate', () => {
 });
 
 describe('decide', () => {
-  it('puts every idle peasant to work, farms first while food is short', () => {
-    const realm: Realm = {
-      ...createRealm(1),
-      idle: 6,
-      jobs: { farmer: 0, woodcutter: 0, miner: 0, builder: 0 },
-    };
-    const next = decide(realm);
-    expect(next.idle).toBe(0);
-    expect(rates(next).grain).toBeGreaterThanOrEqual(STRATEGY.foodMargin);
+  /** `people` sorted into 4 Farms and 4 camps (room to spare), with wood for anything. */
+  const roomy = (people: number): Realm =>
+    sortJobs(
+      {
+        ...createRealm(1),
+        idle: people,
+        jobs: { farmer: 0, woodcutter: 0, miner: 0, builder: 0 },
+        buildings: { house: 3, farm: 4, camp: 4 },
+        stores: { ...createRealm(1).stores, wood: 100 },
+      },
+      false,
+    );
+
+  it('orders a House when housing is one House from full and wood allows', () => {
+    expect(population(roomy(10)) + PEOPLE.houseHousing).toBe(housingCap(roomy(10)));
+    expect(decide(roomy(10)).queue.map((o) => o.building)).toEqual(['house']);
+    expect(decide(roomy(9)).queue).toEqual([]);
   });
 
-  it('orders a Hut when housing is one Hut from full and wood allows', () => {
-    const base = createRealm(1);
-    const realm: Realm = {
-      ...base,
-      idle: housingCap(base) - PEOPLE.hutHousing - population(base) + base.idle,
-      stores: { ...base.stores, wood: 100 },
-    };
-    expect(decide(realm).queue.map((o) => o.building)).toEqual(['hut']);
-    const roomy = { ...realm, idle: realm.idle - 1 };
-    expect(decide(roomy).queue).toEqual([]);
+  it('orders a Farm when every farm place is filled, and a camp when every camp place is', () => {
+    const start = { ...createRealm(1), stores: { ...createRealm(1).stores, wood: 100 } };
+    expect(decide(start).queue.map((o) => o.building)).toEqual(['farm', 'house', 'camp']);
   });
 
   it('orders the next Storehouse level when a store is nearly full', () => {
@@ -75,58 +76,12 @@ describe('decide', () => {
   });
 
   it('never queues two orders of the same kind', () => {
-    let realm: Realm = {
-      ...createRealm(1),
-      idle: 30,
-      storehouse: 3,
-      buildings: { ...createRealm(1).buildings, hut: STRATEGY.upgradeAfter },
-    };
-    realm = { ...realm, stores: { grain: 5000, flour: 0, wood: 6000, ore: 1200, tools: 0 } };
+    let realm: Realm = { ...createRealm(1), idle: 30, storehouse: 3 };
+    realm = { ...realm, stores: { grain: 5000, flour: 0, wood: 4000, ore: 1500, tools: 0 } };
     realm = decide(decide(realm));
     const kinds = realm.queue.map((o) => o.building);
     expect(new Set(kinds).size).toBe(kinds.length);
-    expect(kinds).toEqual(expect.arrayContaining(['hutLevel', 'storehouse']));
-  });
-
-  it(`keeps one builder per ${STRATEGY.peoplePerBuilder} people while orders wait, one otherwise`, () => {
-    const busy = { ...createRealm(1), idle: 30 };
-    const want = Math.floor(population(busy) / STRATEGY.peoplePerBuilder);
-    expect(decide(busy).queue.length).toBeGreaterThan(0);
-    expect(decide(busy).jobs.builder).toBe(want);
-    const quiet: Realm = {
-      ...createRealm(1),
-      stores: { grain: 80, flour: 0, wood: 0, ore: 0, tools: 0 },
-      jobs: { farmer: 4, woodcutter: 2, miner: 0, builder: 5 },
-    };
-    const next = decide(quiet);
-    expect(next.queue).toEqual([]);
-    expect(next.jobs.builder).toBe(1);
-  });
-
-  describe('Huts level', () => {
-    /** A rich realm with nobody idle, so decide() has no people to place. */
-    const rich = (buildings: Partial<Realm['buildings']>): Realm => {
-      const realm = createRealm(1);
-      return {
-        ...realm,
-        idle: 0,
-        storehouse: 3,
-        buildings: { ...realm.buildings, ...buildings },
-        stores: { grain: 5000, flour: 0, wood: 6000, ore: 1200, tools: 0 },
-      };
-    };
-    const queued = (realm: Realm) => decide(realm).queue.map((o) => o.building);
-
-    it(`orders the next Huts level once ${STRATEGY.upgradeAfter} stand`, () => {
-      expect(queued(rich({ hut: STRATEGY.upgradeAfter - 1 }))).not.toContain('hutLevel');
-      expect(queued(rich({ hut: STRATEGY.upgradeAfter }))).toContain('hutLevel');
-    });
-
-    it('never queues two orders of one level kind', () => {
-      const realm = rich({ hut: STRATEGY.upgradeAfter });
-      const kinds = decide(decide(realm)).queue.map((o) => o.building);
-      expect(kinds.filter((k) => k === 'hutLevel')).toHaveLength(1);
-    });
+    expect(kinds).toEqual(expect.arrayContaining(['farm', 'camp', 'house', 'storehouse']));
   });
 });
 

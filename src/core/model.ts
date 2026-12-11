@@ -4,18 +4,15 @@ export const RESOURCES = ['grain', 'flour', 'wood', 'ore', 'tools'] as const;
 
 export type Resource = (typeof RESOURCES)[number];
 
-/** Peasant jobs (docs/design.md §4); builders do the construction work of §5. */
+/** Jobs people choose for themselves (docs/design.md §4); builders do the construction work of §6. */
 export const JOBS = ['farmer', 'woodcutter', 'miner', 'builder'] as const;
 
 export type Job = (typeof JOBS)[number];
 
-/** docs/design.md §5. Huts have a level shared by all of them (from 1); hut counts how many are built. */
-export const BUILDINGS = ['hut', 'hutLevel'] as const;
+/** Buildings and how many of each stand (docs/design.md §5): House, Farm and Woodcutter's camp. */
+export const BUILDINGS = ['house', 'farm', 'camp'] as const;
 
 export type Building = (typeof BUILDINGS)[number];
-
-/** The kind-wide level of Huts, from 1 (§5). */
-export const UPGRADES = ['hutLevel'] as const;
 
 /** What can be ordered: every building, and the next Storehouse level (§5). */
 export const CONSTRUCTIONS = [...BUILDINGS, 'storehouse'] as const;
@@ -25,7 +22,7 @@ export type Construction = (typeof CONSTRUCTIONS)[number];
 /** One order in the construction queue: its cost and build work are fixed when ordered (§5). */
 export interface Order {
   building: Construction;
-  /** How many it builds: 1 to BUILD_MAX for Huts, 1 for anything else. */
+  /** How many it builds: 1 to BUILD_MAX of a building, 1 for a Storehouse level. */
   count: number;
   /** What was paid, refunded in full on cancel. */
   cost: Cost;
