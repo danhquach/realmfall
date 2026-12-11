@@ -26,7 +26,7 @@ import {
   type Realm,
 } from './realm.ts';
 
-const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 };
+const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 };
 const WOOD_CAP = STOREHOUSE[0]!.caps.wood;
 const storeCapsOf = (r: Realm) => STOREHOUSE[r.storehouse]!.caps;
 
@@ -133,7 +133,7 @@ describe('when a petition opens (§8)', () => {
   it('opens through tick() once wood has sat at its cap for a year', () => {
     // A full queue of unaffordable sites keeps people from planning, so no wood is spent.
     const steady = town({
-      buildings: { house: 10, farm: 2, camp: 1, mill: 1, mine: 0, blacksmith: 0 },
+      buildings: { house: 10, farm: 2, camp: 1, mill: 1, mine: 0, blacksmith: 0, tavern: 0 },
     });
     let r = { ...steady, stores: { ...steady.stores, wood: WOOD_CAP }, queue: stuck(steady) };
     r = { ...r, time: 100, year: 13 };
@@ -144,9 +144,15 @@ describe('when a petition opens (§8)', () => {
     expect(r.petitions[0]).toMatchObject({ building: 'storehouse' });
   });
 
-  it('has a rule for every building that can be petitioned for: the Mill, Mine, Blacksmith and Storehouse today', () => {
-    expect(PETITIONABLE).toEqual(['mill', 'mine', 'blacksmith', 'storehouse']);
-    expect(Object.keys(PETITION_RULES)).toEqual(['mill', 'mine', 'blacksmith', 'storehouse']);
+  it('has a rule for every building that can be petitioned for: the Mill, Mine, Blacksmith, Tavern and Storehouse today', () => {
+    expect(PETITIONABLE).toEqual(['mill', 'mine', 'blacksmith', 'tavern', 'storehouse']);
+    expect(Object.keys(PETITION_RULES)).toEqual([
+      'mill',
+      'mine',
+      'blacksmith',
+      'tavern',
+      'storehouse',
+    ]);
     expect(CONSTRUCTIONS).toContain('storehouse');
   });
 });

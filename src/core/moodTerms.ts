@@ -3,7 +3,15 @@ import { housingCap } from './buildings.ts';
 import { chronicle } from './chronicle.ts';
 import { type Realm } from './model.ts';
 import { BAND_INFO, bandLine, MOOD, moodBand } from './mood.ts';
-import { eating, FOOD_VALUE, foodNeeded, loseOne, population, shortfall } from './people.ts';
+import {
+  eating,
+  FOOD_VALUE,
+  foodNeeded,
+  loseOne,
+  population,
+  shortfall,
+  tavernShare,
+} from './people.ts';
 import { petitionTerms } from './petitions.ts';
 
 /** The target's base and term weights (§7). */
@@ -11,6 +19,8 @@ export const MOOD_TERMS = {
   base: 50,
   /** × the share of food eaten as flour, by food units. */
   flour: 20,
+  /** × the share of people served by supplied Taverns. */
+  taverns: 20,
   /** × the starvation shortfall s (§4). */
   hunger: 40,
   /** While population ≥ housing. */
@@ -31,13 +41,11 @@ export interface MoodTerm {
 
 /**
  * The terms of the mood target that are not 0 now (§7): food quality, hunger,
- * crowding, realm size and each open petition. Food quality reads a whole second's eating, so the
+ * crowding, realm size, the Taverns and each open petition. Food quality reads a whole second's eating, so the
  * target doesn't depend on how a step is split and matches the reasons shown.
  *
  * Away (§11) mood is held and never reads the target, so a waiting petition costs nothing then.
- *
- * TODO(#110 Storehouse and Tavern): +20 × the share of people served by supplied
- * Taverns (§7), reason "Taverns".
+ * The Taverns term reads a whole second's supply too, so it doesn't depend on how a step is split.
  */
 export function moodTerms(realm: Realm): MoodTerm[] {
   const people = population(realm);
@@ -52,6 +60,7 @@ export function moodTerms(realm: Realm): MoodTerm[] {
     { reason: 'hungry', value: -MOOD_TERMS.hunger * shortfall(realm) },
     { reason: 'crowded', value: people >= housingCap(realm) ? -MOOD_TERMS.crowded : 0 },
     { reason: 'a large realm', value: -size },
+    { reason: 'Taverns', value: MOOD_TERMS.taverns * tavernShare(realm) },
     ...petitionTerms(realm),
   ];
   return terms.filter((t) => t.value !== 0);

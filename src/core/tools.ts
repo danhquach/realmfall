@@ -21,9 +21,7 @@ export const TOOLS = {
 /**
  * The order tools are handed out in (§5): the sort order of §4 Jobs, millers and farmers first;
  * idle people get none. Builders come after farmers, then woodcutters, then smiths and miners.
- *
- * TODO(#110 Storehouse and Tavern): Tavern keepers sit between woodcutters and smiths in the sort
- * order; they are not among the jobs a tool speeds up (§5), so decide there whether they hold one.
+ * Tavern keepers are not among the jobs a tool speeds up (§5), so they hold none and are left out.
  */
 export const EQUIP_ORDER: readonly Job[] = [
   'miller',
@@ -37,7 +35,7 @@ export const EQUIP_ORDER: readonly Job[] = [
 /** How many workers of each job hold a tool when `tools` whole tools are handed out in EQUIP_ORDER. */
 export function equip(tools: number, jobs: Record<Job, number>): Record<Job, number> {
   let left = Math.max(0, Math.floor(tools));
-  const out = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 };
+  const out = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 };
   for (const job of EQUIP_ORDER) {
     const got = Math.min(left, jobs[job]);
     out[job] = got;

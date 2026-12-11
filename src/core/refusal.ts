@@ -16,6 +16,8 @@ export const PETITION = {
   refuseDrop: 20,
   /** A waiting petition lowers the mood target by this × the backer share (§7). */
   waitingDrop: 20,
+  /** The Tavern petition needs mood under this for a whole year (§8). */
+  lowMood: 50,
   /** A refused petition can't return for this many seconds: 5 years (§8). */
   coolOff: 5 * YEAR_SECONDS,
 } as const;

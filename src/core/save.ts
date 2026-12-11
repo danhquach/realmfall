@@ -24,7 +24,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -247,13 +247,21 @@ function realm(v: unknown): Realm {
       num(x, 0, time + PETITION.coolOff),
     ),
     atCap: record(own(o, 'atCap'), RESOURCES, (x) => int(x, 0, YEAR_SECONDS)),
+    // Whole seconds under 50, counted up to a year (§8).
+    lowMood: int(own(o, 'lowMood'), 0, YEAR_SECONDS),
+    // Taverns supplied this second (§7): whole Taverns, checked against the keepers below.
+    tavernSupply: record(own(o, 'tavernSupply'), ['flour', 'grain'], count),
     milestones,
     chronicle: arr(own(o, 'chronicle'), CHRONICLE_MAX).map((e) => entry(e, year)),
   };
   // Output comes only from filled places (§4): no more workers than a workplace holds.
   // Builder places shrink as people leave, so builders are re-sorted, not checked.
-  for (const job of ['farmer', 'miller', 'woodcutter', 'miner', 'smith'] as const)
+  for (const job of ['farmer', 'miller', 'woodcutter', 'miner', 'smith', 'keeper'] as const)
     if (loaded.jobs[job] > places(loaded, job)) fail();
+  // Each Tavern is supplied once at most (§7). Keepers can leave mid-second, so a save may hold
+  // more supply than keepers; taverns() keeps it to the keepers at read time.
+  const { flour, grain } = loaded.tavernSupply;
+  if (flour + grain > loaded.buildings.tavern) fail();
   return loaded;
 }
 
