@@ -112,8 +112,8 @@ takes from the people the earlier steps left over:
 7. Anyone left over is **idle**: they eat and do nothing.
 
 "Output" here includes tools and the mood work factor (§7). The same seed and
-the same decisions always give the same assignment. The People line shows who
-does what ("6 farmers, 2 woodcutters, 2 idle" at the start).
+the same decisions always give the same assignment. The People tile shows who
+does what, one row per job (6 farmers, 2 woodcutters, 2 idle at the start; §14).
 
 ### Growth
 
@@ -151,7 +151,8 @@ A realm with no one left has fallen, and the run is over.
 - **Notice:** from the first frame the realm is fallen (also right after a
   load or offline catch-up), a notice under the stores bar says "Hearthmoor
   has fallen." with a **Start a new realm** button (§11). Petitions,
-  Commands and Goals are locked and dimmed; the Chronicle stays readable.
+  Buildings, the build queue and Goals are locked and dimmed; People and the
+  Chronicle stay readable.
 
 ## 5. Buildings
 
@@ -206,7 +207,7 @@ when the level is built.
   either runs out or the tools store is full. Like a Mill, it works only with
   ore and wood that exist (the store plus what is dug and cut that second), and
   with the tools store full it makes just the tools that wear out.
-- The People panel shows, under the People line, how many workers have tools
+- The People tile shows, under the jobs, how many workers have tools
   ("12 of 30 workers have tools"): the whole tools in store, up to the workers
   (Tavern keepers are not counted).
 
@@ -377,7 +378,7 @@ a petition.
 - A queued or unfinished order can be cancelled; any goods already taken come back, up to the cap.
 - Orders and cancels are written to the Chronicle.
 
-The Commands panel lists every building with its cost. One that can't be
+The Buildings tile (§14) gives every building its order controls and cost. One that can't be
 ordered is greyed with the reason ("Needs: a Mine", "Queue full", "Costs more than a cap").
 
 ## 10. Goals
@@ -499,39 +500,57 @@ doesn't scroll (on any window 480 px tall or more); long lists scroll inside
 their panels. Nothing ever scrolls sideways, from phone width (320 px) to
 desktop. The parts below are listed in reading and keyboard order.
 
-There are three areas under the stores bar, each scrolling inside itself:
-**Your decisions**; **the village** (the banner, Goals and the village at
-work, one scroll); and the **Chronicle**.
+The screen reads like a dashboard: each part is a tile with a fixed size and
+place, and only lists scroll inside their tile. The aim is easy reading, so
+every tile keeps one thing per row rather than packing more in.
 
-- **Wide (1000 px and up):** the three areas side by side. The village
-  column is never narrower than the banner at × 1. At most 1600 px wide,
-  centred.
-- **Medium (700 to 999 px):** Your decisions on the left; the village over
-  the Chronicle on the right, half the height each.
+There are three areas under the stores bar: **Your decisions** (Petitions and
+Buildings); **the village** (People, Goals and the build queue); and the
+**Chronicle**.
+
+- **Wide (1000 px and up, 700 px tall and up):** a dashboard, at most 1600 px
+  wide and centred.
+  Your decisions fill the left column, Petitions over Buildings; People over
+  Goals fill the middle; the build queue runs under both, its five slots in
+  one row; the Chronicle fills the right column. Keyboard and reading order
+  go area by area: Petitions, Buildings, People, Goals, the queue, the
+  Chronicle.
+- **Medium (700 to 999 px, or wider but under 700 px tall):** Your decisions on the left; the village over
+  the Chronicle on the right, half the height each. The village scrolls as
+  one.
 - **Phone (under 700 px):** a tab bar under the stores bar (**Build**,
   **Realm**, **Chronicle**; Build first) picks the area shown with the full
   height. The Build tab shows how many petitions wait ("Build 3"), from any
-  tab. Under 345 px the banner shrinks to fit its column.
+  tab.
 - **Density:** tight spacing; Goals fold to the "Next:" line and start
   folded, so the next goal is always in view. Buttons are at least 44 px on
   touch screens.
 
-1. **Stores bar:** the realm's name, the year, each good with its cap and
-   rate, people with housing, mood with its band and reasons (§7), and the
-   **New game** button. It is always on screen.
+1. **Stores bar:** the realm's name, the year, people with housing and mood
+   with its band and reasons (§7) on one row; each good with its cap and rate
+   on the next; and the **New game** button. It is always on screen.
 2. **Notices:** the New game question and the fallen realm (§4). They float
    over the screen just under the stores bar, so they never push it down.
-3. **Village banner:** the pixel picture of the realm (§15). It has no
-   controls.
-4. **Your decisions:** what needs the lord. A card per open petition, in
-   the order they opened (see *A steady screen*), with Grant and Refuse;
-   then the Commands list (§9).
-5. **The village at work:** what needs no answer. The People and tools lines
-   (§4), what people are building on their own (§6: "People are building on
-   their own: House, Farm."), and the build queue (each site's progress, who
-   asked for it and Cancel).
+3. **Petitions:** what needs the lord's answer. A card per open petition, in
+   the order they opened (see *A steady screen*), with Grant and Refuse.
+   Petitions open only while the player is playing (§11), so the tile is
+   often empty: "No petitions."
+4. **Buildings:** one row per building, in the order of the building list
+   (§5), always in the same place: its sprite (§15), name and how many stand
+   (the Storehouse: its level), what it gives or employs ("Room for 15
+   people", "6 of 6 farmers"), and its command (§9): how many to build
+   (− ×1 +) and a Build or Upgrade button with the cost on one line. A
+   building whose requirement isn't met is dimmed and its button says what it
+   needs, so it's never told by colour alone.
+5. **People:** one row per job, every job always shown, zeros included
+   (farmers, millers, woodcutters, miners, smiths, Tavern keepers, builders,
+   idle); then the tools line (§5) and what people are building on their own
+   (§6: "People are building on their own: House, Farm."), each on its own
+   row.
 6. **Goals** (§10).
-7. **Chronicle** pane (§13).
+7. **Build queue:** a slot per site (§6), each with its progress, who asked
+   for it and Cancel.
+8. **Chronicle** pane (§13).
 
 Every action works by keyboard, and nothing (urgency, mood, a greyed command)
 is shown by colour alone.
@@ -552,9 +571,14 @@ player's pointer or focus.
   leave, the gaps close up.
 - Lines cut short on screen keep their full text as a tooltip; on a phone
   the mood line gets two rows instead.
-- The build queue keeps a row for each of its 5 slots; a free slot says so.
+- The build queue keeps a slot for each of its 5 sites; a free slot says so.
+- Petitions keep a fixed-height tile whether or not any are open, so
+  Buildings never moves when one opens.
+- A building's row never changes size: on the dashboard its button is a
+  fixed width, wide enough for the longest order; in narrower columns it
+  fills the row under the name, two lines high.
 - A command's button keeps one size whatever it says.
-- The People and tools lines reserve two rows.
+- The People tile keeps a row for every job.
 
 ## 15. Art
 
@@ -575,20 +599,14 @@ player's pointer or focus.
   `npm run sprites` writes the PNGs to `src/art/sprites/`, and a test checks
   the files still match their grids, the palette and the rules above.
 
-### Village banner
+### Where sprites show
 
-- A strip of ground tiles 20 tiles wide and 5 high (320 × 80 px), drawn by the
-  UI from the realm and its seed; the core knows nothing of it.
-- One building sprite per building, left to right and row by row, in the top 4 rows (80 tiles). The realm keeps counts, not a building history, so they go in the order of the building list (§5): Houses, Farms, Woodcutter's camps, Mills, Mines, Blacksmiths, Taverns, then the one Storehouse (whatever its level). A building site sprite stands at the next spot while a site is being
-  worked. Trees fill some empty tiles, placed from the seed (about 3 in 10, one roll per tile, so a tree stays put as the village grows).
-- The bottom row is the road: one villager sprite per 10 people, or part of 10, stands on it, left to right, at most 20.
-- When the buildings and a site need more than 80 tiles, the last tile shows "+N more" and the site, if any, takes the tile before it.
-- The same realm always draws the same banner.
-- It scales by the largest whole number that fits the column (at least × 1),
-  with nearest-neighbour scaling so pixels stay sharp.
-- It has a text description for screen readers ("Hearthmoor: 3 Houses, 2
-  Farms, 1 Woodcutter's camp, a site going up, 10 people"), and the game is
-  fully playable without it.
+- Each building's sprite stands at the start of its row in the Buildings tile
+  (§14), scaled × 2 with nearest-neighbour scaling so the pixels stay sharp.
+  It is decoration: the row's text names the building.
+- The village picture (a banner of ground, trees, a road and one sprite per
+  building) is gone: it couldn't show a true count at a glance. The ground,
+  tree, villager and building site sprites stay in the set for later use.
 
 ## 16. Untested numbers
 
@@ -613,8 +631,7 @@ it.
 
 ## 18. Tech
 
-- Vite + TypeScript, plain DOM. The village banner is the one canvas, drawn
-  by the UI; no game engine.
+- Vite + TypeScript, plain DOM; no game engine.
 - Simulation separate from UI: a pure `tick(realm, dt)` in `src/core/**`, so
   balance can be tested and time away simulated without rendering. RNG only
   through `src/core/rng.ts`.
@@ -641,7 +658,7 @@ After the playable build, ordered by how much they add to the endless loop:
    (farming, building, civic), such as better Houses that hold more people.
 2. **Citizen tiers.** Peasants → artisans → scholars, each needing more goods
    and unlocking better jobs and new petitions.
-3. **Walking villagers** in the banner.
+3. **A village picture** again, once it can show the true counts, with walking villagers.
 4. **The parked systems** (§20), each decided and redesigned here first.
 
 ### Future upgrades (not planned)

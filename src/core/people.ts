@@ -258,7 +258,8 @@ export function sortJobs(realm: Realm, building: boolean): Realm {
   };
 }
 
-const JOB_WORDS: Record<Job, [string, string]> = {
+/** Each job's name, one and many (§4). */
+export const JOB_WORDS: Record<Job, [string, string]> = {
   farmer: ['farmer', 'farmers'],
   miller: ['miller', 'millers'],
   woodcutter: ['woodcutter', 'woodcutters'],
@@ -276,6 +277,23 @@ export function peopleLine(realm: Realm): string {
   if (realm.idle > 0) parts.push(`${realm.idle} idle`);
   return parts.length > 0 ? parts.join(', ') : 'No one';
 }
+
+/**
+ * The People tile's rows (§14): every job in the order of §4, zeros included, then the idle, so
+ * each row keeps its place as people change jobs.
+ */
+export function jobRows(realm: Realm): { name: string; count: number }[] {
+  return JOB_ROW_NAMES.map((name, i) => ({
+    name,
+    count: i < JOBS.length ? realm.jobs[JOBS[i]!] : realm.idle,
+  }));
+}
+
+/** The People tile's row names, in jobRows() order: "Farmers" … "Tavern keepers", "Builders", "Idle". */
+export const JOB_ROW_NAMES: readonly string[] = [
+  ...JOBS.map((j) => JOB_WORDS[j][1].charAt(0).toUpperCase() + JOB_WORDS[j][1].slice(1)),
+  'Idle',
+];
 
 /** Food the realm eats per second, in food units (§3). */
 export function foodNeeded(realm: Realm): number {

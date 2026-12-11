@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CONSTRUCTIONS } from '../core/realm.ts';
 import { PALETTE, SPRITE_NAMES, TILE, encodeSprite, spritePixels } from './sprites.ts';
 
 /** The committed PNGs, as data URLs. */
@@ -88,6 +89,10 @@ const hex = (px: Uint8Array, i: number) =>
   '#' + [...px.subarray(i, i + 3)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 describe('sprite set (design §15)', () => {
+  it('has a sprite for every row of the Buildings tile (§14)', () => {
+    for (const c of CONSTRUCTIONS) expect(SPRITE_NAMES).toContain(c);
+  });
+
   it('has a sprite for everything the village shows, and nothing else', () => {
     expect([...SPRITE_NAMES].sort()).toEqual(
       [

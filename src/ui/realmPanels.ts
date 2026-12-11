@@ -5,6 +5,7 @@ import {
   QUEUE_MAX,
   RESOURCES,
   atMax,
+  buildingDetail,
   built,
   orderBlock,
   cancelOrder,
@@ -16,7 +17,8 @@ import {
   orderCost,
   orderWork,
   PETITIONABLE,
-  peopleLine,
+  JOB_ROW_NAMES,
+  jobRows,
   toolsLine,
   population,
   queueView,
@@ -34,6 +36,7 @@ import {
 import { button, el, panel, setEnabled, setLabel, setText } from './dom.ts';
 import { mountGoalsPanel } from './goalsPanel.ts';
 import type { Layout } from './layout.ts';
+import { spriteUrl } from './sprites.ts';
 
 /** Applies a player action: the caller swaps in the returned realm and redraws. */
 export type Act = (change: (realm: Realm) => Realm) => void;
@@ -44,6 +47,14 @@ export type Act = (change: (realm: Realm) => Realm) => void;
  */
 function keepFocus(gone: HTMLElement, to: HTMLElement): void {
   if (gone.contains(document.activeElement)) to.focus();
+}
+
+/** Puts `status` beside the tile's heading. */
+function withStatus(tile: HTMLElement, status: HTMLElement): void {
+  const heading = tile.firstElementChild!;
+  const head = el('div', 'panel-head');
+  heading.replaceWith(head);
+  head.append(heading, status);
 }
 
 /** A line cut short on screen keeps its whole text as a tooltip. */
@@ -80,19 +91,20 @@ const ASKED_BY: Record<Requester, string> = {
   people: 'the people',
 };
 
-/** One build-list row; buildings (not levels) also pick how many to build at once. */
+/** One Buildings row: the building and its command; buildings (not levels) also pick how many to build at once. */
 interface BuildRow {
   c: Construction;
   li: HTMLLIElement;
   label: HTMLSpanElement;
+  detail: HTMLSpanElement;
   btn: HTMLButtonElement;
   count: number;
   picker: { less: HTMLButtonElement; shown: HTMLSpanElement; more: HTMLButtonElement } | null;
 }
 
 /**
- * Builds the stores bar (name, year, stores, people, mood), the Petitions and
- * Commands panel and the Goals panel inside `layout` once (docs/design.md §14),
+ * Builds the stores bar (name, year, stores, people, mood) and the Petitions,
+ * Buildings, People, Goals and build queue tiles inside `layout` once (docs/design.md §14),
  * and returns the function that refreshes them from a realm. Controls are
  * created once and kept, so keyboard focus survives the per-frame redraw.
  */
@@ -115,27 +127,50 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   const census = el('p', 'census');
   // Mood with its band and reasons, in words (§7).
   const mood = el('p', 'mood');
-  layout.status.append(title, subtitle, storeList, census, mood);
+  // Two rows (§14): the realm, its people and mood; then its stores.
+  const realmRow = el('div', 'status-row');
+  realmRow.append(title, subtitle, census, mood);
+  const storesRow = el('div', 'status-row');
+  storesRow.append(storeList);
+  layout.status.append(realmRow, storesRow);
 
-  // Two panels (§14): the lord's decisions (petitions and Commands), and the village at work
-  // (who does what, what people build on their own and the build queue), which needs no answer.
-  const actions = panel('Your decisions');
-  actions.classList.add('actions-panel');
-  const work = panel('The village at work');
-  work.classList.add('work-panel');
-  // People choose their own work (§4): the lines show who does what, with no controls.
-  const peopleText = el('p', 'people-line');
+  // The tiles (§14): Petitions and Buildings are the lord's decisions; People and the build queue
+  // show the village at work, which needs no answer.
+  const petitionsPanel = panel('Petitions');
+  const buildingsPanel = panel('Buildings');
+  const peoplePanel = panel('People');
+  const queuePanel = panel('Build queue');
+  // People choose their own work (§4): a row per job, every job always shown, with no controls.
+  const jobList = el('ul', 'rows jobs');
+  jobList.setAttribute('role', 'list');
+  const jobItems = JOB_ROW_NAMES.map((name) => {
+    const count = el('span', 'count');
+    const li = el('li');
+    li.append(el('span', 'label', name), count);
+    jobList.append(li);
+    return count;
+  });
   const toolsText = el('p', 'people-line');
   // People build their basic needs themselves (§6); everything else waits for the lord.
   const ownSites = el('p', 'own-sites');
-  work.append(peopleText, toolsText, ownSites);
+  peoplePanel.append(jobList, toolsText, ownSites);
 
-  const buildList = el('ul', 'rows');
+  const buildList = el('ul', 'rows building-list');
+  buildList.setAttribute('role', 'list');
   const buildRows = CONSTRUCTIONS.map((c) => {
     const label = el('span', 'label');
+    const detail = el('span', 'detail');
     const btn = button('', () => act((r) => order(r, c, row.count)));
     btn.classList.add('order');
-    const row: BuildRow = { c, li: el('li'), label, btn, count: 1, picker: null };
+    const row: BuildRow = { c, li: el('li'), label, detail, btn, count: 1, picker: null };
+    // The sprite is decoration: the row's text names the building (§15).
+    const sprite = el('img', 'sprite');
+    sprite.src = spriteUrl(c);
+    sprite.alt = '';
+    sprite.width = 32;
+    sprite.height = 32;
+    const info = el('span', 'info');
+    info.append(label, detail);
     const controls = el('span', 'controls');
     if (CONSTRUCTION_INFO[c].max > 1 && !CONSTRUCTION_INFO[c].levelled) {
       const { name } = CONSTRUCTION_INFO[c];
@@ -148,7 +183,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
       controls.append(less, shown, more);
     }
     controls.append(row.btn);
-    row.li.append(label, controls);
+    row.li.append(sprite, info, controls);
     buildList.append(row.li);
     return row;
   });
@@ -199,7 +234,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     card.urgency.max = 1;
     card.urgency.setAttribute('aria-hidden', 'true');
     const urgency = el('p', 'urgency');
-    urgency.append(card.urgency, card.urgencyText);
+    urgency.append(card.urgencyText, card.urgency);
     const controls = el('span', 'controls');
     controls.append(card.grant, card.refuse);
     card.li.append(card.title, card.asks, urgency, card.cost, card.gives, card.blocked, controls);
@@ -207,16 +242,16 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     petitionList.append(card.li);
     return card;
   });
-  actions.append(
-    el('h3', undefined, 'Petitions'),
-    petitionStatus,
-    petitionList,
-    el('h3', undefined, 'Commands'),
-    buildList,
-  );
-  work.append(el('h3', undefined, 'Build queue'), queueStatus, queueList);
-  layout.actions.append(actions);
-  layout.work.append(work);
+  // Each status line sits beside its tile's heading, so it takes no row of its own.
+  withStatus(petitionsPanel, petitionStatus);
+  withStatus(queuePanel, queueStatus);
+  petitionsPanel.append(petitionList);
+  buildingsPanel.append(buildList);
+  queuePanel.append(queueList);
+  layout.petitions.append(petitionsPanel);
+  layout.buildings.append(buildingsPanel);
+  layout.people.append(peoplePanel);
+  layout.queue.append(queuePanel);
   const renderGoals = mountGoalsPanel(layout.goals);
 
   return (realm) => {
@@ -249,9 +284,8 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     setText(mood, moodLine(realm));
     // The line is cut to one row on screen so the bar keeps its height; the full text is its title.
     fullText(mood);
-    setText(peopleText, peopleLine(realm));
+    jobRows(realm).forEach(({ count }, i) => setText(jobItems[i]!, String(count).padStart(4)));
     setText(toolsText, toolsLine(realm));
-    fullText(peopleText);
     fullText(toolsText);
 
     const asked = petitionView(realm);
@@ -303,25 +337,34 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     });
 
     for (const row of buildRows) {
-      const { c, li, label, btn, count } = row;
+      const { c, li, label, detail, btn, count } = row;
       const { name, levelled } = CONSTRUCTION_INFO[c];
       const have = built(realm, c);
-      setText(label, levelled ? `${name} level ${have}` : `${name} ${have}`);
+      setText(label, levelled ? `${name} level ${have}` : `${name}  ${have}`);
+      setText(detail, buildingDetail(realm, c));
       const needs = unmetNeeds(realm, c);
       // A building already at its max stays built even if its requirement is lost (§5).
       const locked = needs.length > 0 && !atMax(realm, c);
       li.classList.toggle('locked', locked);
       const done = have >= CONSTRUCTION_INFO[c].max;
       const block = orderBlock(realm, c, count);
-      const price = `${formatCost(orderCost(realm, c, count))}; ${orderWork(realm, c, count)} work`;
+      const price = `${formatCost(orderCost(realm, c, count))}, ${orderWork(realm, c, count)} work`;
+      const next = have + queued(realm, c) + 1;
       if (atMax(realm, c)) setText(btn, !done ? 'Queued' : levelled ? 'Top level' : 'Built');
       else if (locked) setText(btn, `Needs: ${needs.map(needText).join(', ')}`);
       // Greyed with the reason (§9): queue full, cost over a cap, too many for its limit.
       else if (block) setText(btn, block);
-      else if (levelled) setText(btn, `Upgrade to level ${have + queued(realm, c) + 1} (${price})`);
-      else if (row.picker) setText(btn, `Build ${count} (${price})`);
-      else setText(btn, `Build (${price})`);
-      setLabel(btn, `${name}: ${btn.textContent}`);
+      else if (levelled) setText(btn, `Upgrade · ${price}`);
+      else if (row.picker) setText(btn, `Build ${count} · ${price}`);
+      else setText(btn, `Build · ${price}`);
+      // The button keeps one width (§14): cut short on screen, its full text a tooltip.
+      fullText(btn);
+      setLabel(
+        btn,
+        levelled && !atMax(realm, c) && !locked && !block
+          ? `${name}: Upgrade to level ${next} · ${price}`
+          : `${name}: ${btn.textContent}`,
+      );
       setEnabled(btn, block === null);
       if (row.picker) {
         setText(row.picker.shown, `×${count}`);
@@ -361,13 +404,14 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
         o.secondsLeft === null || !Number.isFinite(o.secondsLeft)
           ? 'waiting'
           : `${Math.ceil(o.secondsLeft)} s left`;
-      // A site waits for its cost before work starts (§6).
+      // What matters most comes first, so a slot cut short still shows it. A site waits for its
+      // cost before work starts (§6).
       const who = `asked for by ${ASKED_BY[o.by]}`;
       setText(
         label,
         o.waitsFor !== null
-          ? `${o.label}, ${who}: waits for ${o.waitsFor}`
-          : `${o.label}, ${who}: ${Math.floor(o.done)} / ${o.work} work, ${left}`,
+          ? `${o.label}: waits for ${o.waitsFor}, ${who}`
+          : `${o.label}: ${Math.floor(o.done)} / ${o.work} work, ${left}, ${who}`,
       );
       fullText(label);
       if (progress.max !== o.work) progress.max = o.work;
