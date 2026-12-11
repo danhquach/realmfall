@@ -251,8 +251,11 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     fullText(mood);
     setText(peopleText, peopleLine(realm));
     setText(toolsText, toolsLine(realm));
+    fullText(peopleText);
+    fullText(toolsText);
 
     const asked = petitionView(realm);
+    layout.setWaiting(asked.length);
     setText(petitionStatus, asked.length === 0 ? 'No petitions.' : `${asked.length} open.`);
     // A card keeps its petition until it closes and a new petition takes the first free card, so
     // a Grant or Refuse button never swaps petitions under the pointer (§14). A closed card in
@@ -268,6 +271,12 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
         const free = petitionCards.find((c) => c.building === null);
         if (free) free.building = p.building;
       }
+    // Gaps left by closed cards close up while the player isn't pointing at or focused in the
+    // list, so the cards move only when no one is about to press one.
+    if (!petitionList.matches(':hover, :focus-within')) {
+      const open = petitionCards.map((c) => c.building).filter((b) => b !== null);
+      petitionCards.forEach((c, i) => (c.building = open[i] ?? null));
+    }
     const lastUsed = petitionCards.findLastIndex((c) => c.building !== null);
     petitionCards.forEach((card, i) => {
       const p = card.building ? byBuilding.get(card.building) : undefined;
