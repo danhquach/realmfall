@@ -47,6 +47,9 @@ function row(realm: Realm, year: number): YearRow {
  * jobs (§4) and build their own Houses, Farms and camps (§6); the scripted
  * player orders the next Storehouse level when a store is nearly capped and
  * none is queued, so the queue never clogs.
+ *
+ * TODO(#116 Sim policies): answer petitions by a named policy (grant all, refuse all, ...), §8;
+ * until then every petition waits, as an ignored one does.
  */
 export function decide(realm: Realm): Realm {
   const caps = storeCaps(realm);

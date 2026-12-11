@@ -7,6 +7,7 @@ import {
 } from '../core/realm.ts';
 
 const KIND_NAMES: Record<ChronicleKind, string> = {
+  petitions: 'Petitions',
   events: 'Events',
   buildings: 'Buildings',
   away: 'Away',

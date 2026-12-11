@@ -5,7 +5,9 @@ import {
   RESOURCES,
   cancelOrder,
   createRealm,
+  grant,
   order,
+  petitionView,
   population,
   QUEUE_MAX,
   queueView,
@@ -13,6 +15,7 @@ import {
   tick,
   type Realm,
 } from './realm.ts';
+import { PETITION, YEAR_SECONDS } from './realm.ts';
 import { SAVE_LIMITS, SAVE_VERSION, parse, parseSave, serialize } from './save.ts';
 
 /**
@@ -73,7 +76,13 @@ describe('save round trip', () => {
     expect(realm.milestones).toContain('storehouse');
     expect(realm.buildings).toMatchObject({ house: 40, farm: 2, camp: 1 });
     expect(realm.queue.map((o) => o.building)).toEqual(['house', 'farm', 'camp']);
-    expect(realm.queue[0]).toMatchObject({ started: true, waiting: false });
+    expect(realm.queue[0]).toMatchObject({
+      started: true,
+      waiting: false,
+      by: 'command',
+      share: 0,
+      lift: 0,
+    });
     expect(realm.queue[0]!.done).toBeGreaterThan(0);
     expect(realm.queue[1]).toMatchObject({ started: false, done: 0 });
     expect(parse(serialize(realm))).toEqual(realm);
@@ -115,7 +124,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(9);
+    expect(SAVE_VERSION).toBe(10);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -375,6 +384,9 @@ describe('parse rejects bad saves', () => {
           done: 0,
           started: true,
           waiting: false,
+          by: 'command',
+          share: 0,
+          lift: 0,
         },
       ],
     ],
@@ -389,6 +401,9 @@ describe('parse rejects bad saves', () => {
           done: 0,
           started: true,
           waiting: false,
+          by: 'command',
+          share: 0,
+          lift: 0,
         },
       ],
     ],
@@ -403,6 +418,9 @@ describe('parse rejects bad saves', () => {
           done: 0,
           started: true,
           waiting: false,
+          by: 'command',
+          share: 0,
+          lift: 0,
         },
       ],
     ],
@@ -417,6 +435,9 @@ describe('parse rejects bad saves', () => {
           done: 0,
           started: true,
           waiting: false,
+          by: 'command',
+          share: 0,
+          lift: 0,
         },
       ],
     ],
@@ -431,12 +452,28 @@ describe('parse rejects bad saves', () => {
           done: 0,
           started: true,
           waiting: false,
+          by: 'command',
+          share: 0,
+          lift: 0,
         },
       ],
     ],
     [
       'queue',
-      [{ building: 'house', count: 1, cost: {}, work: 0, done: 0, started: true, waiting: false }],
+      [
+        {
+          building: 'house',
+          count: 1,
+          cost: {},
+          work: 0,
+          done: 0,
+          started: true,
+          waiting: false,
+          by: 'command',
+          share: 0,
+          lift: 0,
+        },
+      ],
     ],
     [
       'queue',
@@ -449,6 +486,9 @@ describe('parse rejects bad saves', () => {
           done: 0,
           started: true,
           waiting: false,
+          by: 'command',
+          share: 0,
+          lift: 0,
         },
       ],
     ],
@@ -463,6 +503,9 @@ describe('parse rejects bad saves', () => {
           done: 0,
           started: true,
           waiting: false,
+          by: 'command',
+          share: 0,
+          lift: 0,
         },
       ],
     ], // Infinity reads back as null
@@ -477,6 +520,9 @@ describe('parse rejects bad saves', () => {
           done: 0,
           started: true,
           waiting: false,
+          by: 'command',
+          share: 0,
+          lift: 0,
         },
       ],
     ],
@@ -491,6 +537,9 @@ describe('parse rejects bad saves', () => {
           done: -1,
           started: true,
           waiting: false,
+          by: 'command',
+          share: 0,
+          lift: 0,
         },
       ],
     ],
@@ -505,6 +554,9 @@ describe('parse rejects bad saves', () => {
           done: 21,
           started: true,
           waiting: false,
+          by: 'command',
+          share: 0,
+          lift: 0,
         },
       ],
     ], // more done than needed
@@ -560,7 +612,17 @@ describe('building sites in a save (§6)', () => {
   });
 
   it('rejects a started level with a lower level of it queued ahead', () => {
-    const level = { building: 'storehouse', count: 1, cost: {}, work: 30, done: 0, waiting: false };
+    const level = {
+      building: 'storehouse',
+      count: 1,
+      cost: {},
+      work: 30,
+      done: 0,
+      waiting: false,
+      by: 'command',
+      share: 0,
+      lift: 0,
+    };
     const save = saved();
     save.realm.queue = [
       { ...level, started: false },
@@ -577,8 +639,14 @@ describe('building sites in a save (§6)', () => {
   it('keeps a waiting site waiting, so its line is not written twice', () => {
     const save = saved();
     const queue = save.realm.queue as Record<string, unknown>[];
-    queue[1] = { ...queue[1], waiting: true };
-    expect(parse(JSON.stringify(save))!.queue[1]).toMatchObject({ started: false, waiting: true });
+    queue[1] = { ...queue[1], waiting: true, by: 'command', share: 0, lift: 0 };
+    expect(parse(JSON.stringify(save))!.queue[1]).toMatchObject({
+      started: false,
+      waiting: true,
+      by: 'command',
+      share: 0,
+      lift: 0,
+    });
   });
 });
 
@@ -604,6 +672,9 @@ describe('construction queue in a save', () => {
     done: 0,
     started: true,
     waiting: false,
+    by: 'command',
+    share: 0,
+    lift: 0,
   };
 
   it('keeps Storehouse level plus queued levels within the save limit', () => {
@@ -622,6 +693,9 @@ describe('construction queue in a save', () => {
       done: 20,
       started: true,
       waiting: false,
+      by: 'command',
+      share: 0,
+      lift: 0,
     };
     expect(parse(withQueue({ queue: [free] }))!.queue).toEqual([free]);
   });
@@ -629,7 +703,8 @@ describe('construction queue in a save', () => {
   it('does not copy __proto__ or unknown keys from an order or its cost', () => {
     const order = JSON.parse(
       '{"__proto__":{"polluted":true},"extra":1,"building":"house","count":1,' +
-        '"cost":{"__proto__":{"polluted":true},"wood":25,"stone":3},"work":20,"done":5,"started":true,"waiting":false}',
+        '"cost":{"__proto__":{"polluted":true},"wood":25,"stone":3},"work":20,"done":5,"started":true,"waiting":false,' +
+        '"by":"command","share":0,"lift":0}',
     );
     const loaded = parse(withQueue({ queue: [order] }))!;
     expect(loaded.queue).toEqual([
@@ -641,6 +716,9 @@ describe('construction queue in a save', () => {
         done: 5,
         started: true,
         waiting: false,
+        by: 'command',
+        share: 0,
+        lift: 0,
       },
     ]);
     expect(Object.getPrototypeOf(loaded.queue[0])).toBe(Object.prototype);
@@ -657,6 +735,9 @@ describe('construction queue in a save', () => {
       done: 0,
       started: true,
       waiting: false,
+      by: 'command',
+      share: 0,
+      lift: 0,
     };
     const realm = parse(withQueue({ queue: [huge] }))!;
     const cancelled = cancelOrder(realm, 0);
@@ -673,6 +754,9 @@ describe('construction queue in a save', () => {
       done: 0,
       started: true,
       waiting: false,
+      by: 'command',
+      share: 0,
+      lift: 0,
     };
     const realm = parse(withQueue({ queue: [tiny] }))!;
     expect(realm.queue).toEqual([tiny]);
@@ -688,6 +772,9 @@ describe('construction queue in a save', () => {
       done: 0,
       started: false,
       waiting: false,
+      by: 'command',
+      share: 0,
+      lift: 0,
     };
     const realm = parse(withQueue({ queue: Array(QUEUE_MAX).fill(big) }))!;
     const view = queueView({ ...realm, jobs: { ...realm.jobs, builder: 1 } });
@@ -704,6 +791,9 @@ describe('construction queue in a save', () => {
       done: 0,
       started: false,
       waiting: false,
+      by: 'command',
+      share: 0,
+      lift: 0,
     };
     const save = saved();
     Object.assign(save.realm, {
@@ -737,6 +827,9 @@ describe('levels and build counts in a save', () => {
     done: 0,
     started: true,
     waiting: false,
+    by: 'command',
+    share: 0,
+    lift: 0,
     ...fields,
   });
   const withQueue = (queue: unknown[], buildings: Record<string, unknown> = {}) => {
@@ -760,6 +853,9 @@ describe('levels and build counts in a save', () => {
           done: 10,
           started: true,
           waiting: false,
+          by: 'command',
+          share: 0,
+          lift: 0,
         },
       ],
     };
@@ -993,5 +1089,250 @@ describe('late game', () => {
     expect(old).not.toBeNull();
     const later = advance(old, 8 * 60 * 60).realm;
     expect(parse(serialize(later))).toEqual(later);
+  });
+});
+
+describe('petitions in a save (§8)', () => {
+  /** A played realm with one open petition, a granted petition's site in the queue, a cool-off and a store at its cap. */
+  function petitioned(): Realm {
+    const base = played();
+    const asked = { building: 'storehouse' as const, backers: 3, timer: 2 };
+    const open: Realm = {
+      ...base,
+      petitions: [asked],
+      stores: { ...base.stores, wood: 150 },
+      atCap: { ...base.atCap, wood: 5 },
+    };
+    // A site from a granted petition sits in the queue; the open petition is another one asked later.
+    const sited = grant(open, 'storehouse');
+    return {
+      ...sited,
+      petitions: [asked],
+      refusedUntil: { ...sited.refusedUntil, house: sited.time + 17.5 },
+    };
+  }
+
+  /** The save of petitioned() with `fields` of its realm replaced. */
+  const withFields = (fields: Record<string, unknown>) => {
+    const save = saved(petitioned());
+    Object.assign(save.realm, fields);
+    return JSON.stringify(save);
+  };
+  const people = population(petitioned());
+  const open = { building: 'storehouse', backers: 3, timer: 2 };
+  const site = () => saved(petitioned()).realm.queue as Record<string, unknown>[];
+
+  it("restores petitions, the cool-offs, the at-cap counts and a granted petition's site exactly", () => {
+    const realm = petitioned();
+    expect(realm.petitions).toHaveLength(1);
+    expect(realm.queue.some((o) => o.by === 'petition' && o.lift > 0 && o.share > 0)).toBe(true);
+    expect(realm.refusedUntil.house).toBeGreaterThan(0);
+    expect(parse(serialize(realm))).toEqual(realm);
+  });
+
+  it('plays on the same after a load', () => {
+    const realm = petitioned();
+    expect(advance(parse(serialize(realm))!, 30)).toEqual(advance(realm, 30));
+  });
+
+  it.each([
+    [['petitions']],
+    [['refusedUntil']],
+    [['atCap']],
+    [['refusedUntil', 'house']],
+    [['refusedUntil', 'storehouse']],
+    [['atCap', 'wood']],
+    [['petitions', 0, 'building']],
+    [['petitions', 0, 'backers']],
+    [['petitions', 0, 'timer']],
+  ])('rejects a save without %j', (path) => {
+    const save = saved(petitioned());
+    let at: Record<string | number, unknown> = save.realm;
+    for (const k of path.slice(0, -1)) at = at[k] as Record<string | number, unknown>;
+    delete at[path.at(-1)!];
+    expect(parse(JSON.stringify(save))).toBeNull();
+  });
+
+  it.each(['by', 'share', 'lift'])('rejects a site without its %s', (key) => {
+    const save = saved(petitioned());
+    delete (save.realm.queue as Record<string, unknown>[])[0]![key];
+    expect(parse(JSON.stringify(save))).toBeNull();
+  });
+
+  it.each([
+    ['a string', 'storehouse'],
+    ['an object', {}],
+    ['null', null],
+    ['a number', 1],
+    ['an entry that is a string', ['storehouse']],
+    ['an entry that is null', [null]],
+    ['an entry that is an array', [[]]],
+    ['two petitions for one building', [open, open]],
+    ['a building that has no petition yet', [{ ...open, building: 'house' }]],
+    ['an unknown building', [{ ...open, building: 'castle' }]],
+    ['__proto__ for a building', [{ ...open, building: '__proto__' }]],
+    ['toString for a building', [{ ...open, building: 'toString' }]],
+    ['no backers', [{ ...open, backers: 0 }]],
+    ['negative backers', [{ ...open, backers: -1 }]],
+    ['fractional backers', [{ ...open, backers: 1.5 }]],
+    ['string backers', [{ ...open, backers: '3' }]],
+    ['null backers', [{ ...open, backers: null }]],
+    ['more backers than any realm holds', [{ ...open, backers: 1e301 }]],
+    ['a negative timer', [{ ...open, timer: -1 }]],
+    ['a timer of a whole backer step', [{ ...open, timer: PETITION.backerEvery }]],
+    ['a fractional timer', [{ ...open, timer: 1.5 }]],
+    ['a string timer', [{ ...open, timer: '1' }]],
+    ['a flood of petitions', Array.from({ length: 10_000 }, () => open)],
+  ])('rejects petitions that are %s', (_, petitions) => {
+    expect(parse(withFields({ petitions }))).toBeNull();
+  });
+
+  it('accepts every backer in the realm, and more, which the next second trims', () => {
+    // People can leave between two once-a-second checks, so a save can hold more backers than people.
+    const all = parse(withFields({ petitions: [{ ...open, backers: people }] }))!;
+    expect(all.petitions[0]!.backers).toBe(people);
+    const over = parse(withFields({ petitions: [{ ...open, backers: people + 5 }] }))!;
+    expect(petitionView(over)[0]!.backers).toBe(people);
+    const later = advance(over, 1).realm;
+    expect(later.petitions[0]!.backers).toBeLessThanOrEqual(population(later));
+  });
+
+  it('does not copy __proto__ or unknown keys from a petition', () => {
+    const entry = JSON.parse(
+      '{"__proto__":{"polluted":true},"extra":1,"building":"storehouse","backers":3,"timer":2}',
+    );
+    const loaded = parse(withFields({ petitions: [entry] }))!;
+    expect(loaded.petitions).toEqual([open]);
+    expect(Object.getPrototypeOf(loaded.petitions[0])).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  const until = (key: string, value: unknown) => {
+    const save = saved(petitioned());
+    (save.realm.refusedUntil as Record<string, unknown>)[key] = value;
+    return JSON.stringify(save);
+  };
+
+  it.each([
+    ['negative', -1],
+    ['a string', '5'],
+    ['null', null],
+    ['an object', {}],
+    ['more than 5 years from now', 1e6],
+    ['past any real time', 1e300],
+  ])('rejects a cool-off that is %s', (_, value) => {
+    expect(parse(until('storehouse', value))).toBeNull();
+  });
+
+  it('rejects a cool-off that JSON reads as Infinity', () => {
+    const save = until('storehouse', 12345.5).replace('12345.5', '1e999');
+    expect(JSON.parse(save).realm.refusedUntil.storehouse).toBe(Infinity);
+    expect(parse(save)).toBeNull();
+  });
+
+  it('accepts a cool-off ending exactly 5 years from now, and none', () => {
+    const realm = petitioned();
+    const end = realm.time + PETITION.coolOff;
+    expect(parse(until('storehouse', end))!.refusedUntil.storehouse).toBe(end);
+    expect(parse(until('storehouse', 0))!.refusedUntil.storehouse).toBe(0);
+  });
+
+  it('rejects an unknown or __proto__ key in the cool-offs', () => {
+    for (const key of ['castle', 'constructor']) {
+      const save = saved(petitioned());
+      (save.realm.refusedUntil as Record<string, unknown>)[key] = 0;
+      expect(parse(JSON.stringify(save))).toBeNull();
+    }
+    const raw = serialize(petitioned()).replace(
+      '"refusedUntil":{',
+      '"refusedUntil":{"__proto__":{"polluted":true},',
+    );
+    expect(parse(raw)).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  const counted = (key: string, value: unknown) => {
+    const save = saved(petitioned());
+    (save.realm.atCap as Record<string, unknown>)[key] = value;
+    return JSON.stringify(save);
+  };
+
+  it.each([
+    ['negative', -1],
+    ['more than a year', YEAR_SECONDS + 1],
+    ['fractional', 2.5],
+    ['a string', '3'],
+    ['null', null],
+    ['huge', 1e300],
+  ])('rejects an at-cap count that is %s', (_, value) => {
+    expect(parse(counted('wood', value))).toBeNull();
+  });
+
+  it('accepts an at-cap count of 0 and of a whole year, and rejects a key that is not a store', () => {
+    expect(parse(counted('wood', 0))!.atCap.wood).toBe(0);
+    expect(parse(counted('wood', YEAR_SECONDS))!.atCap.wood).toBe(YEAR_SECONDS);
+    expect(parse(counted('gold', 1))).toBeNull();
+    const raw = serialize(petitioned()).replace(
+      '"atCap":{',
+      '"atCap":{"__proto__":{"polluted":true},',
+    );
+    expect(parse(raw)).toBeNull();
+  });
+
+  const siteWith = (fields: Record<string, unknown>) => {
+    const save = saved(petitioned());
+    // The site a grant queued, which sits behind the commands.
+    const queue = save.realm.queue as Record<string, unknown>[];
+    Object.assign(
+      queue.find((o) => o.by === 'petition')!,
+      fields,
+    );
+    return JSON.stringify(save);
+  };
+
+  it.each([
+    ['an unknown requester', { by: 'lord' }],
+    ['__proto__ as requester', { by: '__proto__' }],
+    ['a number as requester', { by: 1 }],
+    ['null as requester', { by: null }],
+    ['a share below 0', { share: -0.1 }],
+    ['a share above 1', { share: 1.1 }],
+    ['a string share', { share: '0.2' }],
+    ['a null share', { share: null }],
+    ['a negative lift', { lift: -1 }],
+    ['a lift above 10', { lift: 10.5 }],
+    ['a string lift', { lift: '1' }],
+    ['a lift over 10 × its share', { share: 0.1, lift: 2 }],
+    ['a petition site with no share', { share: 0, lift: 0 }],
+  ])('rejects a petition site with %s', (_, fields) => {
+    expect(parse(siteWith(fields))).toBeNull();
+  });
+
+  it.each([
+    ['a command', 'command'],
+    ['a site the people planned', 'people'],
+  ])('rejects %s that carries a share or a lift', (_, by) => {
+    expect(parse(siteWith({ by, share: 0.2, lift: 0 }))).toBeNull();
+    expect(parse(siteWith({ by, share: 0, lift: 1 }))).toBeNull();
+    expect(parse(siteWith({ by, share: 0, lift: 0 }))).not.toBeNull();
+  });
+
+  it('accepts a petition site whose lift was cut short by mood at 100', () => {
+    expect(parse(siteWith({ by: 'petition', share: 0.5, lift: 0 }))).not.toBeNull();
+    expect(parse(siteWith({ by: 'petition', share: 0.5, lift: 5 }))).not.toBeNull();
+  });
+
+  it("keeps a granted site's share and lift through a load", () => {
+    const realm = petitioned();
+    const loaded = parse(serialize(realm))!;
+    expect(loaded.queue.find((o) => o.by === 'petition')).toEqual(
+      realm.queue.find((o) => o.by === 'petition'),
+    );
+    expect(site().some((o) => o.by === 'petition')).toBe(true);
+  });
+
+  it('rejects a save of the version before petitions', () => {
+    const save = saved(petitioned());
+    expect(parse(JSON.stringify({ ...save, version: SAVE_VERSION - 1 }))).toBeNull();
   });
 });

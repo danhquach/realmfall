@@ -1,0 +1,244 @@
+/** Petitions: people ask the lord for a building while a shortage holds (docs/design.md §8). */
+import {
+  addSite,
+  atMax,
+  CONSTRUCTION_INFO,
+  needText,
+  nextLabel,
+  orderCost,
+  petitionSlot,
+  QUEUE_MAX,
+  queued,
+  unmetNeeds,
+} from './buildings.ts';
+import { chronicle } from './chronicle.ts';
+import { isFallen } from './fallen.ts';
+import {
+  type Construction,
+  CONSTRUCTIONS,
+  type Cost,
+  type Petition,
+  type Realm,
+  RESOURCES,
+  YEAR_SECONDS,
+} from './model.ts';
+import { population } from './people.ts';
+import { backerShare, PETITION, refuseCost, shiftMood } from './refusal.ts';
+import { storehouseLevel, storeCaps, withinCaps } from './stores.ts';
+
+/** When a building is petitioned for, and what it gives (§8). */
+interface PetitionRule {
+  /** True while the shortage holds (§8); checked once a second. */
+  shortage: (realm: Realm) => boolean;
+  /** What the building would give, for the petition's card. */
+  gives: (realm: Realm) => string;
+}
+
+/**
+ * The petition table of docs/design.md §8, keyed by building. A building can be
+ * petitioned for exactly when it has an entry; each later ticket that adds a
+ * building adds its rule here.
+ *
+ * TODO(#108 Mill and flour): Mill — population ≥ 20 and population − 18 × Mills ≥ 10 (§8).
+ * TODO(#109 Mine, Blacksmith and tools): Mine — population ≥ 30 or wood at its cap for a year,
+ * ore under 20 and every mine place filled; Blacksmith — a Mine stands, at least 10 workers
+ * have no tool, the tools store holds under 5 and every smith place is filled (§8).
+ * TODO(#110 Storehouse and Tavern): Tavern — mood under 50 for a whole year and the Taverns
+ * serve fewer than everyone (§8); needs a mood-under-50 year tracker like atCap.
+ */
+export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
+  storehouse: {
+    // Grain and flour don't count: spare farmers fill them anyway (§8).
+    shortage: (realm) => realm.atCap.wood >= YEAR_SECONDS || realm.atCap.ore >= YEAR_SECONDS,
+    gives: (realm) => {
+      const caps = storehouseLevel(realm.storehouse + queued(realm, 'storehouse') + 1).caps;
+      return `Raises every store's cap (wood to ${caps.wood}, ore to ${caps.ore})`;
+    },
+  },
+};
+
+/** The buildings people can petition for, in building order. */
+export const PETITIONABLE: readonly Construction[] = CONSTRUCTIONS.filter((c) => PETITION_RULES[c]);
+
+/** The open petition for `c`, if any. */
+function open(realm: Realm, c: Construction): Petition | undefined {
+  return realm.petitions.find((p) => p.building === c);
+}
+
+/** True while `c`'s shortage holds; false for a building no one petitions for. */
+function shortage(realm: Realm, c: Construction): boolean {
+  return PETITION_RULES[c]?.shortage(realm) ?? false;
+}
+
+/**
+ * Counts, for every store, the whole seconds it has sat at its cap, up to a
+ * year (§8); a store below its cap starts over. Checked once a second, also
+ * while away, since the economy is replayed in full (§11).
+ */
+function trackCaps(realm: Realm): Realm {
+  const caps = storeCaps(realm);
+  const atCap = { ...realm.atCap };
+  for (const k of RESOURCES)
+    atCap[k] = realm.stores[k] >= caps[k] ? Math.min(YEAR_SECONDS, realm.atCap[k] + 1) : 0;
+  return { ...realm, atCap };
+}
+
+/**
+ * Backers move every 4 s (§8): +1 while the shortage lasts, up to the
+ * population; −1 once it has ended, and a petition left with none is withdrawn
+ * with no mood change.
+ */
+function moveBackers(realm: Realm): Realm {
+  const people = population(realm);
+  let next = realm;
+  const petitions: Petition[] = [];
+  for (const p of realm.petitions) {
+    let backers = Math.min(p.backers, people);
+    let timer = p.timer + 1;
+    if (timer >= PETITION.backerEvery) {
+      timer -= PETITION.backerEvery;
+      backers = Math.min(people, backers + (shortage(realm, p.building) ? 1 : -1));
+    }
+    if (backers >= 1) {
+      petitions.push({ ...p, backers, timer });
+      continue;
+    }
+    const { name } = CONSTRUCTION_INFO[p.building];
+    next = chronicle(next, 'petitions', `The ${name} petition is withdrawn: no one backs it now.`);
+  }
+  return { ...next, petitions };
+}
+
+/**
+ * Opens the petitions whose shortage holds (§8): the building's requirement is
+ * met, no petition for it is open, it is not queued or being built, it is not
+ * in the cool-off after a refusal and it can still be built. It opens with
+ * ⌈10%⌉ of the population as backers, at least 1.
+ */
+function openPetitions(realm: Realm): Realm {
+  let next = realm;
+  for (const c of PETITIONABLE) {
+    if (
+      open(next, c) ||
+      queued(next, c) > 0 ||
+      next.time < next.refusedUntil[c] ||
+      atMax(next, c) ||
+      unmetNeeds(next, c).length > 0 ||
+      !shortage(next, c)
+    )
+      continue;
+    const people = population(next);
+    const backers = Math.max(1, Math.ceil(people / PETITION.openPer));
+    const petitions = [...next.petitions, { building: c, backers, timer: 0 }];
+    next = chronicle(
+      { ...next, petitions },
+      'petitions',
+      `People petition for ${nextLabel(next, c)}: ${backers} of ${people} ask for it.`,
+    );
+  }
+  return next;
+}
+
+/**
+ * The petitions' part of the once-a-second checks (§8): the at-cap counts,
+ * then backers move, then new petitions open. While `away` (§11) only the
+ * counts move: no petition opens, and open ones keep their backers.
+ */
+export function petitionsEverySecond(realm: Realm, away = false): Realm {
+  const counted = trackCaps(realm);
+  return away ? counted : openPetitions(moveBackers(counted));
+}
+
+/** Mood's target is lowered by 20 × backer share for each open petition (§7), reason "<Building> petition waiting". */
+export function petitionTerms(realm: Realm): { reason: string; value: number }[] {
+  return realm.petitions.map((p) => ({
+    reason: `${CONSTRUCTION_INFO[p.building].name} petition waiting`,
+    value: -PETITION.waitingDrop * backerShare(realm, p.backers),
+  }));
+}
+
+/** Why the open petition for `c` can't be granted now (§8, §9), or null when it can. */
+function grantBlock(realm: Realm, c: Construction): string | null {
+  if (isFallen(realm)) return 'The realm has fallen';
+  if (queued(realm, c) > 0) return `${CONSTRUCTION_INFO[c].name} is already queued`;
+  if (atMax(realm, c)) return 'Already at its top level';
+  const needs = unmetNeeds(realm, c);
+  if (needs.length > 0) return `Needs: ${needs.map(needText).join(', ')}`;
+  if (realm.queue.length >= QUEUE_MAX) return 'Queue full';
+  if (!withinCaps(realm, orderCost(realm, c))) return 'Costs more than a cap';
+  return null;
+}
+
+/** One open petition as the Build tab shows it (§8). */
+export interface PetitionView {
+  building: Construction;
+  /** "Storehouse". */
+  name: string;
+  /** What it asks for: "Storehouse level 2". */
+  label: string;
+  backers: number;
+  people: number;
+  /** "3 of 12 people ask for this". */
+  asks: string;
+  cost: Cost;
+  /** What it gives. */
+  gives: string;
+  /** Why it can't be granted now; null when it can. */
+  blocked: string | null;
+}
+
+/** The open petitions, highest backers first (§8; the earlier opened first on a tie). */
+export function petitionView(realm: Realm): PetitionView[] {
+  const people = population(realm);
+  return realm.petitions
+    .map((p) => ({
+      building: p.building,
+      name: CONSTRUCTION_INFO[p.building].name,
+      label: nextLabel(realm, p.building),
+      // People can leave between two checks; backers are trimmed to them at the next second.
+      backers: Math.min(p.backers, people),
+      people,
+      asks: `${Math.min(p.backers, people)} of ${people} people ask for this`,
+      cost: orderCost(realm, p.building),
+      gives: PETITION_RULES[p.building]?.gives(realm) ?? '',
+      blocked: grantBlock(realm, p.building),
+    }))
+    .sort((a, b) => b.backers - a.backers);
+}
+
+/**
+ * Grants `c`'s open petition (§8): the building joins the queue behind any
+ * commands (§6) and mood rises at once by 10 × backer share. Nothing changes if
+ * there is no such petition, the realm has fallen, the queue is full, the cost is over a
+ * cap or a requirement is missing.
+ */
+export function grant(realm: Realm, c: Construction): Realm {
+  const p = open(realm, c);
+  if (!p || grantBlock(realm, c) !== null) return realm;
+  const share = backerShare(realm, p.backers);
+  const wanted = PETITION.grantLift * share;
+  const { realm: lifted, moved } = shiftMood(realm, wanted);
+  const closed = { ...lifted, petitions: lifted.petitions.filter((q) => q !== p) };
+  const { name } = CONSTRUCTION_INFO[c];
+  return addSite(
+    closed,
+    c,
+    1,
+    { by: 'petition', share, lift: Math.min(wanted, moved) },
+    (label) => ({ kind: 'petitions', text: `Granted the ${name} petition: ${label} is queued.` }),
+    petitionSlot(closed),
+  );
+}
+
+/**
+ * Refuses `c`'s open petition (§8): it closes, mood drops at once by 20 × backer
+ * share and it can't return for 5 years. Nothing changes if there is no such
+ * petition or the realm has fallen.
+ */
+export function refuse(realm: Realm, c: Construction): Realm {
+  const p = open(realm, c);
+  if (!p || isFallen(realm)) return realm;
+  const closed = { ...realm, petitions: realm.petitions.filter((q) => q !== p) };
+  const next = refuseCost(closed, c, backerShare(realm, p.backers), 0);
+  return chronicle(next, 'petitions', `Refused the ${CONSTRUCTION_INFO[c].name} petition.`);
+}

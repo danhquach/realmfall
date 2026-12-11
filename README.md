@@ -7,8 +7,8 @@ land: your people work, build and ask; you decide.
 
 In development, moving to the new design (`docs/design.md`). The core
 simulation is in (jobs, growth, building, Storehouse levels, starvation,
-mood, events, the Chronicle, save and time away); petitions, commands and the
-village view are coming next.
+mood, events, the Chronicle, save and time away) and the first petition (the
+Storehouse); commands, the other petitions and the village view are coming next.
 
 - **Test it:** <https://danhquach.github.io/realmfall/>, redeployed from `main`
   on every merge.

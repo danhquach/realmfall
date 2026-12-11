@@ -94,6 +94,9 @@ const neverStarts = {
   done: 0,
   started: false,
   waiting: false,
+  by: 'command' as const,
+  share: 0,
+  lift: 0,
 };
 
 /**

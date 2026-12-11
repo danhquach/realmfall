@@ -19,12 +19,23 @@ export const CONSTRUCTIONS = [...BUILDINGS, 'storehouse'] as const;
 
 export type Construction = (typeof CONSTRUCTIONS)[number];
 
+/** Who can ask for a building site (§6); the queue places each kind in its own part. */
+export const REQUESTERS = ['command', 'petition', 'people'] as const;
+
+export type Requester = (typeof REQUESTERS)[number];
+
 /**
  * One building site in the queue (§6): its cost and build work are fixed when
  * queued; the cost is taken when work starts.
  */
 export interface Order {
   building: Construction;
+  /** Who asked for the site (§6): the lord's command, a granted petition (§8) or the people themselves. */
+  by: Requester;
+  /** For a granted petition: its backer share when granted, so a cancel can refuse it by the same share (§6); 0 otherwise. */
+  share: number;
+  /** For a granted petition: the mood the grant lifted, taken back if the site is cancelled (§6); 0 otherwise. */
+  lift: number;
   /** How many it builds: 1 to BUILD_MAX of a building, 1 for a Storehouse level. */
   count: number;
   /** What it costs, taken when work starts and refunded (up to the caps) on cancel. */
@@ -39,13 +50,25 @@ export interface Order {
   done: number;
 }
 
+/**
+ * One open petition (§8): people asking the lord for a building. At most one
+ * per building.
+ */
+export interface Petition {
+  building: Construction;
+  /** People who ask for it, 1 up to the population. */
+  backers: number;
+  /** Seconds banked toward the next backer gained or lost (§8); under 4. */
+  timer: number;
+}
+
 /** One-off goals, each reached once (docs/design.md §10). */
 export const MILESTONES = ['people', 'storehouse'] as const;
 
 export type Milestone = (typeof MILESTONES)[number];
 
-/** What a Chronicle line is about; the panel filters by it (docs/design.md §12). */
-export const CHRONICLE_KINDS = ['events', 'buildings', 'away', 'realm'] as const;
+/** What a Chronicle line is about; the panel filters by it (docs/design.md §13). */
+export const CHRONICLE_KINDS = ['petitions', 'events', 'buildings', 'away', 'realm'] as const;
 
 export type ChronicleKind = (typeof CHRONICLE_KINDS)[number];
 
@@ -82,6 +105,12 @@ export interface Realm {
   unrest: number;
   /** Grain plus flour at the last once-a-second check, to tell whether food fell (§6). */
   foodBefore: number;
+  /** Open petitions, in the order opened (§8). */
+  petitions: Petition[];
+  /** Game time until which each building's refused petition can't return (§8); 0 or past for none. */
+  refusedUntil: Record<Construction, number>;
+  /** Whole seconds each store has sat at its cap, up to a year, 0 below it (§8). */
+  atCap: Record<Resource, number>;
   /** Milestones already reached. */
   milestones: Milestone[];
   chronicle: ChronicleEntry[];
