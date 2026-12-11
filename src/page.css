@@ -68,11 +68,24 @@ body {
   gap: 8px;
   margin-left: auto;
 }
+/* Notices float over the screen under the stores bar instead of pushing it down (§14). */
+.notices {
+  position: fixed;
+  z-index: 2;
+  top: var(--bar-height, 4rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(688px, calc(100% - 24px));
+  max-height: calc(100dvh - var(--bar-height, 4rem) - 12px);
+  overflow-y: auto;
+}
 .notices:empty {
   display: none;
 }
 /* A notice under the stores bar: a new game to confirm, or a fallen realm (§4). */
 .notice {
+  background: var(--bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -290,4 +303,77 @@ h3 {
 .urgency meter {
   width: 8em;
   height: 0.9em;
+}
+
+/* Steady screen (§14): what changes as the realm runs changes inside a fixed box. */
+.stores dd,
+.census,
+.subtitle {
+  white-space: pre;
+}
+.mood {
+  flex: 1 1 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A phone has no hover for the tooltip, so mood and its reasons get two rows there. */
+@media (max-width: 699px) {
+  .mood {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    height: calc(2 * 1.35em);
+  }
+}
+.people-line {
+  min-height: 3em;
+}
+.note[tabindex='-1']:focus {
+  outline: 1px dashed var(--muted);
+}
+/* A closed card in front of an open one keeps its place, empty. */
+.card.closed {
+  visibility: hidden;
+}
+/* Petition cards sit in a fixed-height area and scroll inside it. */
+.petitions {
+  height: 19em;
+  padding: 4px 0;
+  border-block: 1px dashed var(--line);
+  overflow-y: auto;
+  align-content: start;
+  overscroll-behavior: contain;
+}
+.card p {
+  min-height: 1.5em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The queue keeps a row for each of its slots. */
+.queue li {
+  flex-wrap: nowrap;
+  /* A free slot is as tall as one with its Cancel button. */
+  min-height: calc(36px + 8px);
+  box-sizing: border-box;
+}
+.queue .label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.queue li.empty .label {
+  color: var(--muted);
+}
+/* A command's button keeps one size whatever it says. */
+.rows .order {
+  width: 26ch;
+  height: calc(3 * 1.25em + 10px);
+  overflow: hidden;
+  line-height: 1.25;
+  white-space: normal;
 }
