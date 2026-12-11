@@ -40,7 +40,7 @@ export function mountNewGame(layout: Layout, start: () => void): (realm: Realm) 
   const fallenTitle = el('strong');
   const fallenText = el('p');
   fallenText.append(fallenTitle, ' Everyone has left. Nothing more will happen here.');
-  const again = el('button', undefined, 'Start a new game');
+  const again = el('button', undefined, 'Start a new realm');
   again.type = 'button';
   fallen.append(fallenText, again);
 

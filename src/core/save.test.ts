@@ -6,6 +6,7 @@ import {
   cancelOrder,
   createRealm,
   order,
+  population,
   QUEUE_MAX,
   queueView,
   storeCaps,
@@ -114,8 +115,17 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(8);
+    expect(SAVE_VERSION).toBe(9);
     expect(parse(JSON.stringify(v4))).toBeNull();
+  });
+
+  it('starts a new game from a version 8 save, which has no mood', () => {
+    const old = saved();
+    const realm = { ...old.realm };
+    delete realm.mood;
+    delete realm.unrest;
+    expect(parse(JSON.stringify({ ...old, version: 8, realm }))).toBeNull();
+    expect(parse(JSON.stringify({ ...old, version: 8 }))).toBeNull();
   });
 
   it('starts a new game from a version 7 save, whose sites were paid when queued', () => {
@@ -244,6 +254,8 @@ describe('parse rejects bad saves', () => {
     'jobs',
     'growth',
     'hunger',
+    'mood',
+    'unrest',
     'buildings',
     'storehouse',
     'queue',
@@ -314,6 +326,17 @@ describe('parse rejects bad saves', () => {
     [['jobs', 'miner'], null],
     ['growth', -0.1],
     ['hunger', 'lots'],
+    // Mood is 0 to 100 (§7); the Angry departure bank is a bounded backlog.
+    ['mood', -1],
+    ['mood', 100.5],
+    ['mood', '50'],
+    ['mood', null],
+    ['mood', true],
+    ['mood', 1e308 * 10], // reads back as null
+    ['unrest', -1],
+    ['unrest', 9], // more than one departure banked
+    ['unrest', '8'],
+    ['unrest', null],
     [['jobs', 'builder'], -1],
     [['jobs', 'builder'], '1'],
     [['buildings', 'house'], 2.5],
@@ -804,7 +827,8 @@ describe('levels and build counts in a save', () => {
 
   it('finishes a loaded count order by its count', () => {
     const realm = parse(withQueue([orderAt({ count: 5, work: 1 })], { house: 2 }))!;
-    const next = tick({ ...realm, jobs: { ...realm.jobs, builder: 1 } }, 1);
+    // Content, so one builder does 1 work a second (§7).
+    const next = tick({ ...realm, mood: 60, jobs: { ...realm.jobs, builder: 1 } }, 1);
     expect(next.buildings.house).toBe(7);
     expect(next.queue).toEqual([]);
   });
@@ -943,6 +967,16 @@ describe('a loaded realm runs', () => {
   it('ticks a realm at the clock and Storehouse limits', () => {
     const year = 1 + Math.floor(SAVE_LIMITS.time / 8);
     tickLoaded({ time: SAVE_LIMITS.time, year, storehouse: SAVE_LIMITS.storehouse });
+  });
+
+  it('loads at most one Angry departure banked (§7)', () => {
+    const save = saved();
+    Object.assign(save.realm, { mood: 0, unrest: 8 });
+    const loaded = parse(JSON.stringify(save))!;
+    // The one banked departure leaves at the next step; no more.
+    expect(population(loaded) - population(tick(loaded, 0.25))).toBe(1);
+    expect(parse(corrupt(['unrest'], 8.01))).toBeNull();
+    expect(parse(corrupt(['unrest'], 1e9))).toBeNull();
   });
 
   it.each(['growth', 'hunger'])('rejects a %s backlog past the limit', (key) => {

@@ -1,6 +1,7 @@
 /** Buildings, upgrades and the construction queue (docs/design.md §5). */
 import { amount, chronicle } from './chronicle.ts';
 import { type Construction, type Cost, type Order, type Realm, RESOURCES } from './model.ts';
+import { workSpeed } from './mood.ts';
 import { PEOPLE, places, population, shortfall } from './people.ts';
 import {
   addStore,
@@ -276,12 +277,14 @@ export function cancelOrder(realm: Realm, index: number): Realm {
 }
 
 /**
- * Build work done per second (§6): one per builder in a builder place, × (1 − s)
- * while starving (§4). Builder places shrink as people leave, so builders past
- * them add nothing until the next re-sort.
+ * Build work done per second (§6): one per builder in a builder place,
+ * × (1 − s) while starving (§4), × the mood work speed (§7). Builder places
+ * shrink as people leave, so builders past them add nothing until the next
+ * re-sort.
  */
 export function buildRate(realm: Realm): number {
-  return Math.min(realm.jobs.builder, places(realm, 'builder')) * (1 - shortfall(realm));
+  const builders = Math.min(realm.jobs.builder, places(realm, 'builder'));
+  return builders * (1 - shortfall(realm)) * workSpeed(realm);
 }
 
 /**

@@ -1,5 +1,6 @@
 /** People, jobs, food and the per-second rates of every store (docs/design.md §3, §4). */
 import { type Job, JOBS, type Realm, type Resource } from './model.ts';
+import { workSpeed } from './mood.ts';
 
 /** Per-second values from docs/design.md §3. Starting points for balancing. */
 export const RATES = {
@@ -61,17 +62,22 @@ export function places(realm: Realm, job: Job): number {
   }
 }
 
+/** Grain one farmer grows per second: 1.5 × the mood work speed (§4, §7). */
+export function farmerOutput(realm: Realm): number {
+  return RATES.farmerGrain * workSpeed(realm);
+}
+
 /**
  * Farmers needed to grow 1.1 × the grain eaten this second (§4 Jobs), before
  * the farm places limit it.
  *
  * TODO(#108 Mill and flour): add the grain the millers grind; TODO(#110 Storehouse and Tavern):
- * the grain the Taverns use. Farmer output will include tools (#109) and mood (#106).
+ * the grain the Taverns use. Farmer output will include tools (#109).
  */
 export function farmersNeeded(realm: Realm): number {
   const grain = eating(realm).grain * PLACES.grainMargin;
   // The epsilon keeps float noise (1.1 × 7.5 / 1.5) from asking for one more farmer.
-  return Math.max(0, Math.ceil(grain / RATES.farmerGrain - 1e-9));
+  return Math.max(0, Math.ceil(grain / farmerOutput(realm) - 1e-9));
 }
 
 /**
@@ -147,20 +153,21 @@ export function eating(realm: Realm, dt = 1): { grain: number; flour: number } {
 export function shortfall(realm: Realm): number {
   if (realm.stores.grain > 0 || realm.stores.flour > 0) return 0;
   const needed = foodNeeded(realm);
-  const made = realm.jobs.farmer * RATES.farmerGrain * FOOD_VALUE.grain;
+  const made = realm.jobs.farmer * farmerOutput(realm) * FOOD_VALUE.grain;
   return needed > made ? (needed - made) / needed : 0;
 }
 
 /**
  * Net change per second of every store over a step of `dt` seconds (§3, §4):
- * people eat flour first, then grain; wood and ore shrink by (1 − s) while
- * starving, farming does not.
+ * people eat flour first, then grain; every job works at the mood work speed
+ * (§7); wood and ore also shrink by (1 − s) while starving, farming does not.
  */
 export function rates(realm: Realm, dt = 1): Record<Resource, number> {
-  const fed = 1 - shortfall(realm);
+  const work = workSpeed(realm);
+  const fed = (1 - shortfall(realm)) * work;
   const eaten = eating(realm, dt);
   return {
-    grain: realm.jobs.farmer * RATES.farmerGrain - eaten.grain,
+    grain: realm.jobs.farmer * farmerOutput(realm) - eaten.grain,
     flour: -eaten.flour,
     wood: realm.jobs.woodcutter * RATES.woodcutterWood * fed,
     ore: realm.jobs.miner * RATES.minerOre * fed,

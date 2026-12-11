@@ -7,6 +7,8 @@ export * from './stores.ts';
 export * from './buildings.ts';
 export * from './people.ts';
 export * from './fallen.ts';
+export * from './mood.ts';
+export * from './moodTerms.ts';
 
 import { pick } from './rng.ts';
 import {
@@ -29,6 +31,8 @@ import {
 import { isFallen, markFallen } from './fallen.ts';
 import { reachMilestones } from './goals.ts';
 import { type Realm, RESOURCES, YEAR_SECONDS } from './model.ts';
+import { growthSpeed, MOOD } from './mood.ts';
+import { updateMood } from './moodTerms.ts';
 import { loseOne, PEOPLE, population, rates, shortfall, sortJobs } from './people.ts';
 import { storeCaps } from './stores.ts';
 
@@ -44,6 +48,8 @@ export function createRealm(seed: number): Realm {
     jobs: { farmer: 0, woodcutter: 0, miner: 0, builder: 0 },
     growth: 0,
     hunger: 0,
+    mood: MOOD.start,
+    unrest: 0,
     buildings: { house: 3, farm: 2, camp: 1 },
     storehouse: 0,
     queue: [],
@@ -97,6 +103,10 @@ export function everySecond(realm: Realm): Realm {
  * Events (§11): event number n lands at n × 25 s (a whole second), rolled on
  * eventRng(seed, n), before that second's re-sort.
  *
+ * Mood (§7): moves toward its target, read at the start of each step; a
+ * change of band is written to the Chronicle, and while Angry one person
+ * leaves every 8 s. Its band scales growth and every job's work.
+ *
  * Construction (§5): the queue gets buildRate() × dt of work, with the builders
  * and shortfall at the start of the step.
  *
@@ -104,7 +114,8 @@ export function everySecond(realm: Realm): Realm {
  * one "has fallen" line, and every later tick returns the realm unchanged.
  *
  * Away (§10): while `away` is set, the economy runs as above but what needs a
- * decision waits: only good events, at most one per hour away.
+ * decision waits: only good events, at most one per hour away, and mood is
+ * held where it was (§11).
  */
 export function tick(realm: Realm, dt: number, away: Away | null = null): Realm {
   // A fallen realm stands still: no clock, growth or events (§4 Fallen realm).
@@ -162,10 +173,13 @@ function step(realm: Realm, dt: number, away: Away | null, end = realm.time + dt
   for (const k of RESOURCES) stores[k] = Math.min(caps[k], Math.max(0, stores[k] + r[k] * dt));
 
   let idle = realm.idle;
-  let growth = realm.growth + dt;
+  // Mood speeds growth up or slows it, and an Angry realm doesn't grow (§7).
+  const speed = growthSpeed(realm);
+  let growth = realm.growth + dt * speed;
   const cap = housingCap(realm);
   const others = population(realm) - realm.idle;
-  const canGrow = () => stores.grain + stores.flour > PEOPLE.growthMinFood && idle + others < cap;
+  const canGrow = () =>
+    speed > 0 && stores.grain + stores.flour > PEOPLE.growthMinFood && idle + others < cap;
   while (canGrow() && growth >= PEOPLE.growthEvery) {
     idle += 1;
     growth -= PEOPLE.growthEvery;
@@ -181,7 +195,8 @@ function step(realm: Realm, dt: number, away: Away | null, end = realm.time + dt
     hunger -= PEOPLE.hungerPerLeaver;
   }
 
-  next = construct({ ...next, hunger }, buildRate(realm) * dt);
+  next = updateMood(realm, { ...next, hunger }, dt, away !== null);
+  next = construct(next, buildRate(realm) * dt);
   // Years and events run in time order, so each event meets the year of its moment.
   const toYear = (at: number) => {
     const year = 1 + Math.floor(at / YEAR_SECONDS);

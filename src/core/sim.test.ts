@@ -67,6 +67,7 @@ describe('formatTable', () => {
       'Ore',
       'Tools',
       'Pop',
+      'Mood',
     ]);
     expect(new Set(lines.map((l) => l.length)).size).toBe(1);
     expect(lines[12]!.trim().startsWith('12 ')).toBe(true);
