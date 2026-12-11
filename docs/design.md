@@ -519,7 +519,12 @@ is shown by colour alone.
 - **Transparent background,** PNG, no metadata naming a machine, user or tool
   account.
 - **Sprite set:** House, Farm, Woodcutter's camp, Mill, Mine, Blacksmith,
-  Storehouse, Tavern, building site, villager, ground and tree.
+  Storehouse, Tavern, building site, villager, ground and tree. Ground is the
+  one full tile: it is the background the others stand on.
+- **Source:** each sprite is drawn as text in `src/art/sprites.ts` (one
+  character per pixel: a palette index 0–f or "." for transparent);
+  `npm run sprites` writes the PNGs to `src/art/sprites/`, and a test checks
+  the files still match their grids, the palette and the rules above.
 
 ### Village banner
 

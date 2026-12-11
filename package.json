@@ -13,7 +13,8 @@
     "test": "vitest run",
     "lint": "tsc --noEmit && eslint . && prettier --check .",
     "format": "prettier --write .",
-    "sim": "node scripts/sim.mjs"
+    "sim": "node scripts/sim.mjs",
+    "sprites": "node --experimental-strip-types scripts/sprites.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
