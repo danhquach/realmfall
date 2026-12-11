@@ -48,7 +48,12 @@ describe('decide', () => {
   });
 
   it('never queues two Storehouse levels', () => {
-    let realm: Realm = { ...createRealm(1), idle: 30, storehouse: 3 };
+    let realm: Realm = {
+      ...createRealm(1),
+      buildings: { ...createRealm(1).buildings, mine: 1 },
+      idle: 30,
+      storehouse: 3,
+    };
     realm = { ...realm, stores: { grain: 5000, flour: 0, wood: 4000, ore: 1500, tools: 0 } };
     realm = decide(decide(realm));
     expect(realm.queue.map((o) => o.building)).toEqual(['storehouse']);

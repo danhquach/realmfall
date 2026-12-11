@@ -22,9 +22,10 @@ import {
   RESOURCES,
   YEAR_SECONDS,
 } from './model.ts';
-import { MILL_COVERS, PLACES, population } from './people.ts';
+import { MILL_COVERS, PLACES, places, population, toolsInUse, workers } from './people.ts';
 import { acceptPetition, backerShare, PETITION, refuseCost } from './refusal.ts';
 import { storehouseLevel, storeCaps, withinCaps } from './stores.ts';
+import { TOOLS } from './tools.ts';
 
 /** When a building is petitioned for, and what it gives (§8). */
 interface PetitionRule {
@@ -39,9 +40,6 @@ interface PetitionRule {
  * petitioned for exactly when it has an entry; each later ticket that adds a
  * building adds its rule here.
  *
- * TODO(#109 Mine, Blacksmith and tools): Mine — population ≥ 30 or wood at its cap for a year,
- * ore under 20 and every mine place filled; Blacksmith — a Mine stands, at least 10 workers
- * have no tool, the tools store holds under 5 and every smith place is filled (§8).
  * TODO(#110 Storehouse and Tavern): Tavern — mood under 50 for a whole year and the Taverns
  * serve fewer than everyone (§8); needs a mood-under-50 year tracker like atCap.
  */
@@ -52,6 +50,23 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
       population(realm) >= MILL_PETITION.people &&
       population(realm) - MILL_COVERS * realm.buildings.mill >= MILL_PETITION.uncovered,
     gives: () => `Millers make flour for ${MILL_COVERS} people (${PLACES.mill} miller places)`,
+  },
+  mine: {
+    // The people want ore once they are many or the wood piles up unused; no mine place may sit empty (§8).
+    shortage: (realm) =>
+      (population(realm) >= MINE_PETITION.people || realm.atCap.wood >= YEAR_SECONDS) &&
+      realm.stores.ore < MINE_PETITION.oreUnder &&
+      realm.jobs.miner >= places(realm, 'miner'),
+    gives: () => `Miners dig ore (${PLACES.mine} miner places)`,
+  },
+  blacksmith: {
+    // Workers go without tools while the smiths keep none in store and have no empty place (§8).
+    shortage: (realm) =>
+      realm.buildings.mine >= 1 &&
+      workers(realm) - toolsInUse(realm) >= TOOLS.petitionToolless &&
+      realm.stores.tools < TOOLS.petitionStoreUnder &&
+      realm.jobs.smith >= places(realm, 'smith'),
+    gives: () => `Smiths make tools from ore and wood (${PLACES.blacksmith} smith place)`,
   },
   storehouse: {
     // Grain and flour don't count: spare farmers fill them anyway (§8).
@@ -65,6 +80,9 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
 
 /** The Mill petition's thresholds (§8): population at least `people`, and `uncovered` people not covered by the Mills. */
 const MILL_PETITION = { people: 20, uncovered: 10 } as const;
+
+/** The Mine petition's thresholds (§8): population at least `people` (or wood at its cap for a year), and ore under `oreUnder`. */
+const MINE_PETITION = { people: 30, oreUnder: 20 } as const;
 
 /** The buildings people can petition for, in building order. */
 export const PETITIONABLE: readonly Construction[] = CONSTRUCTIONS.filter((c) => PETITION_RULES[c]);
