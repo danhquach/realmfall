@@ -64,6 +64,12 @@ export function canAfford(realm: Realm, cost: Cost): boolean {
   return RESOURCES.every((k) => realm.stores[k] >= (cost[k] ?? 0));
 }
 
+/** True when no part of `cost` is over its store's cap, so it can be paid once the stores fill (§3). */
+export function withinCaps(realm: Realm, cost: Cost): boolean {
+  const caps = storeCaps(realm);
+  return RESOURCES.every((k) => (cost[k] ?? 0) <= caps[k]);
+}
+
 /** Takes `cost` from the stores, or returns the realm unchanged if it can't be paid. */
 export function pay(realm: Realm, cost: Cost): Realm {
   if (!canAfford(realm, cost)) return realm;
