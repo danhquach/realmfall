@@ -493,12 +493,12 @@ desktop.
 1. **Stores bar:** the realm's name, the year, each good with its cap and
    rate, people with housing, mood with its band and reasons (§7), and the
    **New game** button. It stays on screen while the page scrolls.
-2. **Notices:** the New game question and the fallen realm (§4). With none on
-   show they take no room.
+2. **Notices:** the New game question and the fallen realm (§4). They float
+   over the screen just under the stores bar, so they never push it down.
 3. **Village banner:** the pixel picture of the realm (§15). It has no
    controls.
-4. **Petitions and Commands:** a card per open petition, highest backers
-   first, with Grant and Refuse; then the build queue (each site's progress,
+4. **Petitions and Commands:** a card per open petition, in the order they
+   opened (see *A steady screen*), with Grant and Refuse; then the build queue (each site's progress,
    who asked for it and Cancel); then the Commands list (§9). The People line
    (§4) sits at the top of this panel.
 5. **Goals** (§10).
@@ -506,6 +506,25 @@ desktop.
 
 Every action works by keyboard, and nothing (urgency, mood, a greyed command)
 is shown by colour alone.
+
+**A steady screen.** Every panel keeps its size and place whatever the realm
+is doing: what changes, changes inside a fixed box, so nothing moves under the
+player's pointer or focus.
+
+- The stores bar keeps one height: numbers are padded to a fixed width and
+  the mood line is one row, cut short with its full text as a tooltip (and
+  read in full by screen readers).
+- Petition cards sit in a fixed-height area and scroll inside it. Each card
+  has the same lines whatever the petition: "Can be granted now." or the
+  reason it can't. A card keeps its petition until it closes, and a new
+  petition takes the first free card, so Grant and Refuse never swap
+  petitions under the pointer. A closed card in front of an open one keeps
+  its place, empty.
+- Lines cut short on screen keep their full text as a tooltip; on a phone
+  the mood line gets two rows instead.
+- The build queue keeps a row for each of its 5 slots; a free slot says so.
+- A command's button keeps one size whatever it says.
+- The People and tools lines reserve two rows.
 
 ## 15. Art
 

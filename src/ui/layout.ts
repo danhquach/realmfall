@@ -34,5 +34,9 @@ export function mountLayout(root: HTMLElement): Layout {
   const goals = el('div', 'goals-area');
   const chronicle = el('div', 'chronicle-area');
   root.append(header, notices, banner, actions, goals, chronicle);
+  // Notices float just under the stores bar, whatever its height (§14).
+  new ResizeObserver(() =>
+    root.style.setProperty('--bar-height', `${header.offsetHeight}px`),
+  ).observe(header);
   return { status, tools, notices, banner, actions, goals, chronicle };
 }

@@ -38,6 +38,20 @@ import type { Layout } from './layout.ts';
 /** Applies a player action: the caller swaps in the returned realm and redraws. */
 export type Act = (change: (realm: Realm) => Realm) => void;
 
+/**
+ * When focus is inside `gone`, which is about to be emptied or hidden, moves it to `to`, so a
+ * keyboard player isn't dropped to the top of the page (§14).
+ */
+function keepFocus(gone: HTMLElement, to: HTMLElement): void {
+  if (gone.contains(document.activeElement)) to.focus();
+}
+
+/** A line cut short on screen keeps its whole text as a tooltip. */
+function fullText(line: HTMLElement): void {
+  const text = line.textContent ?? '';
+  if (line.title !== text) line.title = text;
+}
+
 /** "360 wood, 40 ore"; "free" for an empty cost. */
 function formatCost(cost: Cost): string {
   const parts = RESOURCES.filter((k) => cost[k] !== undefined).map((k) => `${cost[k]} ${k}`);
@@ -108,14 +122,15 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   const actions = panel('Petitions and Commands');
   actions.classList.add('actions-panel');
   // People choose their own work (§4): the lines show who does what, with no controls.
-  const peopleText = el('p');
-  const toolsText = el('p');
+  const peopleText = el('p', 'people-line');
+  const toolsText = el('p', 'people-line');
   actions.append(peopleText, toolsText);
 
   const buildList = el('ul', 'rows');
   const buildRows = CONSTRUCTIONS.map((c) => {
     const label = el('span', 'label');
     const btn = button('', () => act((r) => order(r, c, row.count)));
+    btn.classList.add('order');
     const row: BuildRow = { c, li: el('li'), label, btn, count: 1, picker: null };
     const controls = el('span', 'controls');
     if (CONSTRUCTION_INFO[c].max > 1 && !CONSTRUCTION_INFO[c].levelled) {
@@ -134,6 +149,8 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     return row;
   });
   const queueStatus = el('p', 'note');
+  // Focus lands here when the site whose Cancel had it leaves the queue.
+  queueStatus.tabIndex = -1;
   const queueList = el('ul', 'rows queue');
   // Keeps `list-style: none` from dropping the list's semantics in Safari.
   queueList.setAttribute('role', 'list');
@@ -146,7 +163,6 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     const cancel = button('Cancel', () => act((r) => cancelOrder(r, i)));
     const li = el('li');
     li.append(label, progress, cancel);
-    li.hidden = true;
     queueList.append(li);
     return { li, label, progress, cancel };
   });
@@ -155,6 +171,8 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   // be petitioned for, made once and reused, so a focused Grant or Refuse button keeps focus; a
   // card answers for the petition it shows.
   const petitionStatus = el('p', 'note', 'No petitions.');
+  // Focus lands here when the petition whose Grant or Refuse had it closes.
+  petitionStatus.tabIndex = -1;
   const petitionList = el('ul', 'cards petitions');
   petitionList.setAttribute('role', 'list');
   const petitionCards = PETITIONABLE.map(() => {
@@ -201,29 +219,58 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   return (realm) => {
     renderGoals(realm);
     setText(title, realm.name);
-    setText(subtitle, `Year ${realm.year}`);
+    // Padded so a new digit doesn't reflow the bar (§14).
+    setText(subtitle, `Year ${String(realm.year).padEnd(4)}`);
 
     const r = rates(realm);
     const caps = storeCaps(realm);
     for (const { k, amount, rate } of storeRows) {
-      setText(amount, `${Math.floor(realm.stores[k])} / ${caps[k]}`);
+      // Padded to the cap's width so a changing number never reflows the bar.
+      const cap = String(caps[k]);
+      const width = Math.max(4, cap.length);
+      setText(
+        amount,
+        `${String(Math.floor(realm.stores[k])).padStart(width)} / ${cap.padEnd(width)}`,
+      );
       // Round first so a tiny drain doesn't show as a red "-0.0".
       const shown = Math.round(r[k] * 10) / 10;
-      setText(rate, `${shown < 0 ? '−' : '+'}${Math.abs(shown).toFixed(1)}/s`);
+      setText(rate, `${shown < 0 ? '−' : '+'}${Math.abs(shown).toFixed(1)}/s`.padStart(7));
       rate.classList.toggle('negative', shown < 0);
     }
 
-    setText(census, `Population ${population(realm)} / ${housingCap(realm)}`);
+    const pad = (n: number) => String(n).padStart(4);
+    setText(
+      census,
+      `Population ${pad(population(realm))} / ${String(housingCap(realm)).padEnd(4)}`,
+    );
     setText(mood, moodLine(realm));
+    // The line is cut to one row on screen so the bar keeps its height; the full text is its title.
+    fullText(mood);
     setText(peopleText, peopleLine(realm));
     setText(toolsText, toolsLine(realm));
 
     const asked = petitionView(realm);
     setText(petitionStatus, asked.length === 0 ? 'No petitions.' : `${asked.length} open.`);
+    // A card keeps its petition until it closes and a new petition takes the first free card, so
+    // a Grant or Refuse button never swaps petitions under the pointer (§14). A closed card in
+    // front of an open one keeps its place, empty, so the cards after it don't move up.
+    const byBuilding = new Map(asked.map((p) => [p.building, p]));
+    for (const card of petitionCards)
+      if (card.building && !byBuilding.has(card.building)) {
+        keepFocus(card.li, petitionStatus);
+        card.building = null;
+      }
+    for (const p of asked)
+      if (!petitionCards.some((c) => c.building === p.building)) {
+        const free = petitionCards.find((c) => c.building === null);
+        if (free) free.building = p.building;
+      }
+    const lastUsed = petitionCards.findLastIndex((c) => c.building !== null);
     petitionCards.forEach((card, i) => {
-      const p = asked[i];
-      card.building = p?.building ?? null;
-      card.li.hidden = !p;
+      const p = card.building ? byBuilding.get(card.building) : undefined;
+      card.li.hidden = !p && i > lastUsed;
+      card.li.classList.toggle('closed', !p);
+      card.li.inert = !p;
       if (!p) return;
       setText(card.title, p.label);
       setText(card.asks, `${p.asks}.`);
@@ -231,10 +278,13 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
       setText(card.urgencyText, `Urgency ${Math.round(p.share * 100)}% of the people`);
       setText(card.cost, `Costs ${formatCost(p.cost)}.`);
       setText(card.gives, p.gives ? `Gives: ${p.gives}.` : '');
-      card.gives.hidden = !p.gives;
       // The reason a petition can't be granted is in the text, never only in the greyed button.
-      setText(card.blocked, p.blocked === null ? '' : `Can't grant: ${p.blocked}.`);
-      card.blocked.hidden = p.blocked === null;
+      // Its line keeps its place either way, so the card never changes height (§14).
+      setText(
+        card.blocked,
+        p.blocked === null ? 'Can be granted now.' : `Can't grant: ${p.blocked}.`,
+      );
+      for (const line of [card.asks, card.cost, card.gives, card.blocked]) fullText(line);
       setEnabled(card.grant, p.blocked === null);
       setLabel(card.grant, `Grant ${p.label}`);
       setLabel(card.refuse, `Refuse ${p.label}`);
@@ -278,8 +328,15 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     );
     queueRows.forEach(({ li, label, progress, cancel }, i) => {
       const o = view[i];
-      li.hidden = !o;
-      if (!o) return;
+      // Every slot keeps its row, so a site coming or going moves nothing else (§14).
+      li.classList.toggle('empty', !o);
+      progress.hidden = !o;
+      cancel.hidden = !o;
+      if (!o) {
+        keepFocus(li, queueStatus);
+        setText(label, `Slot ${i + 1}: free`);
+        return;
+      }
       const left =
         o.secondsLeft === null || !Number.isFinite(o.secondsLeft)
           ? 'waiting'
@@ -292,6 +349,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
           ? `${o.label}, ${who}: waits for ${o.waitsFor}`
           : `${o.label}, ${who}: ${Math.floor(o.done)} / ${o.work} work, ${left}`,
       );
+      fullText(label);
       if (progress.max !== o.work) progress.max = o.work;
       if (progress.value !== o.done) progress.value = o.done;
       setLabel(cancel, `Cancel ${o.label}`);
