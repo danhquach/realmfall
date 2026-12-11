@@ -29,6 +29,7 @@ import {
   type Construction,
   type Cost,
   type Realm,
+  type Requester,
 } from '../core/realm.ts';
 import { button, el, panel, setEnabled, setLabel, setText } from './dom.ts';
 import { mountGoalsPanel } from './goalsPanel.ts';
@@ -43,14 +44,27 @@ function formatCost(cost: Cost): string {
   return parts.length > 0 ? parts.join(', ') : 'free';
 }
 
-/** One petition row: the building whose petition it shows now, and its controls. */
-interface PetitionRow {
+/** One petition card: the building whose petition it shows now, its lines and its controls. */
+interface PetitionCard {
   building: Construction | null;
   li: HTMLLIElement;
-  label: HTMLSpanElement;
+  title: HTMLElement;
+  asks: HTMLParagraphElement;
+  urgency: HTMLMeterElement;
+  urgencyText: HTMLSpanElement;
+  cost: HTMLParagraphElement;
+  gives: HTMLParagraphElement;
+  blocked: HTMLParagraphElement;
   grant: HTMLButtonElement;
   refuse: HTMLButtonElement;
 }
+
+/** Who asked for a site, as the queue shows it (§14). */
+const ASKED_BY: Record<Requester, string> = {
+  command: 'your command',
+  petition: 'a granted petition',
+  people: 'the people',
+};
 
 /** One build-list row; buildings (not levels) also pick how many to build at once. */
 interface BuildRow {
@@ -126,35 +140,50 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   // One row per queue slot, made once so a focused Cancel button keeps focus.
   const queueRows = Array.from({ length: QUEUE_MAX }, (_, i) => {
     const label = el('span', 'label');
+    // The bar repeats the work count in the label, for a quick look.
+    const progress = el('progress');
+    progress.setAttribute('aria-hidden', 'true');
     const cancel = button('Cancel', () => act((r) => cancelOrder(r, i)));
     const li = el('li');
-    li.append(label, cancel);
+    li.append(label, progress, cancel);
     li.hidden = true;
     queueList.append(li);
-    return { li, label, cancel };
+    return { li, label, progress, cancel };
   });
 
-  // Open petitions, highest backers first (§8). One row per building that can be petitioned for,
-  // made once and reused, so a focused Grant or Refuse button keeps focus; a row answers for the
-  // petition it shows. The cards come with #115.
-  // TODO(#115 Petition cards): a card per petition with what it gives and an urgency bar of the backer share (§8, §14).
+  // Open petitions, highest backers first (§8, §14): a card each. One card per building that can
+  // be petitioned for, made once and reused, so a focused Grant or Refuse button keeps focus; a
+  // card answers for the petition it shows.
   const petitionStatus = el('p', 'note', 'No petitions.');
-  const petitionList = el('ul', 'rows petitions');
+  const petitionList = el('ul', 'cards petitions');
   petitionList.setAttribute('role', 'list');
-  const petitionRows = PETITIONABLE.map(() => {
-    const row: PetitionRow = {
+  const petitionCards = PETITIONABLE.map(() => {
+    const card: PetitionCard = {
       building: null,
-      li: el('li'),
-      label: el('span', 'label'),
-      grant: button('Grant', () => row.building && act((r) => grant(r, row.building!))),
-      refuse: button('Refuse', () => row.building && act((r) => refuse(r, row.building!))),
+      li: el('li', 'card'),
+      title: el('strong', 'card-title'),
+      asks: el('p'),
+      urgency: el('meter'),
+      urgencyText: el('span'),
+      cost: el('p'),
+      gives: el('p'),
+      blocked: el('p', 'note'),
+      grant: button('Grant', () => card.building && act((r) => grant(r, card.building!))),
+      refuse: button('Refuse', () => card.building && act((r) => refuse(r, card.building!))),
     };
+    // The bar's length shows the backer share; the words beside it say the same, so
+    // urgency is never shown by colour alone.
+    card.urgency.min = 0;
+    card.urgency.max = 1;
+    card.urgency.setAttribute('aria-hidden', 'true');
+    const urgency = el('p', 'urgency');
+    urgency.append(card.urgency, card.urgencyText);
     const controls = el('span', 'controls');
-    controls.append(row.grant, row.refuse);
-    row.li.append(row.label, controls);
-    row.li.hidden = true;
-    petitionList.append(row.li);
-    return row;
+    controls.append(card.grant, card.refuse);
+    card.li.append(card.title, card.asks, urgency, card.cost, card.gives, card.blocked, controls);
+    card.li.hidden = true;
+    petitionList.append(card.li);
+    return card;
   });
   actions.append(
     el('h3', undefined, 'Petitions'),
@@ -191,17 +220,24 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
 
     const asked = petitionView(realm);
     setText(petitionStatus, asked.length === 0 ? 'No petitions.' : `${asked.length} open.`);
-    petitionRows.forEach((row, i) => {
+    petitionCards.forEach((card, i) => {
       const p = asked[i];
-      row.building = p?.building ?? null;
-      row.li.hidden = !p;
+      card.building = p?.building ?? null;
+      card.li.hidden = !p;
       if (!p) return;
+      setText(card.title, p.label);
+      setText(card.asks, `${p.asks}.`);
+      if (card.urgency.value !== p.share) card.urgency.value = p.share;
+      setText(card.urgencyText, `Urgency ${Math.round(p.share * 100)}% of the people`);
+      setText(card.cost, `Costs ${formatCost(p.cost)}.`);
+      setText(card.gives, p.gives ? `Gives: ${p.gives}.` : '');
+      card.gives.hidden = !p.gives;
       // The reason a petition can't be granted is in the text, never only in the greyed button.
-      const why = p.blocked === null ? '' : ` Can't grant: ${p.blocked}.`;
-      setText(row.label, `${p.label}: ${p.asks} (${formatCost(p.cost)}).${why}`);
-      setEnabled(row.grant, p.blocked === null);
-      setLabel(row.grant, `Grant ${p.label}`);
-      setLabel(row.refuse, `Refuse ${p.label}`);
+      setText(card.blocked, p.blocked === null ? '' : `Can't grant: ${p.blocked}.`);
+      card.blocked.hidden = p.blocked === null;
+      setEnabled(card.grant, p.blocked === null);
+      setLabel(card.grant, `Grant ${p.label}`);
+      setLabel(card.refuse, `Refuse ${p.label}`);
     });
 
     for (const row of buildRows) {
@@ -240,7 +276,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
           ? `${view.length} / ${QUEUE_MAX} sites. Waiting: no builders.`
           : `${view.length} / ${QUEUE_MAX} sites.`,
     );
-    queueRows.forEach(({ li, label, cancel }, i) => {
+    queueRows.forEach(({ li, label, progress, cancel }, i) => {
       const o = view[i];
       li.hidden = !o;
       if (!o) return;
@@ -249,12 +285,15 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
           ? 'waiting'
           : `${Math.ceil(o.secondsLeft)} s left`;
       // A site waits for its cost before work starts (§6).
+      const who = `asked for by ${ASKED_BY[o.by]}`;
       setText(
         label,
         o.waitsFor !== null
-          ? `${o.label}: waits for ${o.waitsFor}`
-          : `${o.label}: ${Math.floor(o.done)} / ${o.work} work, ${left}`,
+          ? `${o.label}, ${who}: waits for ${o.waitsFor}`
+          : `${o.label}, ${who}: ${Math.floor(o.done)} / ${o.work} work, ${left}`,
       );
+      if (progress.max !== o.work) progress.max = o.work;
+      if (progress.value !== o.done) progress.value = o.done;
       setLabel(cancel, `Cancel ${o.label}`);
     });
   };

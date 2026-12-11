@@ -248,10 +248,26 @@ describe('the petition as shown (§8)', () => {
       backers: 3,
       people: 24,
       asks: '3 of 24 people ask for this',
+      share: 3 / 24,
       cost: { wood: 120 },
       blocked: null,
     });
     expect(v!.gives).toContain('wood to 500');
+  });
+
+  it('gives the urgency as the backer share, 0 to 1, trimmed to the people', () => {
+    const share = (backers: number, more: Partial<Realm> = {}) =>
+      petitionView(capped({ petitions: [asked(backers)], ...more }))[0]!.share;
+    expect(share(24)).toBe(1);
+    expect(share(12)).toBe(0.5);
+    // Backers left between two checks: never more than everyone.
+    expect(share(50)).toBe(1);
+    // No people left: no share, never NaN.
+    const empty = {
+      idle: 0,
+      jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 },
+    };
+    expect(share(3, empty)).toBe(0);
   });
 
   it('lists the highest backers first, the earlier opened first on a tie', () => {
