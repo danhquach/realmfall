@@ -9,6 +9,8 @@ export * from './people.ts';
 export * from './fallen.ts';
 export * from './mood.ts';
 export * from './moodTerms.ts';
+export * from './refusal.ts';
+export * from './petitions.ts';
 
 import { pick } from './rng.ts';
 import {
@@ -29,6 +31,7 @@ import {
   randomEvent,
 } from './events.ts';
 import { isFallen, markFallen } from './fallen.ts';
+import { petitionsEverySecond } from './petitions.ts';
 import { reachMilestones } from './goals.ts';
 import { type Realm, RESOURCES, YEAR_SECONDS } from './model.ts';
 import { growthSpeed, MOOD } from './mood.ts';
@@ -55,19 +58,23 @@ export function createRealm(seed: number): Realm {
     queue: [],
     // Set by the everySecond() call below to the grain and flour in store.
     foodBefore: 0,
+    petitions: [],
+    refusedUntil: { house: 0, farm: 0, camp: 0, storehouse: 0 },
+    atCap: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
     milestones: [],
     chronicle: [],
   });
 }
 
 /**
- * The checks made once a second, in order: people queue their own basic
- * buildings (§6); the first site says if it waits for its cost (§6); people
+ * The checks made once a second, in order: stores at their cap are counted and
+ * petitions move and open (§8; while `away` only the counts move, §11); people
+ * queue their own basic buildings (§6); the first site says if it waits for its cost (§6); people
  * re-sort into places, builders only while a site is being worked or can
  * start (§4); and grain plus flour is noted to tell next second whether food fell.
  */
-export function everySecond(realm: Realm): Realm {
-  const next = siteWaits(peopleBuild(realm));
+export function everySecond(realm: Realm, away = false): Realm {
+  const next = siteWaits(peopleBuild(petitionsEverySecond(realm, away)));
   const sorted = sortJobs(next, activeSite(next) >= 0);
   return { ...sorted, foodBefore: sorted.stores.grain + sorted.stores.flour };
 }
@@ -132,7 +139,7 @@ export function tick(realm: Realm, dt: number, away: Away | null = null): Realm 
     next = step(next, toNext, away, second);
     // The step the last person left in is the realm's last: the rest of `dt` is dropped.
     if (isFallen(next)) return markFallen(next);
-    next = everySecond(next);
+    next = everySecond(next, away !== null);
     left -= toNext;
     if (!(left > 0)) return next;
   }

@@ -8,7 +8,10 @@ import {
   JOBS,
   MILESTONES,
   MOOD,
+  PETITION,
+  PETITIONABLE,
   QUEUE_MAX,
+  REQUESTERS,
   RESOURCES,
   STOREHOUSE_MAX,
   YEAR_SECONDS,
@@ -16,11 +19,12 @@ import {
   type ChronicleEntry,
   type Cost,
   type Order,
+  type Petition,
   type Realm,
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -143,14 +147,38 @@ function order(v: unknown): Order {
   const waiting = bool(own(o, 'waiting'));
   // A site not started has taken nothing and has no work done; only a site not started waits (§6).
   if ((!started && done !== 0) || (started && waiting)) fail();
+  const by = oneOf(own(o, 'by'), REQUESTERS);
+  // Only a granted petition carries its backer share and mood lift, and a grant lifts by at most 10 × share (§8).
+  const share = num(own(o, 'share'), 0, 1);
+  const lift = num(own(o, 'lift'), 0, PETITION.grantLift);
+  if (
+    by !== 'petition'
+      ? share !== 0 || lift !== 0
+      : !(share > 0) || lift > PETITION.grantLift * share
+  )
+    fail();
   return {
     building,
+    by,
+    share,
+    lift,
     count: int(own(o, 'count'), 1, most),
     cost,
     work,
     done,
     started,
     waiting,
+  };
+}
+
+/** An open petition (§8): a building people can petition for, 1 backer up to the population, a timer under 4 s. */
+function petition(v: unknown): Petition {
+  const o = obj(v);
+  return {
+    building: oneOf(own(o, 'building'), PETITIONABLE),
+    backers: int(own(o, 'backers'), 1, SAVE_LIMITS.count),
+    // Play never banks a whole step: each 4 s moves a backer (§8).
+    timer: int(own(o, 'timer'), 0, PETITION.backerEvery - 1),
   };
 }
 
@@ -193,6 +221,8 @@ function realm(v: unknown): Realm {
     const ordered = queue.reduce((sum, q) => (q.building === c ? sum + q.count : sum), 0);
     if (have + ordered > max) fail();
   }
+  const petitions = arr(own(o, 'petitions'), PETITIONABLE.length).map(petition);
+  if (new Set(petitions.map((p) => p.building)).size !== petitions.length) fail();
   const loaded: Realm = {
     seed: int(own(o, 'seed'), 0, 0xffffffff),
     name: text(own(o, 'name'), NAME, SAVE_LIMITS.nameChars),
@@ -211,6 +241,12 @@ function realm(v: unknown): Realm {
     queue,
     // Grain plus flour a second ago: two stores' worth.
     foodBefore: num(own(o, 'foodBefore'), 0, 2 * SAVE_LIMITS.amount),
+    petitions,
+    // A refusal's cool-off ends at most 5 years from now (§8).
+    refusedUntil: record(own(o, 'refusedUntil'), CONSTRUCTIONS, (x) =>
+      num(x, 0, time + PETITION.coolOff),
+    ),
+    atCap: record(own(o, 'atCap'), RESOURCES, (x) => int(x, 0, YEAR_SECONDS)),
     milestones,
     chronicle: arr(own(o, 'chronicle'), CHRONICLE_MAX).map((e) => entry(e, year)),
   };

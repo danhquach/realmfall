@@ -320,6 +320,7 @@ h3 {
 .locked .label {
   color: var(--muted);
 }
-.queue .label {
+.queue .label,
+.petitions .label {
   white-space: normal;
 }

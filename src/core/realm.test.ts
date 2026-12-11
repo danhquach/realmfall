@@ -34,6 +34,7 @@ import {
   canStart,
   activeSite,
   everySecond,
+  refuse,
   peopleBuild,
   siteWaits,
   createRealm,
@@ -283,6 +284,9 @@ describe('createRealm', () => {
       done: 0,
       started: false,
       waiting: false,
+      by: 'command' as const,
+      share: 0,
+      lift: 0,
     });
     a.stores.grain = 0;
     expect(createRealm(1).queue).toEqual([]);
@@ -324,6 +328,9 @@ describe('tick purity and time', () => {
       ...createRealm(1),
       jobs: { farmer: 9, woodcutter: 2, miner: 0, builder: 1 },
     };
+    // Wood sits at its cap for the whole run: a Storehouse petition would sink mood and
+    // change the run, so one is held off with a cool-off that never ends (§8).
+    full.refusedUntil = { ...full.refusedUntil, storehouse: Infinity };
     let realm = full;
     for (let i = 0; i < 1000; i++) realm = tick(realm, 0.25);
     expect(realm.time).toBeCloseTo(250, 9);
@@ -353,6 +360,9 @@ describe('jobs and places (design §4)', () => {
     done: 0,
     started: false,
     waiting: false,
+    by: 'command' as const,
+    share: 0,
+    lift: 0,
   };
 
   it('has 3 places per Farm, 2 per camp, 2 + ⌊people / 10⌋ builders and no miners yet', () => {
@@ -820,7 +830,9 @@ describe('Storehouse (design §5)', () => {
       'storehouse',
     );
     const site = { building: 'storehouse', count: 1, cost: { wood: 120 }, work: 30, done: 0 };
-    expect(after.queue).toEqual([{ ...site, started: false, waiting: false }]);
+    expect(after.queue).toEqual([
+      { ...site, started: false, waiting: false, by: 'command' as const, share: 0, lift: 0 },
+    ]);
     expect(after.stores.wood).toBe(120);
     expect(construct(after, 1).stores.wood).toBe(0);
   });
@@ -963,7 +975,14 @@ describe('construction queue (design §5)', () => {
     const realm = order(crew(1), 'storehouse');
     const more = { ...realm, storehouse: 3 };
     const first = { building: 'storehouse', count: 1, cost: { wood: 120 }, work: 30, done: 0 };
-    expect(more.queue[0]).toEqual({ ...first, started: false, waiting: false });
+    expect(more.queue[0]).toEqual({
+      ...first,
+      started: false,
+      waiting: false,
+      by: 'command' as const,
+      share: 0,
+      lift: 0,
+    });
     expect(orderCost(more, 'storehouse')).toEqual(storehouseLevel(5).cost);
   });
 
@@ -1002,6 +1021,9 @@ describe('construction queue (design §5)', () => {
     done: 0,
     started: false,
     waiting: false,
+    by: 'command' as const,
+    share: 0,
+    lift: 0,
   });
 
   it('cancelling a level also cancels higher levels queued after it', () => {
@@ -1137,6 +1159,9 @@ describe('build counts (design §5)', () => {
         done: 0,
         started: false,
         waiting: false,
+        by: 'command' as const,
+        share: 0,
+        lift: 0,
       },
     ]);
     expect(construct(next, 1).stores.wood).toBe(realm.stores.wood - 250);
@@ -1288,6 +1313,9 @@ describe('people build basic needs (design §6)', () => {
     done: 0,
     started: false,
     waiting: false,
+    by: 'command' as const,
+    share: 0,
+    lift: 0,
   };
 
   it('start nothing in the opening realm', () => {
@@ -1367,7 +1395,14 @@ describe('building sites (design §6)', () => {
     expect(sorted.jobs.builder).toBe(3);
     expect(sorted.queue[0]!.started).toBe(false);
     const working = tick(sorted, 0.25);
-    expect(working.queue[0]).toMatchObject({ started: true, waiting: false, done: 0.75 });
+    expect(working.queue[0]).toMatchObject({
+      started: true,
+      waiting: false,
+      by: 'command' as const,
+      share: 0,
+      lift: 0,
+      done: 0.75,
+    });
     // 25 taken; 2 woodcutters cut 0.4 wood in each step.
     expect(working.stores.wood).toBeCloseTo(60 + 0.8 - 25);
     expect(lines(working).at(-1)).toBe('Work starts on a House.');
@@ -1443,6 +1478,9 @@ describe('building sites (design §6)', () => {
       done: 0,
       started: false,
       waiting: false,
+      by: 'command' as const,
+      share: 0,
+      lift: 0,
     });
     const realm = { ...withWood(10), storehouse: 1, queue: [level(1000), level(1)] };
     expect(canStart(realm, 1)).toBe(false);
@@ -1722,11 +1760,16 @@ describe('Chronicle (design §12)', () => {
       idle: 0,
       jobs: { farmer: 0, woodcutter: 0, miner: 0, builder: 0 },
     };
+    const asked = {
+      ...base,
+      petitions: [{ building: 'storehouse' as const, backers: 2, timer: 0 }],
+    };
     const cases: [Realm, Realm, string[]][] = [
       [order(base, 'house'), base, ['buildings']],
       [order(base, 'storehouse'), base, ['buildings']],
       [cancelOrder(order(base, 'house'), 0), order(base, 'house'), ['buildings']],
       [finishAll(order(base, 'house')), order(base, 'house'), ['buildings']],
+      [refuse(asked, 'storehouse'), asked, ['petitions']],
       [applyEvent(base, 'harvest'), base, ['events']],
       [applyEvent({ ...base, idle: 10 }, 'plague'), base, ['events']],
       [applyEvent(base, 'vein'), base, ['events']],

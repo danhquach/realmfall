@@ -2,8 +2,9 @@
 import { housingCap } from './buildings.ts';
 import { chronicle } from './chronicle.ts';
 import { type Realm } from './model.ts';
-import { BAND_INFO, MOOD, MOOD_BANDS, moodBand } from './mood.ts';
+import { BAND_INFO, bandLine, MOOD, moodBand } from './mood.ts';
 import { eating, FOOD_VALUE, foodNeeded, loseOne, population, shortfall } from './people.ts';
+import { petitionTerms } from './petitions.ts';
 
 /** The target's base and term weights (§7). */
 export const MOOD_TERMS = {
@@ -30,11 +31,11 @@ export interface MoodTerm {
 
 /**
  * The terms of the mood target that are not 0 now (§7): food quality, hunger,
- * crowding and realm size. Food quality reads a whole second's eating, so the
+ * crowding, realm size and each open petition. Food quality reads a whole second's eating, so the
  * target doesn't depend on how a step is split and matches the reasons shown.
  *
- * TODO(#107 Petitions): −20 × backer share for each open petition (§7, §8), reason
- * "<Building> petition waiting"; no waiting penalty while away (§11).
+ * Away (§11) mood is held and never reads the target, so a waiting petition costs nothing then.
+ *
  * TODO(#110 Storehouse and Tavern): +20 × the share of people served by supplied
  * Taverns (§7), reason "Taverns".
  */
@@ -51,6 +52,7 @@ export function moodTerms(realm: Realm): MoodTerm[] {
     { reason: 'hungry', value: -MOOD_TERMS.hunger * shortfall(realm) },
     { reason: 'crowded', value: people >= housingCap(realm) ? -MOOD_TERMS.crowded : 0 },
     { reason: 'a large realm', value: -size },
+    ...petitionTerms(realm),
   ];
   return terms.filter((t) => t.value !== 0);
 }
@@ -98,8 +100,7 @@ export function updateMood(before: Realm, next: Realm, dt: number, away: boolean
   const was = moodBand(before.mood);
   const now = moodBand(out.mood);
   if (now !== was) {
-    const verb = MOOD_BANDS.indexOf(now) > MOOD_BANDS.indexOf(was) ? 'falls' : 'rises';
-    out = chronicle(out, 'realm', `Mood ${verb} to ${BAND_INFO[now].name}.`);
+    out = chronicle(out, 'realm', bandLine(was, now));
   }
   if (was !== 'angry') return { ...out, unrest: 0 };
   let unrest = before.unrest + dt;

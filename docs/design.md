@@ -289,6 +289,11 @@ Checked once a second. A petition opens only for a building whose requirement is
 A Mill petition can come back as people outgrow the Mills; the same goes for
 every petition whose shortage returns.
 
+How long a store has sat at its cap is counted once a second, up to a year, and
+starts over when the store drops below its cap. The count keeps running while
+you are away (§11), so a shortage that held through the absence can open its
+petition at the first check after you return.
+
 ### No duplicates
 
 - At most one open petition per building. Others who want it join it as
@@ -302,6 +307,8 @@ every petition whose shortage returns.
 - While the shortage lasts, +1 backer every 4 s, up to the population.
 - When the shortage ends, −1 backer every 4 s. At 0 backers the petition is
   withdrawn, with no mood change.
+- Backers are people: when some leave, the count is trimmed to the people left
+  at the next check.
 - Each card shows "N of M people ask for this", what it costs, what it gives,
   and an urgency bar of the backer share.
 
@@ -309,9 +316,14 @@ every petition whose shortage returns.
 
 | Answer | What happens |
 |---|---|
-| **Grant** | The building joins the queue (behind any commands, §6); mood rises at once by 10 × backer share. Not possible while the queue is full, the cost is over a cap or a requirement is missing. |
+| **Grant** | The building joins the queue (behind any commands, §6); mood rises at once by 10 × backer share (kept within 100). Not possible while the queue is full, the cost is over a cap, a requirement is missing or the building is already queued. |
 | **Refuse** | The petition closes; mood drops at once by 20 × backer share; the 5-year cool-off starts. |
 | **Ignore** | The petition stays open. While it waits, it lowers the mood target by 20 × backer share (§7), and backers grow while the shortage lasts. |
+
+A granted petition's site remembers its backer share and the mood the grant
+lifted. Cancelling that site counts as refusing the petition (§6): the lift is
+taken back, mood drops by 20 × the remembered share and the cool-off starts.
+Finishing the site changes nothing more.
 
 Petitions opened, granted, refused and withdrawn are written to the Chronicle.
 

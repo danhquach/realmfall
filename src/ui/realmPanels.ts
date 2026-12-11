@@ -8,17 +8,21 @@ import {
   built,
   canOrder,
   cancelOrder,
+  grant,
   housingCap,
   moodLine,
   needText,
   order,
   orderCost,
   orderWork,
+  PETITIONABLE,
   peopleLine,
   population,
   queueView,
+  petitionView,
   queued,
   rates,
+  refuse,
   storeCaps,
   unmetNeeds,
   type Construction,
@@ -36,6 +40,15 @@ export type Act = (change: (realm: Realm) => Realm) => void;
 function formatCost(cost: Cost): string {
   const parts = RESOURCES.filter((k) => cost[k] !== undefined).map((k) => `${cost[k]} ${k}`);
   return parts.length > 0 ? parts.join(', ') : 'free';
+}
+
+/** One petition row: the building whose petition it shows now, and its controls. */
+interface PetitionRow {
+  building: Construction | null;
+  li: HTMLLIElement;
+  label: HTMLSpanElement;
+  grant: HTMLButtonElement;
+  refuse: HTMLButtonElement;
 }
 
 /** One build-list row; buildings (not levels) also pick how many to build at once. */
@@ -119,7 +132,32 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   });
   buildings.append(el('h3', undefined, 'Queue'), queueStatus, queueList);
 
-  layout.tabs.build.append(people, buildings);
+  // Open petitions, highest backers first (§8). One row per building that can be petitioned for,
+  // made once and reused, so a focused Grant or Refuse button keeps focus; a row answers for the
+  // petition it shows. The cards come with #115.
+  // TODO(#115 Petition cards): a card per petition with what it gives and an urgency bar of the backer share (§8, §14).
+  const petitions = panel('Petitions');
+  const petitionStatus = el('p', 'note', 'No petitions.');
+  const petitionList = el('ul', 'rows petitions');
+  petitionList.setAttribute('role', 'list');
+  const petitionRows = PETITIONABLE.map(() => {
+    const row: PetitionRow = {
+      building: null,
+      li: el('li'),
+      label: el('span', 'label'),
+      grant: button('Grant', () => row.building && act((r) => grant(r, row.building!))),
+      refuse: button('Refuse', () => row.building && act((r) => refuse(r, row.building!))),
+    };
+    const controls = el('span', 'controls');
+    controls.append(row.grant, row.refuse);
+    row.li.append(row.label, controls);
+    row.li.hidden = true;
+    petitionList.append(row.li);
+    return row;
+  });
+  petitions.append(petitionStatus, petitionList);
+
+  layout.tabs.build.append(people, petitions, buildings);
   const renderGoals = mountGoalsPanel(layout.goals);
 
   return (realm) => {
@@ -140,6 +178,21 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     setText(census, `Population ${population(realm)} / ${housingCap(realm)}`);
     setText(mood, moodLine(realm));
     setText(peopleText, peopleLine(realm));
+
+    const asked = petitionView(realm);
+    setText(petitionStatus, asked.length === 0 ? 'No petitions.' : `${asked.length} open.`);
+    petitionRows.forEach((row, i) => {
+      const p = asked[i];
+      row.building = p?.building ?? null;
+      row.li.hidden = !p;
+      if (!p) return;
+      // The reason a petition can't be granted is in the text, never only in the greyed button.
+      const why = p.blocked === null ? '' : ` Can't grant: ${p.blocked}.`;
+      setText(row.label, `${p.label}: ${p.asks} (${formatCost(p.cost)}).${why}`);
+      setEnabled(row.grant, p.blocked === null);
+      setLabel(row.grant, `Grant ${p.label}`);
+      setLabel(row.refuse, `Refuse ${p.label}`);
+    });
 
     for (const row of buildRows) {
       const { c, li, label, btn, count } = row;

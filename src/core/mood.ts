@@ -34,6 +34,12 @@ export function moodBand(mood: number): MoodBand {
   return MOOD_BANDS.find((b) => mood >= BAND_INFO[b].from) ?? 'angry';
 }
 
+/** The Chronicle line for mood moving from band `was` to band `now` (§7): "Mood falls to Unhappy." */
+export function bandLine(was: MoodBand, now: MoodBand): string {
+  const verb = MOOD_BANDS.indexOf(now) > MOOD_BANDS.indexOf(was) ? 'falls' : 'rises';
+  return `Mood ${verb} to ${BAND_INFO[now].name}.`;
+}
+
 /** The work speed of `realm`'s band (§7): it multiplies every job's output and builder work, farming included. */
 export function workSpeed(realm: Realm): number {
   return BAND_INFO[moodBand(realm.mood)].work;
