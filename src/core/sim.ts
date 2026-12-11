@@ -6,6 +6,7 @@ import {
   queued,
   RESOURCES,
   storeCaps,
+  unmetNeeds,
   YEAR_SECONDS,
   type Realm,
   type Resource,
@@ -46,7 +47,8 @@ function row(realm: Realm, year: number): YearRow {
  * One year of decisions, made at the start of the year. People pick their own
  * jobs (§4) and build their own Houses, Farms and camps (§6); the scripted
  * player orders the next Storehouse level when a store is nearly capped and
- * none is queued, so the queue never clogs.
+ * none is queued, so the queue never clogs, and the Mine that level needs
+ * (§5) when none stands.
  *
  * TODO(#116 Sim policies): answer petitions by a named policy (grant all, refuse all, ...), §8;
  * until then every petition waits, as an ignored one does.
@@ -54,7 +56,12 @@ function row(realm: Realm, year: number): YearRow {
 export function decide(realm: Realm): Realm {
   const caps = storeCaps(realm);
   const full = RESOURCES.some((k) => realm.stores[k] >= caps[k] * STRATEGY.storeFull);
-  return full && queued(realm, 'storehouse') === 0 ? order(realm, 'storehouse') : realm;
+  if (!full || queued(realm, 'storehouse') > 0) return realm;
+  // Storehouse level 2 and up need a Mine (§5): order it, once, when that is all that is missing.
+  const mine = unmetNeeds(realm, 'storehouse').some(
+    (n) => 'building' in n && n.building === 'mine',
+  );
+  return mine && queued(realm, 'mine') === 0 ? order(realm, 'mine') : order(realm, 'storehouse');
 }
 
 /**

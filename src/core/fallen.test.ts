@@ -13,11 +13,11 @@ import {
 } from './realm.ts';
 import { parse, serialize } from './save.ts';
 
-const NO_JOBS = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 };
+const NO_JOBS = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 };
 
 /** No one left, and no workplace, so anyone added stays idle through the re-sort (§4). */
 function empty(seed = 1): Realm {
-  const buildings = { house: 3, farm: 0, camp: 0, mill: 0 };
+  const buildings = { house: 3, farm: 0, camp: 0, mill: 0, mine: 0, blacksmith: 0 };
   return { ...createRealm(seed), idle: 0, jobs: { ...NO_JOBS }, buildings };
 }
 

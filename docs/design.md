@@ -101,7 +101,7 @@ being worked (§6).
 Once a second people re-sort into places in this order, food first. Each step
 takes from the people the earlier steps left over:
 
-1. **Millers:** mill places, up to the number needed to make flour for everyone and the Taverns (⌈(population ÷ 6 + Tavern flour) ÷ miller output⌉). Only as many millers m are taken as the farmers can feed: the largest m up to that number such that m × miller grain ≤ min(farmers needed for m millers, farm places, population − m) × farmer output, so a Mill never takes the people who would grow its grain (flour is worth 3 food, so millers are always worth it while farmers can feed them). No store is read, so the sort doesn't change as stores fill and empty.
+1. **Millers:** mill places, up to the number needed to make flour for everyone and the Taverns (⌈(population ÷ 6 + Tavern flour) ÷ miller output⌉). Only as many millers m are taken as the farmers can feed: the largest m up to that number such that m × miller grain ≤ min(farmers needed for m millers, farm places, population − m) × farmer output, so a Mill never takes the people who would grow its grain (flour is worth 3 food, so millers are always worth it while farmers can feed them). No food store is read, so the sort doesn't change as grain and flour fill and empty; only whole tools in store (which change output, §5) move it.
 2. **Farmers:** enough to grow 1.1 × the grain needed this second (grain eaten
    after flour, grain the millers grind, grain the Taverns use), up to the
    farm places.
@@ -202,9 +202,11 @@ when the level is built.
 - **Wear:** every tool in use wears out after 10 years in use: the store
   loses (tools in use ÷ 80) per second.
 - A smith makes one tool every 5 s from 1 ore and 1 wood, and stops while
-  either runs out or the tools store is full.
-- The People line shows how many workers have tools ("12 of 30 workers have
-  tools").
+  either runs out or the tools store is full. Like a Mill, it works only with
+  ore and wood that exist (the store plus what is dug and cut that second), and
+  with the tools store full it makes just the tools that wear out.
+- The People panel shows, under the People line, how many workers have tools
+  ("12 of 30 workers have tools"): the whole tools in store, up to the workers.
 
 ## 6. Building
 

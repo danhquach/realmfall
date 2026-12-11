@@ -29,7 +29,7 @@ import {
   type Realm,
 } from './realm.ts';
 
-const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 };
+const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 };
 
 /**
  * A village of `people` with `mills` Mills, sorted into places, nothing for people to build:
@@ -43,7 +43,14 @@ function village(people: number, mills: number, fields: Partial<Realm> = {}): Re
     jobs: NOBODY,
     mood: 60,
     stores: { grain: 100, flour: 0, wood: 0, ore: 0, tools: 0 },
-    buildings: { house: Math.floor(people / 5), farm: 8, camp: 0, mill: mills },
+    buildings: {
+      house: Math.floor(people / 5),
+      farm: 8,
+      camp: 0,
+      mill: mills,
+      mine: 0,
+      blacksmith: 0,
+    },
     ...fields,
   });
 }
@@ -152,7 +159,9 @@ describe('millers in the sort (§4 Jobs)', () => {
 
   it('takes millers before farmers, and farmers grow for the grain the millers grind', () => {
     // 2 Farms hold 6 farmers.
-    const r = village(36, 2, { buildings: { house: 7, farm: 2, camp: 0, mill: 2 } });
+    const r = village(36, 2, {
+      buildings: { house: 7, farm: 2, camp: 0, mill: 2, mine: 0, blacksmith: 0 },
+    });
     expect(r.jobs.miller).toBe(4);
     // 4 millers grind 6 grain/s into flour for all 36 (6 flour/s): 1.1 × 6 ÷ 1.5 → 5 farmers,
     // and the spare farm place takes one more (§4 Jobs step 6).
@@ -162,7 +171,9 @@ describe('millers in the sort (§4 Jobs)', () => {
   });
 
   it('says "1 miller" for one', () => {
-    const r = village(9, 1, { buildings: { house: 2, farm: 1, camp: 0, mill: 1 } });
+    const r = village(9, 1, {
+      buildings: { house: 2, farm: 1, camp: 0, mill: 1, mine: 0, blacksmith: 0 },
+    });
     expect(peopleLine(r)).toBe('3 farmers, 1 miller, 5 idle');
   });
 
@@ -175,7 +186,7 @@ describe('millers in the sort (§4 Jobs)', () => {
       sortJobs(
         {
           ...village(1, mills),
-          buildings: { house: 1, farm: 2, camp: 0, mill: mills },
+          buildings: { house: 1, farm: 2, camp: 0, mill: mills, mine: 0, blacksmith: 0 },
           stores: { grain, flour, wood: 0, ore: 0, tools: 0 },
         },
         false,
@@ -193,7 +204,9 @@ describe('millers in the sort (§4 Jobs)', () => {
   it('takes only as many millers as the farmers can feed', () => {
     const sorted = (people: number, farms: number, mills: number, camps = 0) =>
       sortJobs(
-        village(people, mills, { buildings: { house: 9, farm: farms, camp: camps, mill: mills } }),
+        village(people, mills, {
+          buildings: { house: 9, farm: farms, camp: camps, mill: mills, mine: 0, blacksmith: 0 },
+        }),
         false,
       ).jobs;
     // 2 people: the farmer grows 1.5 grain/s, enough for 1 miller.
@@ -211,7 +224,7 @@ describe('millers in the sort (§4 Jobs)', () => {
       { grain: 0, flour: 400 },
     ]) {
       const r = village(36, 2, {
-        buildings: { house: 9, farm: 8, camp: 11, mill: 2 },
+        buildings: { house: 9, farm: 8, camp: 11, mill: 2, mine: 0, blacksmith: 0 },
         stores: { ...stores, wood: 0, ore: 0, tools: 0 },
       });
       expect(r.jobs.miller).toBe(4);
@@ -224,7 +237,7 @@ describe('millers in the sort (§4 Jobs)', () => {
   it('gives the same sort at every grain and flour level', () => {
     const at = (grain: number, flour: number) =>
       village(36, 2, {
-        buildings: { house: 9, farm: 1, camp: 0, mill: 2 },
+        buildings: { house: 9, farm: 1, camp: 0, mill: 2, mine: 0, blacksmith: 0 },
         stores: { grain, flour, wood: 0, ore: 0, tools: 0 },
       }).jobs;
     const first = at(0, 0);
@@ -236,7 +249,7 @@ describe('millers in the sort (§4 Jobs)', () => {
   it('keeps millers steady every second, with no flapping, at any flour level', () => {
     for (const flour of [0, 50, 150, 400]) {
       let r = village(36, 2, {
-        buildings: { house: 9, farm: 1, camp: 0, mill: 2 },
+        buildings: { house: 9, farm: 1, camp: 0, mill: 2, mine: 0, blacksmith: 0 },
         stores: { grain: 0, flour, wood: 0, ore: 0, tools: 0 },
       });
       const millers = new Set<number>();
@@ -251,7 +264,7 @@ describe('millers in the sort (§4 Jobs)', () => {
   it('recovers a lone person with a Mill, empty stores and Farms, instead of falling', () => {
     let r: Realm = {
       ...village(1, 1),
-      buildings: { house: 1, farm: 2, camp: 0, mill: 1 },
+      buildings: { house: 1, farm: 2, camp: 0, mill: 1, mine: 0, blacksmith: 0 },
       stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
     };
     r = sortJobs(r, false);
@@ -296,7 +309,7 @@ describe('what millers make (§3)', () => {
     staffed(
       village(6, 1, {
         stores: { grain: 100, flour: 50, wood: 0, ore: 0, tools: 0 },
-        buildings: { house: 2, farm: 8, camp: 0, mill: 1 },
+        buildings: { house: 2, farm: 8, camp: 0, mill: 1, mine: 0, blacksmith: 0 },
         ...fields,
       }),
       { miller: 2 },
@@ -408,9 +421,12 @@ describe('what millers make (§3)', () => {
   it('lifts the food quality of mood while flour is eaten (§7)', () => {
     // All the food is eaten as flour: 50 + 20.
     expect(moodTarget(mill())).toBeCloseTo(70);
-    const bare = staffed(village(6, 0, { buildings: { house: 2, farm: 8, camp: 0, mill: 0 } }), {
-      farmer: 2,
-    });
+    const bare = staffed(
+      village(6, 0, { buildings: { house: 2, farm: 8, camp: 0, mill: 0, mine: 0, blacksmith: 0 } }),
+      {
+        farmer: 2,
+      },
+    );
     expect(moodTarget(bare)).toBeCloseTo(50);
   });
 });
@@ -453,7 +469,7 @@ describe('a realm with enough Mills feeds the same people on fewer farmers (§4)
   /** Under 25 s, so no event (§11) lands in the run. 36 people in 7 Houses with `farms` Farms and `mills` Mills, run for `seconds`; nothing to build. */
   function run(mills: number, farms: number, seconds: number): Realm {
     let r = village(36, mills, {
-      buildings: { house: 7, farm: farms, camp: 0, mill: mills },
+      buildings: { house: 7, farm: farms, camp: 0, mill: mills, mine: 0, blacksmith: 0 },
       stores: { grain: 30, flour: 0, wood: 0, ore: 0, tools: 0 },
     });
     for (let i = 0; i < seconds * 4; i++) r = tick(r, 0.25);
@@ -473,7 +489,9 @@ describe('a realm with enough Mills feeds the same people on fewer farmers (§4)
   it('leaves more people for other work once farm places are not spare', () => {
     // 11 Woodcutter's camps give 22 places, so 14 farmers and 22 woodcutters take all 36 people.
     const place = (mills: number) =>
-      village(36, mills, { buildings: { house: 7, farm: 8, camp: 11, mill: mills } });
+      village(36, mills, {
+        buildings: { house: 7, farm: 8, camp: 11, mill: mills, mine: 0, blacksmith: 0 },
+      });
     expect(place(0).jobs.farmer).toBe(14);
     expect(place(0).idle).toBe(0);
     const milled = place(2);

@@ -116,7 +116,7 @@ describe('goods and eating (design §3)', () => {
     return {
       ...realm,
       idle: people,
-      jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
+      jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 },
       stores: { ...realm.stores, grain, flour },
     };
   };
@@ -156,7 +156,7 @@ describe('goods and eating (design §3)', () => {
     // 6 people need 0.75 food in a 0.25 s step; 0.05 flour (0.15 food) covers part, grain the rest.
     const realm = {
       ...mouths(4, 10, 0.05),
-      jobs: { farmer: 2, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
+      jobs: { farmer: 2, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 },
     };
     const after = tick(realm, 0.25);
     const eaten =
@@ -216,7 +216,7 @@ describe('tick', () => {
     const realm = {
       ...createRealm(1),
       idle: 10,
-      buildings: { house: 3, farm: 0, camp: 1, mill: 0 },
+      buildings: { house: 3, farm: 0, camp: 1, mill: 0, mine: 0, blacksmith: 0 },
     };
     const next = tick(realm, EVENT.every - 1);
     expect(next.stores.grain).toBe(0);
@@ -237,7 +237,14 @@ describe('createRealm', () => {
     expect(realm.name).toBe('Hearthmoor');
     expect(realm.time).toBe(0);
     expect(realm.year).toBe(1);
-    expect(realm.buildings).toEqual({ house: 3, farm: 2, camp: 1, mill: 0 });
+    expect(realm.buildings).toEqual({
+      house: 3,
+      farm: 2,
+      camp: 1,
+      mill: 0,
+      mine: 0,
+      blacksmith: 0,
+    });
     expect(realm.storehouse).toBe(0);
     expect(realm.queue).toEqual([]);
     expect(realm.stores).toEqual({ grain: 100, flour: 0, wood: 60, ore: 0, tools: 0 });
@@ -248,7 +255,14 @@ describe('createRealm', () => {
   it('starts with 10 people: 6 farmers, 2 woodcutters, 2 idle (design §3, §4)', () => {
     const realm = createRealm(7);
     expect(realm.idle).toBe(2);
-    expect(realm.jobs).toEqual({ farmer: 6, miller: 0, woodcutter: 2, miner: 0, builder: 0 });
+    expect(realm.jobs).toEqual({
+      farmer: 6,
+      miller: 0,
+      woodcutter: 2,
+      miner: 0,
+      smith: 0,
+      builder: 0,
+    });
     expect(peopleLine(realm)).toBe('6 farmers, 2 woodcutters, 2 idle');
     expect(housingCap(realm)).toBe(15);
   });
@@ -327,7 +341,7 @@ describe('tick purity and time', () => {
     // A full house (15 of 15) rules out growth, so rates stay fixed and one big step must match.
     const full = {
       ...createRealm(1),
-      jobs: { farmer: 9, miller: 0, woodcutter: 2, miner: 0, builder: 1 },
+      jobs: { farmer: 9, miller: 0, woodcutter: 2, miner: 0, smith: 0, builder: 1 },
     };
     // Wood sits at its cap for the whole run: a Storehouse petition would sink mood and
     // change the run, so one is held off with a cool-off that never ends (§8).
@@ -347,8 +361,8 @@ describe('jobs and places (design §4)', () => {
       {
         ...createRealm(1),
         idle: people,
-        jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
-        buildings: { house: 20, farm: farms, camp: camps, mill: 0 },
+        jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 },
+        buildings: { house: 20, farm: farms, camp: camps, mill: 0, mine: 0, blacksmith: 0 },
         queue,
       },
       queue.length > 0,
@@ -377,7 +391,14 @@ describe('jobs and places (design §4)', () => {
   it('fills farms for 1.1 × the grain needed first, then camps, then the spare farm places', () => {
     // 30 people eat 15 grain/s: ⌈16.5 / 1.5⌉ = 11 farmers, 6 woodcutters, 1 more farmer, 12 idle.
     const realm = village(30, 4, 3);
-    expect(realm.jobs).toEqual({ farmer: 12, miller: 0, woodcutter: 6, miner: 0, builder: 0 });
+    expect(realm.jobs).toEqual({
+      farmer: 12,
+      miller: 0,
+      woodcutter: 6,
+      miner: 0,
+      smith: 0,
+      builder: 0,
+    });
     expect(realm.idle).toBe(12);
   });
 
@@ -388,6 +409,7 @@ describe('jobs and places (design §4)', () => {
       miller: 0,
       woodcutter: 1,
       miner: 0,
+      smith: 0,
       builder: 0,
     });
     // 1 person farms.
@@ -396,6 +418,7 @@ describe('jobs and places (design §4)', () => {
       miller: 0,
       woodcutter: 0,
       miner: 0,
+      smith: 0,
       builder: 0,
     });
   });
@@ -410,7 +433,14 @@ describe('jobs and places (design §4)', () => {
   it('takes builder places, after the farmers food needs, only while a site is queued', () => {
     // 10 people: 4 farmers for food, 3 builders, 2 woodcutters, 1 more farmer.
     const realm = village(10, 2, 1, [site]);
-    expect(realm.jobs).toEqual({ farmer: 5, miller: 0, woodcutter: 2, miner: 0, builder: 3 });
+    expect(realm.jobs).toEqual({
+      farmer: 5,
+      miller: 0,
+      woodcutter: 2,
+      miner: 0,
+      smith: 0,
+      builder: 3,
+    });
     expect(realm.idle).toBe(0);
     expect(village(10, 2, 1).jobs.builder).toBe(0);
   });
@@ -427,7 +457,14 @@ describe('jobs and places (design §4)', () => {
 
   it('makes output only from filled places', () => {
     const none = village(10, 0, 0);
-    expect(none.jobs).toEqual({ farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 });
+    expect(none.jobs).toEqual({
+      farmer: 0,
+      miller: 0,
+      woodcutter: 0,
+      miner: 0,
+      smith: 0,
+      builder: 0,
+    });
     expect(none.idle).toBe(10);
     expect(rates(none).grain).toBeCloseTo(-5);
     expect(rates(none).wood).toBe(0);
@@ -437,7 +474,7 @@ describe('jobs and places (design §4)', () => {
     const realm = {
       ...createRealm(1),
       idle: 10,
-      jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
+      jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 },
     };
     const quarter = tick(realm, 0.25);
     expect(quarter.idle).toBe(10);
@@ -470,7 +507,7 @@ describe('jobs and places (design §4)', () => {
     const realm = {
       ...createRealm(1),
       idle: 0,
-      jobs: { farmer: 6, miller: 0, woodcutter: 2, miner: 0, builder: 5 },
+      jobs: { farmer: 6, miller: 0, woodcutter: 2, miner: 0, smith: 0, builder: 5 },
     };
     expect(buildRate(realm)).toBe(3);
   });
@@ -481,21 +518,21 @@ describe('jobs and places (design §4)', () => {
       peopleLine({
         ...realm,
         idle: 0,
-        jobs: { farmer: 1, miller: 0, woodcutter: 0, miner: 0, builder: 1 },
+        jobs: { farmer: 1, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 1 },
       }),
     ).toBe('1 farmer, 1 builder');
     expect(
       peopleLine({
         ...realm,
         idle: 1,
-        jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
+        jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 },
       }),
     ).toBe('1 idle');
     expect(
       peopleLine({
         ...realm,
         idle: 0,
-        jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
+        jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 },
       }),
     ).toBe('No one');
   });
@@ -543,7 +580,10 @@ describe('growth (design §4)', () => {
 
   it('raises the cap by 5 per house', () => {
     // 4 Farms feed the full 20, so the realm never starves on the way up.
-    const realm = still({ ...createRealm(1), buildings: { house: 4, farm: 4, camp: 1, mill: 0 } });
+    const realm = still({
+      ...createRealm(3),
+      buildings: { house: 4, farm: 4, camp: 1, mill: 0, mine: 0, blacksmith: 0 },
+    });
     expect(housingCap(realm)).toBe(20);
     expect(population(run(realm, 100))).toBe(20);
   });
@@ -554,7 +594,7 @@ describe('growth (design §4)', () => {
       ...createRealm(1),
       stores: { grain: 5, flour: 0, wood: 0, ore: 0, tools: 0 },
       idle: 3,
-      jobs: { farmer: 2, miller: 0, woodcutter: 0, miner: 0, builder: 1 },
+      jobs: { farmer: 2, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 1 },
     };
     expect(untimed(hungry, 20).idle).toBe(3);
   });
@@ -573,7 +613,7 @@ describe('growth (design §4)', () => {
       ...createRealm(1),
       stores: { grain: 5.01, flour: 0, wood: 0, ore: 0, tools: 0 },
       idle: 4,
-      jobs: { farmer: 3, miller: 0, woodcutter: 2, miner: 0, builder: 0 },
+      jobs: { farmer: 3, miller: 0, woodcutter: 2, miner: 0, smith: 0, builder: 0 },
     };
     expect(rates(fed).grain).toBeCloseTo(0);
     expect(untimed(fed, 4).idle).toBe(5);
@@ -585,7 +625,7 @@ describe('growth (design §4)', () => {
       ...createRealm(1),
       idle: 3,
       stores: { grain: 5.5, flour: 0, wood: 0, ore: 0, tools: 0 },
-      jobs: { farmer: 0, miller: 0, woodcutter: 2, miner: 0, builder: 1 },
+      jobs: { farmer: 0, miller: 0, woodcutter: 2, miner: 0, smith: 0, builder: 1 },
       growth: 3,
     };
     const next = tick(hungry, 0.25);
@@ -627,7 +667,7 @@ describe('starvation (design §4)', () => {
       ...createRealm(1),
       stores: { ...empty },
       idle: 4,
-      jobs: { farmer: 0, miller: 0, woodcutter: 2, miner: 0, builder: 0 },
+      jobs: { farmer: 0, miller: 0, woodcutter: 2, miner: 0, smith: 0, builder: 0 },
     };
     expect(shortfall(starving)).toBe(1);
     expect(population(run(starving, 3.75))).toBe(6);
@@ -644,7 +684,7 @@ describe('starvation (design §4)', () => {
       mood: 79,
       stores: { ...empty },
       idle: 5,
-      jobs: { farmer: 3, miller: 0, woodcutter: 2, miner: 0, builder: 0 },
+      jobs: { farmer: 3, miller: 0, woodcutter: 2, miner: 0, smith: 0, builder: 0 },
     };
     expect(shortfall(short)).toBeCloseTo(0.1);
     expect(population(run(short, 39.5))).toBe(10);
@@ -659,7 +699,7 @@ describe('starvation (design §4)', () => {
       ...createRealm(1),
       stores: { ...empty },
       idle: 1,
-      jobs: { farmer: 0, miller: 0, woodcutter: 1, miner: 1, builder: 1 },
+      jobs: { farmer: 0, miller: 0, woodcutter: 1, miner: 1, smith: 0, builder: 1 },
     };
     const lost: string[] = [];
     for (let i = 0; i < 400 && population(realm) > 0; i++) {
@@ -680,7 +720,7 @@ describe('starvation (design §4)', () => {
       ...createRealm(1),
       stores: { ...empty },
       idle: 1,
-      jobs: { farmer: 1, miller: 0, woodcutter: 2, miner: 2, builder: 0 },
+      jobs: { farmer: 1, miller: 0, woodcutter: 2, miner: 2, smith: 0, builder: 0 },
     };
     expect(shortfall(realm)).toBeCloseTo(0.5);
     const r = rates(realm);
@@ -697,9 +737,9 @@ describe('starvation (design §4)', () => {
       ...createRealm(1),
       stores: { ...empty },
       idle: 4,
-      jobs: { farmer: 0, miller: 0, woodcutter: 2, miner: 0, builder: 0 },
+      jobs: { farmer: 0, miller: 0, woodcutter: 2, miner: 0, smith: 0, builder: 0 },
       // No Farm, so the once-a-second re-sort leaves no one farming.
-      buildings: { house: 3, farm: 0, camp: 1, mill: 0 },
+      buildings: { house: 3, farm: 0, camp: 1, mill: 0, mine: 0, blacksmith: 0 },
     };
     expect(tick(starving, 8).idle).toBe(2);
   });
@@ -709,7 +749,7 @@ describe('starvation (design §4)', () => {
       ...createRealm(1),
       stores: { ...empty },
       idle: 4,
-      jobs: { farmer: 0, miller: 0, woodcutter: 2, miner: 0, builder: 0 },
+      jobs: { farmer: 0, miller: 0, woodcutter: 2, miner: 0, smith: 0, builder: 0 },
       growth: 3.75,
     };
     const next = tick(starving, 0.25);
@@ -722,7 +762,7 @@ describe('starvation (design §4)', () => {
       ...createRealm(1),
       stores: { ...empty },
       idle: 4,
-      jobs: { farmer: 0, miller: 0, woodcutter: 2, miner: 0, builder: 0 },
+      jobs: { farmer: 0, miller: 0, woodcutter: 2, miner: 0, smith: 0, builder: 0 },
     };
     const hungry = run(starving, 1.5);
     expect(hungry.hunger).toBeCloseTo(1.5);
@@ -739,13 +779,13 @@ describe('starvation (design §4)', () => {
     const doomed = {
       ...createRealm(1),
       stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
-      jobs: { farmer: 0, miller: 0, woodcutter: 2, miner: 2, builder: 0 },
+      jobs: { farmer: 0, miller: 0, woodcutter: 2, miner: 2, smith: 0, builder: 0 },
     };
     const realm = run(doomed, 200);
     for (const k of RESOURCES) expect(realm.stores[k]).toBeGreaterThanOrEqual(0);
     expect(population(realm)).toBe(0);
     expect(realm.idle).toBe(0);
-    expect(Object.values(realm.jobs)).toEqual([0, 0, 0, 0, 0]);
+    expect(Object.values(realm.jobs)).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });
 
@@ -760,7 +800,7 @@ describe('store caps (design §3)', () => {
     const realm = {
       ...createRealm(1),
       idle: 0,
-      jobs: { farmer: 20, miller: 0, woodcutter: 10, miner: 10, builder: 0 },
+      jobs: { farmer: 20, miller: 0, woodcutter: 10, miner: 10, smith: 0, builder: 0 },
     };
     const next = untimed(realm, 1000);
     expect(next.stores).toEqual({ grain: 300, flour: 0, wood: 200, ore: 100, tools: 0 });
@@ -780,7 +820,7 @@ describe('store caps (design §3)', () => {
       ...createRealm(1),
       storehouse: 2,
       // 12 farmers feed all 36 people, so starvation never cuts wood.
-      jobs: { farmer: 12, miller: 0, woodcutter: 20, miner: 0, builder: 0 },
+      jobs: { farmer: 12, miller: 0, woodcutter: 20, miner: 0, smith: 0, builder: 0 },
     };
     expect(untimed(realm, 1000).stores.wood).toBe(1500);
   });
@@ -789,6 +829,8 @@ describe('store caps (design §3)', () => {
 describe('Storehouse (design §5)', () => {
   const rich = (level: number): Realm => ({
     ...createRealm(1),
+    // Storehouse level 2 and up need a Mine (§5).
+    buildings: { ...createRealm(1).buildings, mine: 1 },
     storehouse: level,
     stores: { ...storehouseLevel(level).caps },
   });
@@ -898,7 +940,7 @@ describe('canAfford / pay', () => {
   it("can't pay a cost above the store cap, however long you wait", () => {
     const realm = {
       ...createRealm(1),
-      jobs: { farmer: 4, miller: 0, woodcutter: 6, miner: 0, builder: 0 },
+      jobs: { farmer: 4, miller: 0, woodcutter: 6, miner: 0, smith: 0, builder: 0 },
     };
     expect(canAfford(tick(realm, 10000), { wood: 201 })).toBe(false);
   });
@@ -991,7 +1033,7 @@ describe('construction queue (design §5)', () => {
     const starving = {
       ...crew(4),
       idle: 13,
-      jobs: { farmer: 1, miller: 0, woodcutter: 2, miner: 0, builder: 4 },
+      jobs: { farmer: 1, miller: 0, woodcutter: 2, miner: 0, smith: 0, builder: 4 },
       stores: { grain: 0, flour: 0, wood: 200, ore: 50, tools: 0 },
     };
     const s = shortfall(starving);
@@ -1057,6 +1099,7 @@ describe('construction queue (design §5)', () => {
   it('cancelling a level also cancels higher levels queued after it', () => {
     let realm: Realm = {
       ...crew(1),
+      buildings: { ...crew(1).buildings, mine: 1 },
       storehouse: 1,
       stores: { grain: 0, flour: 0, wood: 500, ore: 250, tools: 0 },
     };
@@ -1076,7 +1119,12 @@ describe('construction queue (design §5)', () => {
   });
 
   it('cancelling a higher level keeps the lower one', () => {
-    const realm: Realm = { ...crew(1), storehouse: 1, queue: [level(360, 40), level(1080, 120)] };
+    const realm: Realm = {
+      ...crew(1),
+      buildings: { ...crew(1).buildings, mine: 1 },
+      storehouse: 1,
+      queue: [level(360, 40), level(1080, 120)],
+    };
     expect(cancelOrder(realm, 1).queue).toEqual([realm.queue[0]]);
   });
 
@@ -1090,8 +1138,10 @@ describe('construction queue (design §5)', () => {
     for (const i of [-1, 1, 0.5, NaN]) expect(cancelOrder(realm, i)).toBe(realm);
   });
 
-  it('House, Farm, camp and Storehouse need nothing', () => {
-    for (const c of CONSTRUCTIONS) expect(unmetNeeds(crew(0), c)).toEqual([]);
+  it('House, Farm, camp, Mill, Mine and Storehouse level 1 need nothing', () => {
+    for (const c of CONSTRUCTIONS) {
+      if (c !== 'blacksmith') expect(unmetNeeds(crew(0), c)).toEqual([]);
+    }
     expect(needText({ building: 'farm', level: 1 })).toBe('Farm');
     expect(needText({ building: 'storehouse', level: 2 })).toBe('Storehouse level 2');
     expect(needText({ people: 15 })).toBe('15 people');
@@ -1103,6 +1153,8 @@ describe('construction queue (design §5)', () => {
       Infinity,
       Infinity,
       Infinity,
+      Infinity,
+      Infinity,
       STOREHOUSE_MAX,
     ]);
   });
@@ -1110,6 +1162,7 @@ describe('construction queue (design §5)', () => {
   it(`stops the Storehouse at level ${STOREHOUSE_MAX}, queued levels counting`, () => {
     const rich = {
       ...crew(1),
+      buildings: { ...crew(1).buildings, mine: 1 },
       stores: { grain: 0, flour: 0, wood: 1e300, ore: 1e300, tools: 0 },
     };
     const ordered = order({ ...rich, storehouse: STOREHOUSE_MAX - 1 }, 'storehouse');
@@ -1138,8 +1191,8 @@ describe('construction queue (design §5)', () => {
     const lone = {
       ...crew(0),
       idle: 0,
-      jobs: { farmer: 1, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
-      buildings: { house: 0, farm: 1, camp: 0, mill: 0 },
+      jobs: { farmer: 1, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 },
+      buildings: { house: 0, farm: 1, camp: 0, mill: 0, mine: 0, blacksmith: 0 },
     };
     const realm = order(lone, 'house');
     const later = tick(realm, 1000);
@@ -1154,6 +1207,7 @@ describe('build counts (design §5)', () => {
     const realm = createRealm(1);
     return {
       ...realm,
+      buildings: { ...realm.buildings, mine: 1 },
       storehouse: 3,
       idle: 0,
       jobs: { ...realm.jobs, builder: 1 },
@@ -1389,7 +1443,10 @@ describe('people build basic needs (design §6)', () => {
   });
 
   it('costs the same for every House, however many stand', () => {
-    const many = at({ idle: 5, buildings: { house: 40, farm: 2, camp: 1, mill: 0 } });
+    const many = at({
+      idle: 5,
+      buildings: { house: 40, farm: 2, camp: 1, mill: 0, mine: 0, blacksmith: 0 },
+    });
     expect(orderCost(many, 'house')).toEqual({ wood: 25 });
     expect(orderWork(many, 'house')).toBe(20);
   });
@@ -1459,7 +1516,11 @@ describe('building sites (design §6)', () => {
   it('says what a count or a level waits for', () => {
     const three = siteWaits(order(withWood(10), 'house', 3));
     expect(lines(three).at(-1)).toBe('3 Houses wait for wood: 10 / 75.');
-    const level = { ...withWood(400), storehouse: 1 };
+    const level = {
+      ...withWood(400),
+      buildings: { ...createRealm(1).buildings, mine: 1 },
+      storehouse: 1,
+    };
     expect(lines(siteWaits(order(level, 'storehouse'))).at(-1)).toBe(
       'Storehouse level 2 waits for ore: 0 / 40.',
     );
@@ -1638,12 +1699,19 @@ describe('events (design §11)', () => {
     const realm = {
       ...base(),
       idle: 1,
-      jobs: { farmer: 3, miller: 0, woodcutter: 2, miner: 1, builder: 0 },
+      jobs: { farmer: 3, miller: 0, woodcutter: 2, miner: 1, smith: 0, builder: 0 },
     };
     const after = applyEvent(realm, 'plague');
     expect(population(after)).toBe(population(realm) - 2);
     expect(after.idle).toBe(0);
-    expect(after.jobs).toEqual({ farmer: 3, miller: 0, woodcutter: 2, miner: 0, builder: 0 });
+    expect(after.jobs).toEqual({
+      farmer: 3,
+      miller: 0,
+      woodcutter: 2,
+      miner: 0,
+      smith: 0,
+      builder: 0,
+    });
     expect(last(after).text).toBe('Plague: 2 people died.');
   });
 
@@ -1651,7 +1719,7 @@ describe('events (design §11)', () => {
     const six = {
       ...base(),
       idle: 0,
-      jobs: { farmer: 4, miller: 0, woodcutter: 2, miner: 0, builder: 0 },
+      jobs: { farmer: 4, miller: 0, woodcutter: 2, miner: 0, smith: 0, builder: 0 },
     };
     expect(population(six)).toBe(6);
     expect(possibleEvents(six)).not.toContain('plague');
@@ -1666,7 +1734,8 @@ describe('events (design §11)', () => {
   });
 
   it('picks each of the three events, equally likely', () => {
-    const realm = base();
+    // A Mine stands, so a Rich vein can happen (§12).
+    const realm = { ...base(), buildings: { ...base().buildings, mine: 1 } };
     expect(possibleEvents(realm)).toEqual([...EVENTS]);
     expect(EVENTS).toEqual(['harvest', 'plague', 'vein']);
     const titles = [0, 0.4, 0.8].map((v) => last(randomEvent(realm, roll(v))).text);
@@ -1787,7 +1856,11 @@ describe('Chronicle (design §12)', () => {
   });
 
   it(`stays at ${CHRONICLE_MAX} over a long run`, () => {
-    const next = tick(createRealm(3), EVENT.every * 300);
+    // Every petition refused for good, so no waiting petition sours the mood and the realm lives on.
+    const first = createRealm(3);
+    const refused = { ...first.refusedUntil };
+    for (const c of CONSTRUCTIONS) refused[c] = Infinity;
+    const next = tick({ ...first, refusedUntil: refused }, EVENT.every * 300);
     expect(next.chronicle).toHaveLength(CHRONICLE_MAX);
     expect(next.chronicle.at(-1)!.year).toBe(next.year);
   });
@@ -1801,7 +1874,7 @@ describe('Chronicle (design §12)', () => {
     const nobody = {
       ...base,
       idle: 0,
-      jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
+      jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 },
     };
     const asked = {
       ...base,
@@ -1905,7 +1978,7 @@ describe('Goals panel (design §10)', () => {
     const realm = {
       ...start(),
       idle: 10,
-      jobs: { farmer: 20, miller: 0, woodcutter: 5, miner: 2, builder: 0 },
+      jobs: { farmer: 20, miller: 0, woodcutter: 5, miner: 2, smith: 0, builder: 0 },
     };
     expect(milestoneProgress(realm)[0]!.count).toBe(37);
   });
@@ -1929,25 +2002,34 @@ describe('Goals panel (design §10)', () => {
   });
 
   describe('Next hint', () => {
+    /** A Mine stands, so no building waits on a requirement. */
+    const mined = (): Realm => ({ ...start(), buildings: { ...start().buildings, mine: 1 } });
+
+    it('points at the Mine first: the Blacksmith needs one', () => {
+      expect(nextGoal(start())).toBe('Next: build the Mine to unlock the Blacksmith.');
+      const queued = order(start(), 'mine');
+      expect(nextGoal(queued)).toBe('Next: finish the Mine to unlock the Blacksmith.');
+    });
+
     it('names the first open milestone with its progress', () => {
-      const realm = start();
+      const realm = mined();
       expect(nextGoal(realm)).toBe(`Next: 50 people (${population(realm)} / 50).`);
     });
 
     it('skips reached milestones', () => {
-      const realm = { ...start(), milestones: ['people' as const], storehouse: 2 };
+      const realm = { ...mined(), milestones: ['people' as const], storehouse: 2 };
       expect(nextGoal(realm)).toBe('Next: Storehouse level 3 (2 / 3).');
     });
 
     it('always shows something while any milestone remains', () => {
       for (let i = 0; i < MILESTONES.length; i++) {
-        const realm = { ...start(), milestones: MILESTONES.slice(0, i) };
+        const realm = { ...mined(), milestones: MILESTONES.slice(0, i) };
         expect(nextGoal(realm)).toMatch(/^Next: .+ \(\d+ \/ \d+\)\.$/);
       }
     });
 
     it('says so once every milestone is reached', () => {
-      expect(nextGoal({ ...start(), milestones: [...MILESTONES] })).toBe(
+      expect(nextGoal({ ...mined(), milestones: [...MILESTONES] })).toBe(
         'Every milestone reached.',
       );
     });

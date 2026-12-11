@@ -24,7 +24,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -252,7 +252,7 @@ function realm(v: unknown): Realm {
   };
   // Output comes only from filled places (§4): no more workers than a workplace holds.
   // Builder places shrink as people leave, so builders are re-sorted, not checked.
-  for (const job of ['farmer', 'miller', 'woodcutter', 'miner'] as const)
+  for (const job of ['farmer', 'miller', 'woodcutter', 'miner', 'smith'] as const)
     if (loaded.jobs[job] > places(loaded, job)) fail();
   return loaded;
 }

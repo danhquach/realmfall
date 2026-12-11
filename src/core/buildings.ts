@@ -10,7 +10,8 @@ import {
 } from './model.ts';
 import { isFallen } from './fallen.ts';
 import { workSpeed } from './mood.ts';
-import { PEOPLE, places, population, shortfall } from './people.ts';
+import { PEOPLE, places, population, shortfall, toolsHeld } from './people.ts';
+import { strength } from './tools.ts';
 import { acceptPetition, refuseCost } from './refusal.ts';
 import {
   addStore,
@@ -37,6 +38,8 @@ interface ConstructionInfo {
   /** Built once and then upgraded level by level. */
   levelled: boolean;
   needs: Need[];
+  /** Needs a level of a levelled building adds from that level on (§5: the Storehouse needs a Mine from level 2). */
+  laterNeeds?: { from: number; needs: Need[] };
 }
 
 /**
@@ -84,6 +87,26 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     levelled: false,
     needs: [],
   },
+  mine: {
+    name: 'Mine',
+    cost: { wood: 80 },
+    costGrowth: 1,
+    work: 60,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [],
+  },
+  blacksmith: {
+    name: 'Blacksmith',
+    cost: { wood: 60, ore: 20 },
+    costGrowth: 1,
+    work: 60,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [{ building: 'mine', level: 1 }],
+  },
   storehouse: {
     name: 'Storehouse',
     cost: {},
@@ -93,6 +116,7 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     max: STOREHOUSE_MAX,
     levelled: true,
     needs: [],
+    laterNeeds: { from: 2, needs: [{ building: 'mine', level: 1 }] },
   },
 };
 
@@ -168,9 +192,15 @@ export function needText(need: Need): string {
   return levelled ? `${name} level ${need.level}` : name;
 }
 
-/** The requirements of `c` not yet met, empty once it is unlocked. */
+/**
+ * The requirements of `c` not yet met, empty once it is unlocked. For a levelled building they are
+ * those of the next level, counting the levels already queued (§5: Storehouse level 2 and up need a Mine).
+ */
 export function unmetNeeds(realm: Realm, c: Construction): Need[] {
-  return CONSTRUCTION_INFO[c].needs.filter((n) => !needMet(realm, n));
+  const { needs, laterNeeds, levelled } = CONSTRUCTION_INFO[c];
+  const later =
+    levelled && laterNeeds && nextN(realm, c) + 1 >= laterNeeds.from ? laterNeeds.needs : [];
+  return [...needs, ...later].filter((n) => !needMet(realm, n));
 }
 
 /** True once `c` is built (or queued) as many times, or to as high a level, as it can be. */
@@ -388,14 +418,15 @@ export function cancelOrder(realm: Realm, index: number): Realm {
 }
 
 /**
- * Build work done per second (§6): one per builder in a builder place,
- * × (1 − s) while starving (§4), × the mood work speed (§7). Builder places
+ * Build work done per second (§6): one per builder in a builder place, 50% more for a
+ * builder with a tool (§5), × (1 − s) while starving (§4), × the mood work speed (§7). Builder places
  * shrink as people leave, so builders past them add nothing until the next
  * re-sort.
  */
 export function buildRate(realm: Realm): number {
   const builders = Math.min(realm.jobs.builder, places(realm, 'builder'));
-  return builders * (1 - shortfall(realm)) * workSpeed(realm);
+  const work = strength(builders, toolsHeld(realm).builder);
+  return work * (1 - shortfall(realm)) * workSpeed(realm);
 }
 
 /**

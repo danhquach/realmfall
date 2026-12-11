@@ -17,6 +17,7 @@ import {
   orderWork,
   PETITIONABLE,
   peopleLine,
+  toolsLine,
   population,
   queueView,
   petitionView,
@@ -91,7 +92,8 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   // People choose their own work (§4): the panel shows who does what, with no controls.
   const people = panel('People');
   const peopleText = el('p');
-  people.append(peopleText);
+  const toolsText = el('p');
+  people.append(peopleText, toolsText);
 
   const buildings = panel('Buildings');
   const buildList = el('ul', 'rows');
@@ -178,6 +180,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     setText(census, `Population ${population(realm)} / ${housingCap(realm)}`);
     setText(mood, moodLine(realm));
     setText(peopleText, peopleLine(realm));
+    setText(toolsText, toolsLine(realm));
 
     const asked = petitionView(realm);
     setText(petitionStatus, asked.length === 0 ? 'No petitions.' : `${asked.length} open.`);

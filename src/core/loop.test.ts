@@ -72,7 +72,10 @@ describe('advance', () => {
   });
 
   it('caps a single catch-up and drops the surplus', () => {
-    const { realm, pending } = advance(createRealm(1), MAX_CATCHUP * 3);
+    // Every petition refused for good, so no waiting petition sours the mood and the realm lasts all day.
+    const first = createRealm(1);
+    const refused = { ...first.refusedUntil, mill: Infinity, mine: Infinity, storehouse: Infinity };
+    const { realm, pending } = advance({ ...first, refusedUntil: refused }, MAX_CATCHUP * 3);
     expect(realm.time).toBe(MAX_CATCHUP);
     expect(pending).toBe(0);
   });
@@ -107,9 +110,9 @@ const neverStarts = {
  */
 function busy(seed: number): Realm {
   const realm = createRealm(seed);
-  const jobs = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 };
+  const jobs = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 };
   const stores = { grain: 50, flour: 0, wood: 190, ore: 20, tools: 0 };
-  const buildings = { house: 3, farm: 1, camp: 4, mill: 0 };
+  const buildings = { house: 3, farm: 1, camp: 4, mill: 0, mine: 0, blacksmith: 0 };
   const queue = Array(QUEUE_MAX).fill(neverStarts);
   return { ...realm, jobs, idle: 10, stores, buildings, queue };
 }

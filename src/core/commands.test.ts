@@ -19,7 +19,7 @@ import {
   type Realm,
 } from './realm.ts';
 
-const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 };
+const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 };
 const WOOD_CAP = STOREHOUSE[0]!.caps.wood;
 
 /** 24 people (so a petition of 6 is a share of 0.25), mood 50, wood at its cap for a year (§8). */
@@ -73,7 +73,11 @@ describe('ordering goes to the front (§6, §9)', () => {
   });
 
   it('puts a Storehouse level behind a lower level still queued', () => {
-    const rich = town({ storehouse: 3, stores: { ...town().stores, wood: 4000, ore: 1500 } });
+    const rich = town({
+      storehouse: 3,
+      buildings: { ...town().buildings, mine: 1 },
+      stores: { ...town().stores, wood: 4000, ore: 1500 },
+    });
     let r = order(rich, 'house');
     r = order(r, 'storehouse'); // level 4, ahead of the House
     expect(whats(r)).toEqual(['storehouse:command', 'house:command']);
@@ -253,7 +257,13 @@ describe('ordering Storehouse levels by command (§5, §9)', () => {
     const was = caps.wood;
     try {
       caps.wood = 1000;
-      run(town({ stores: { ...town().stores, wood: 1000, ore: 50 } }));
+      // Storehouse level 2 needs a Mine (§5).
+      run(
+        town({
+          buildings: { ...town().buildings, mine: 1 },
+          stores: { ...town().stores, wood: 1000, ore: 50 },
+        }),
+      );
     } finally {
       caps.wood = was;
     }

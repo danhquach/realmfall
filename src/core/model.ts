@@ -4,13 +4,17 @@ export const RESOURCES = ['grain', 'flour', 'wood', 'ore', 'tools'] as const;
 
 export type Resource = (typeof RESOURCES)[number];
 
-/** Jobs people choose for themselves (docs/design.md §4); builders do the construction work of §6. */
-export const JOBS = ['farmer', 'miller', 'woodcutter', 'miner', 'builder'] as const;
+/**
+ * Jobs people choose for themselves (docs/design.md §4); builders do the construction work of §6.
+ *
+ * TODO(#110 Storehouse and Tavern): add the Tavern keeper, sorted before smiths and miners (§4 Jobs step 5).
+ */
+export const JOBS = ['farmer', 'miller', 'woodcutter', 'miner', 'smith', 'builder'] as const;
 
 export type Job = (typeof JOBS)[number];
 
-/** Buildings and how many of each stand (docs/design.md §5): House, Farm, Woodcutter's camp and Mill. */
-export const BUILDINGS = ['house', 'farm', 'camp', 'mill'] as const;
+/** Buildings and how many of each stand (docs/design.md §5): House, Farm, Woodcutter's camp, Mill, Mine and Blacksmith. */
+export const BUILDINGS = ['house', 'farm', 'camp', 'mill', 'mine', 'blacksmith'] as const;
 
 export type Building = (typeof BUILDINGS)[number];
 

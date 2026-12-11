@@ -5,6 +5,7 @@ export * from './events.ts';
 export * from './chronicle.ts';
 export * from './stores.ts';
 export * from './buildings.ts';
+export * from './tools.ts';
 export * from './people.ts';
 export * from './fallen.ts';
 export * from './mood.ts';
@@ -28,6 +29,7 @@ import {
   EVENT,
   eventRng,
   GOOD_EVENTS,
+  possibleEvents,
   randomEvent,
 } from './events.ts';
 import { isFallen, markFallen } from './fallen.ts';
@@ -48,18 +50,18 @@ export function createRealm(seed: number): Realm {
     year: 1,
     stores: { grain: 100, flour: 0, wood: 60, ore: 0, tools: 0 },
     idle: 10,
-    jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 },
+    jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, builder: 0 },
     growth: 0,
     hunger: 0,
     mood: MOOD.start,
     unrest: 0,
-    buildings: { house: 3, farm: 2, camp: 1, mill: 0 },
+    buildings: { house: 3, farm: 2, camp: 1, mill: 0, mine: 0, blacksmith: 0 },
     storehouse: 0,
     queue: [],
     // Set by the everySecond() call below to the grain and flour in store.
     foodBefore: 0,
     petitions: [],
-    refusedUntil: { house: 0, farm: 0, camp: 0, mill: 0, storehouse: 0 },
+    refusedUntil: { house: 0, farm: 0, camp: 0, mill: 0, mine: 0, blacksmith: 0, storehouse: 0 },
     atCap: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
     milestones: [],
     chronicle: [],
@@ -162,7 +164,15 @@ function happenings(seed: number, from: number, to: number, away: Away | null): 
         at,
         run: (r) => {
           const rng = eventRng(seed, n);
-          return applyEvent(r, pick(rng, GOOD_EVENTS));
+          // Only the good events that can happen now: a vein needs a Mine (§12).
+          const possible = possibleEvents(r);
+          return applyEvent(
+            r,
+            pick(
+              rng,
+              GOOD_EVENTS.filter((e) => possible.includes(e)),
+            ),
+          );
         },
       });
   }

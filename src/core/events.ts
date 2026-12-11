@@ -27,9 +27,13 @@ export function eventRng(seed: number, n: number): Rng {
   return createRng((seed ^ 0x45564e54 ^ Math.imul(n, 0x9e3779b9)) >>> 0);
 }
 
-/** The events that can happen now: Plague needs population > 6 (§11). */
+/** The events that can happen now: Plague needs population > 6 and a Rich vein needs a Mine (§11, §12). */
 export function possibleEvents(realm: Realm): RandomEvent[] {
-  return EVENTS.filter((e) => e !== 'plague' || population(realm) >= EVENT.plagueMinPopulation);
+  return EVENTS.filter(
+    (e) =>
+      (e !== 'plague' || population(realm) >= EVENT.plagueMinPopulation) &&
+      (e !== 'vein' || realm.buildings.mine >= 1),
+  );
 }
 
 /** Adds `amount` to store `k` up to its cap and writes what was actually gained. */
