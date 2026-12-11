@@ -74,6 +74,16 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     levelled: false,
     needs: [],
   },
+  mill: {
+    name: 'Mill',
+    cost: { wood: 60 },
+    costGrowth: 1,
+    work: 40,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [],
+  },
   storehouse: {
     name: 'Storehouse',
     cost: {},

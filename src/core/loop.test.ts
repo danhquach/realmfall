@@ -107,9 +107,9 @@ const neverStarts = {
  */
 function busy(seed: number): Realm {
   const realm = createRealm(seed);
-  const jobs = { farmer: 0, woodcutter: 0, miner: 0, builder: 0 };
+  const jobs = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, builder: 0 };
   const stores = { grain: 50, flour: 0, wood: 190, ore: 20, tools: 0 };
-  const buildings = { house: 3, farm: 1, camp: 4 };
+  const buildings = { house: 3, farm: 1, camp: 4, mill: 0 };
   const queue = Array(QUEUE_MAX).fill(neverStarts);
   return { ...realm, jobs, idle: 10, stores, buildings, queue };
 }

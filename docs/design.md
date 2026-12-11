@@ -61,6 +61,12 @@ There is no gold and no tax.
   flour 3, so a person eats 0.5 grain/s or 1/6 flour/s. People eat flour
   first and grain when flour runs out; a second where flour covers only part
   of the need takes the rest from grain.
+- **Milling:** a miller grinds up to 1.5 grain a second into the same amount of
+  flour, at the mood work speed (§7). Millers take their grain before people eat
+  grain, and people eat flour as it is made. A mill grinds only grain that
+  exists (the store plus what farmers grow that second) and only flour that
+  fits under the cap: with flour at its cap the millers grind just the flour
+  people eat, so no grain is ground into flour that would be lost.
 - **Caps:** every good has a cap set by the Storehouse level (§5). A store
   stops filling at its cap and anything over it is lost, whatever the source
   (work, events, time away, a refund). A cost larger than the cap can't be
@@ -95,7 +101,7 @@ being worked (§6).
 Once a second people re-sort into places in this order, food first. Each step
 takes from the people the earlier steps left over:
 
-1. **Millers:** mill places, up to the number needed to make flour for everyone and the Taverns (⌈(population ÷ 6 + Tavern flour) ÷ miller output⌉).
+1. **Millers:** mill places, up to the number needed to make flour for everyone and the Taverns (⌈(population ÷ 6 + Tavern flour) ÷ miller output⌉). Only as many millers m are taken as the farmers can feed: the largest m up to that number such that m × miller grain ≤ min(farmers needed for m millers, farm places, population − m) × farmer output, so a Mill never takes the people who would grow its grain (flour is worth 3 food, so millers are always worth it while farmers can feed them). No store is read, so the sort doesn't change as stores fill and empty.
 2. **Farmers:** enough to grow 1.1 × the grain needed this second (grain eaten
    after flour, grain the millers grind, grain the Taverns use), up to the
    farm places.
@@ -120,11 +126,13 @@ As before, measured against grain plus flour.
 
 - **Shortfall:** while grain and flour are both at 0, shortfall s = (food
   needed − food made) ÷ food needed, per second, in food units (§3). If
-  production covers eating, s = 0.
+  production covers eating, s = 0. Food made counts the flour the millers can
+  make from the farmers' grain (worth 3 food) at their full output; the (1 − s)
+  penalty below applies to the flour they actually make, so s never depends on itself.
 - **People leave:** hunger builds at s per second; each 4 points of hunger,
   one person leaves. Hunger resets to 0 once grain or flour is above 0.
 - **Who leaves first:** idle people, then miners, smiths, Tavern keepers, woodcutters, builders, millers and farmers, in that order, so farmers stay longest.
-- **Penalty:** while s > 0 every job except farming works at (1 − s), and the
+- **Penalty:** while s > 0 every job except farming (millers included) works at (1 − s), and the
   realm does not grow. Farming is not reduced, so starvation can't feed on
   itself.
 

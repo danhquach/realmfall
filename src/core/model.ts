@@ -5,12 +5,12 @@ export const RESOURCES = ['grain', 'flour', 'wood', 'ore', 'tools'] as const;
 export type Resource = (typeof RESOURCES)[number];
 
 /** Jobs people choose for themselves (docs/design.md §4); builders do the construction work of §6. */
-export const JOBS = ['farmer', 'woodcutter', 'miner', 'builder'] as const;
+export const JOBS = ['farmer', 'miller', 'woodcutter', 'miner', 'builder'] as const;
 
 export type Job = (typeof JOBS)[number];
 
-/** Buildings and how many of each stand (docs/design.md §5): House, Farm and Woodcutter's camp. */
-export const BUILDINGS = ['house', 'farm', 'camp'] as const;
+/** Buildings and how many of each stand (docs/design.md §5): House, Farm, Woodcutter's camp and Mill. */
+export const BUILDINGS = ['house', 'farm', 'camp', 'mill'] as const;
 
 export type Building = (typeof BUILDINGS)[number];
 
