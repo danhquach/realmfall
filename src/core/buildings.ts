@@ -7,6 +7,7 @@ import {
   type Order,
   type Realm,
   RESOURCES,
+  type Requester,
 } from './model.ts';
 import { isFallen } from './fallen.ts';
 import { workSpeed } from './mood.ts';
@@ -518,6 +519,8 @@ export function siteWaits(realm: Realm): Realm {
 export interface OrderView {
   /** "House", "3 Houses" or "Storehouse level 2". */
   label: string;
+  /** Who asked for it (§6): the lord's command, a granted petition or the people. */
+  by: Requester;
   done: number;
   work: number;
   /** Seconds until done at the current build rate, counting the sites ahead; null with no builders. */
@@ -531,6 +534,7 @@ export function queueView(realm: Realm): OrderView[] {
   const left = timeLeft(realm);
   return realm.queue.map((o, i) => ({
     label: siteLabel(realm, i, ''),
+    by: o.by,
     done: o.done,
     work: o.work,
     secondsLeft: left?.[i] ?? null,

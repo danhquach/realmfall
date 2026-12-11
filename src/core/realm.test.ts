@@ -1194,8 +1194,15 @@ describe('construction queue (design §5)', () => {
     realm = order(order(realm, 'storehouse'), 'house');
     realm = play(realm, 4); // 8 of the House's 20 work
     expect(queueView(realm)).toEqual([
-      { label: 'House', done: 8, work: 20, secondsLeft: 6, waitsFor: null },
-      { label: 'Storehouse level 1', done: 0, work: 30, secondsLeft: 21, waitsFor: null },
+      { label: 'House', by: 'command', done: 8, work: 20, secondsLeft: 6, waitsFor: null },
+      {
+        label: 'Storehouse level 1',
+        by: 'command',
+        done: 0,
+        work: 30,
+        secondsLeft: 21,
+        waitsFor: null,
+      },
     ]);
     const short = { ...realm, stores: { ...realm.stores, wood: 100 } };
     expect(queueView(short)[1]!.waitsFor).toBe('wood: 100 / 120');
@@ -1390,7 +1397,7 @@ describe('build counts (design §5)', () => {
   it('shows a count order in the queue with its summed work and time left', () => {
     const realm = order(rich(), 'house', 3);
     expect(queueView(realm)).toEqual([
-      { label: '3 Houses', done: 0, work: 60, secondsLeft: 60, waitsFor: null },
+      { label: '3 Houses', by: 'command', done: 0, work: 60, secondsLeft: 60, waitsFor: null },
     ]);
   });
 

@@ -229,6 +229,8 @@ export interface PetitionView {
   people: number;
   /** "3 of 12 people ask for this". */
   asks: string;
+  /** Backer share, backers ÷ population, 0 to 1: the petition's urgency (§8). */
+  share: number;
   cost: Cost;
   /** What it gives. */
   gives: string;
@@ -240,18 +242,22 @@ export interface PetitionView {
 export function petitionView(realm: Realm): PetitionView[] {
   const people = population(realm);
   return realm.petitions
-    .map((p) => ({
-      building: p.building,
-      name: CONSTRUCTION_INFO[p.building].name,
-      label: nextLabel(realm, p.building),
+    .map((p) => {
       // People can leave between two checks; backers are trimmed to them at the next second.
-      backers: Math.min(p.backers, people),
-      people,
-      asks: `${Math.min(p.backers, people)} of ${people} people ask for this`,
-      cost: orderCost(realm, p.building),
-      gives: PETITION_RULES[p.building]?.gives(realm) ?? '',
-      blocked: grantBlock(realm, p.building),
-    }))
+      const backers = Math.min(p.backers, people);
+      return {
+        building: p.building,
+        name: CONSTRUCTION_INFO[p.building].name,
+        label: nextLabel(realm, p.building),
+        backers,
+        people,
+        asks: `${backers} of ${people} people ask for this`,
+        share: people > 0 ? backers / people : 0,
+        cost: orderCost(realm, p.building),
+        gives: PETITION_RULES[p.building]?.gives(realm) ?? '',
+        blocked: grantBlock(realm, p.building),
+      };
+    })
     .sort((a, b) => b.backers - a.backers);
 }
 

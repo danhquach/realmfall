@@ -252,7 +252,42 @@ h3 {
 .locked .label {
   color: var(--muted);
 }
-.queue .label,
-.petitions .label {
+.queue .label {
   white-space: normal;
+  flex: 1 1 14em;
+}
+.queue progress {
+  flex: 0 1 8em;
+  height: 0.8em;
+}
+/* A card per open petition (§14), highest backers first. */
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.card {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+}
+.card p {
+  margin: 0;
+}
+.card .controls {
+  justify-content: flex-start;
+  margin: 4px 0 0;
+}
+.urgency {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.urgency meter {
+  width: 8em;
+  height: 0.9em;
 }
