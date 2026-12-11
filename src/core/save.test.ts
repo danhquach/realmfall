@@ -22,7 +22,7 @@ import { PETITION, YEAR_SECONDS } from './realm.ts';
 import { SAVE_LIMITS, SAVE_VERSION, parse, parseSave, serialize } from './save.ts';
 
 /**
- * A realm some way into a run: jobs, buildings, a Chronicle with a milestone
+ * A realm some way into a run: jobs, buildings, a Chronicle with a goal
  * line, and a construction queue part-way through its first order.
  */
 function played(): Realm {
@@ -32,7 +32,7 @@ function played(): Realm {
   // Builders take their places at the next second: the House (20 work) and the
   // Storehouse (30) are done well within a minute.
   realm = advance(realm, 60).realm;
-  // Storehouse 3 reaches a milestone.
+  // Storehouse 3 reaches the Storehouse goals.
   realm = { ...realm, storehouse: 3 };
   realm = advance(realm, 600).realm;
   // People have built their own Houses, Farms and camps by now (§6); pin a
@@ -79,7 +79,7 @@ describe('save round trip', () => {
     expect(realm.chronicle.length).toBeGreaterThan(3);
     // The lord's orders are Commands lines (§13) and come back as such.
     expect(realm.chronicle.some((c) => c.kind === 'commands')).toBe(true);
-    expect(realm.milestones).toContain('storehouse');
+    expect(realm.goals).toContain('storehouse2');
     expect(realm.buildings).toMatchObject({
       house: 40,
       farm: 2,
@@ -137,7 +137,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(13);
+    expect(SAVE_VERSION).toBe(14);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -289,7 +289,7 @@ describe('parse rejects bad saves', () => {
     'buildings',
     'storehouse',
     'queue',
-    'milestones',
+    'goals',
     'chronicle',
   ])('a missing %s', (key) => {
     expect(parse(without([key]))).toBeNull();
@@ -611,13 +611,21 @@ describe('parse rejects bad saves', () => {
     ['queue', [{ building: 'barracks', count: 1, cost: {}, work: 40, done: 0 }]],
     ['storehouse', SAVE_LIMITS.storehouse + 1],
     ['storehouse', -1],
-    ['milestones', {}],
-    ['milestones', ['sites']],
-    ['milestones', ['people', 'people']],
-    ['milestones', ['__proto__']],
-    ['milestones', ['battles']], // a removed milestone
-    ['milestones', ['raids']],
-    ['milestones', ['people', 'storehouse', 'people']],
+    ['goals', {}],
+    ['goals', 'mill'],
+    ['goals', ['sites']],
+    ['goals', ['mill', 'mill']],
+    ['goals', ['__proto__']],
+    ['goals', ['constructor']],
+    ['goals', ['people']], // an old milestone
+    ['goals', ['storehouse']],
+    ['goals', ['battles']],
+    ['goals', [1]],
+    ['goals', [null]],
+    ['goals', ['Mill']],
+    ['goals', ['mill\u200b']], // a zero-width character
+    ['goals', ['mill', 'mine', 'mill']],
+    ['goals', Array(11).fill('mill')], // longer than the goal list
     ['chronicle', {}],
     ['chronicle', Array(CHRONICLE_MAX + 1).fill({ year: 1, kind: 'events', text: 'x' })],
     [['chronicle', 0, 'year'], 1e6], // after the current year
@@ -823,8 +831,24 @@ describe('millers and Mills in a save (§4, §5)', () => {
 
   it('refuses a save of the version before Mills', () => {
     const save = saved();
-    save.version = SAVE_VERSION - 1;
+    // Version 10 is the one before Mills; the previous version (13) has its own test below.
+    save.version = 10;
     expect(parse(JSON.stringify(save))).toBeNull();
+  });
+
+  it('starts a new game from a version 13 save, which has milestones, not goals', () => {
+    const save = saved();
+    const rest = { ...save.realm };
+    delete rest.goals;
+    const v13 = { ...save, version: 13, realm: { ...rest, milestones: ['storehouse'] } };
+    expect(parse(JSON.stringify(v13))).toBeNull();
+    // The same realm under the current version still needs its goals.
+    expect(parse(JSON.stringify({ ...v13, version: SAVE_VERSION }))).toBeNull();
+  });
+
+  it('round-trips the goals reached, in the order reached', () => {
+    const realm: Realm = { ...played(), goals: ['tavern', 'people20', 'mill'] };
+    expect(parse(serialize(realm))?.goals).toEqual(['tavern', 'people20', 'mill']);
   });
 });
 

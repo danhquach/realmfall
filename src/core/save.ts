@@ -6,7 +6,7 @@ import {
   CONSTRUCTION_INFO,
   CONSTRUCTIONS,
   JOBS,
-  MILESTONES,
+  GOALS,
   MOOD,
   PETITION,
   PETITIONABLE,
@@ -24,7 +24,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -198,8 +198,8 @@ function realm(v: unknown): Realm {
   // The year must match the clock: tick() catches the year up one at a time.
   const year = int(own(o, 'year'), 1, SAVE_LIMITS.time);
   if (year !== 1 + Math.floor(time / YEAR_SECONDS)) fail();
-  const milestones = arr(own(o, 'milestones'), MILESTONES.length).map((m) => oneOf(m, MILESTONES));
-  if (new Set(milestones).size !== milestones.length) fail();
+  const goals = arr(own(o, 'goals'), GOALS.length).map((g) => oneOf(g, GOALS));
+  if (new Set(goals).size !== goals.length) fail();
   const buildings = record(own(o, 'buildings'), BUILDINGS, count);
   const storehouse = int(own(o, 'storehouse'), 0, SAVE_LIMITS.storehouse);
   const queue = arr(own(o, 'queue'), QUEUE_MAX).map(order);
@@ -251,7 +251,7 @@ function realm(v: unknown): Realm {
     lowMood: int(own(o, 'lowMood'), 0, YEAR_SECONDS),
     // Taverns supplied this second (§7): whole Taverns, checked against the keepers below.
     tavernSupply: record(own(o, 'tavernSupply'), ['flour', 'grain'], count),
-    milestones,
+    goals,
     chronicle: arr(own(o, 'chronicle'), CHRONICLE_MAX).map((e) => entry(e, year)),
   };
   // Output comes only from filled places (§4): no more workers than a workplace holds.

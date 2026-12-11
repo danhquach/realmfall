@@ -73,10 +73,21 @@ export interface Petition {
   timer: number;
 }
 
-/** One-off goals, each reached once (docs/design.md §10). */
-export const MILESTONES = ['people', 'storehouse'] as const;
+/** The goals, in order, each reached once (docs/design.md §10). */
+export const GOALS = [
+  'people20',
+  'mill',
+  'storehouse1',
+  'mine',
+  'tools10',
+  'tavern',
+  'people50',
+  'storehouse2',
+  'joyful',
+  'people100',
+] as const;
 
-export type Milestone = (typeof MILESTONES)[number];
+export type Goal = (typeof GOALS)[number];
 
 /** What a Chronicle line is about; the panel filters by it (docs/design.md §13). */
 export const CHRONICLE_KINDS = [
@@ -133,8 +144,8 @@ export interface Realm {
   tavernSupply: { flour: number; grain: number };
   /** Whole seconds mood has been under 50, up to a year, 0 at 50 or more; it waits while away (§8, §11). */
   lowMood: number;
-  /** Milestones already reached. */
-  milestones: Milestone[];
+  /** Goals already reached, in the order reached (§10). */
+  goals: Goal[];
   chronicle: ChronicleEntry[];
 }
 

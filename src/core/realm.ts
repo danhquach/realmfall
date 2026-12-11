@@ -34,7 +34,7 @@ import {
 } from './events.ts';
 import { isFallen, markFallen } from './fallen.ts';
 import { petitionsEverySecond } from './petitions.ts';
-import { reachMilestones } from './goals.ts';
+import { reachGoals } from './goals.ts';
 import { type Realm, RESOURCES, YEAR_SECONDS } from './model.ts';
 import { growthSpeed, MOOD } from './mood.ts';
 import { updateMood } from './moodTerms.ts';
@@ -82,7 +82,7 @@ export function createRealm(seed: number): Realm {
     atCap: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
     lowMood: 0,
     tavernSupply: { flour: 0, grain: 0 },
-    milestones: [],
+    goals: [],
     chronicle: [],
   });
 }
@@ -243,5 +243,5 @@ function step(realm: Realm, dt: number, away: Away | null, end = realm.time + dt
     next = h.run(next);
   }
   toYear(next.time);
-  return reachMilestones(next);
+  return reachGoals(next);
 }
