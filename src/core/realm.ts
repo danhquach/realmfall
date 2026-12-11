@@ -9,7 +9,14 @@ export * from './people.ts';
 export * from './fallen.ts';
 
 import { pick } from './rng.ts';
-import { buildRate, construct, housingCap } from './buildings.ts';
+import {
+  activeSite,
+  buildRate,
+  construct,
+  housingCap,
+  peopleBuild,
+  siteWaits,
+} from './buildings.ts';
 import {
   applyEvent,
   type Away,
@@ -40,21 +47,23 @@ export function createRealm(seed: number): Realm {
     buildings: { house: 3, farm: 2, camp: 1 },
     storehouse: 0,
     queue: [],
+    // Set by the everySecond() call below to the grain and flour in store.
+    foodBefore: 0,
     milestones: [],
     chronicle: [],
   });
 }
 
 /**
- * The checks made once a second (§4): people re-sort into places, builders
- * only while the queue has a site to work.
- *
- * TODO(#105 People build basic needs themselves): builders only while a site
- * is being worked or a queued site's cost is in store (§4 Jobs step 3, §6), and
- * people queue their own House, Farm and camp here before the re-sort (§6).
+ * The checks made once a second, in order: people queue their own basic
+ * buildings (§6); the first site says if it waits for its cost (§6); people
+ * re-sort into places, builders only while a site is being worked or can
+ * start (§4); and grain plus flour is noted to tell next second whether food fell.
  */
 export function everySecond(realm: Realm): Realm {
-  return sortJobs(realm, realm.queue.length > 0);
+  const next = siteWaits(peopleBuild(realm));
+  const sorted = sortJobs(next, activeSite(next) >= 0);
+  return { ...sorted, foodBefore: sorted.stores.grain + sorted.stores.flour };
 }
 
 /**
