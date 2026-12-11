@@ -6,7 +6,8 @@ import { AUTOSAVE_MS, SAVE_KEY, loadSave, startAutosave, type KeyValueStore } fr
 import { resetSave, startGame, type GameDeps } from './game.ts';
 
 const NOW = 1_800_000_000_000;
-const TAB_KEY = 'realmfall.tab';
+/** A key that isn't the save: another setting a reset must leave alone. */
+const OTHER_KEY = 'realmfall.other';
 
 /** A stand-in localStorage over a Map, logging every call. */
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -77,13 +78,13 @@ describe('resetSave', () => {
     expect(resetSave(memoryStorage().store, 100, NOW)).not.toEqual(a);
   });
 
-  it('keeps the remembered tab, a view setting rather than part of the run', () => {
+  it('touches only the save, never another key', () => {
     const { store, items } = memoryStorage({
       [SAVE_KEY]: playedSave().save,
-      [TAB_KEY]: 'chronicle',
+      [OTHER_KEY]: 'kept',
     });
     resetSave(store, 1, NOW);
-    expect(items.get(TAB_KEY)).toBe('chronicle');
+    expect(items.get(OTHER_KEY)).toBe('kept');
   });
 
   it('still starts a new realm when storage is blocked', () => {

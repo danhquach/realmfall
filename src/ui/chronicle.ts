@@ -49,8 +49,6 @@ export function mountChronicle(root: HTMLElement): (realm: Realm) => void {
   // list-style: none drops list semantics in Safari; the role restores them.
   list.setAttribute('role', 'list');
   list.setAttribute('aria-labelledby', heading.id);
-  // A scrolling region needs focus to be scrolled from the keyboard.
-  list.tabIndex = 0;
   section.append(heading, filters, empty, list);
   root.append(section);
 

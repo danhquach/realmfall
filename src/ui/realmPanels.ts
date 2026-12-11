@@ -63,8 +63,8 @@ interface BuildRow {
 }
 
 /**
- * Builds the status bar (name, year, stores, people), the Goals dropdown and
- * the Build tab (People, Buildings) inside `layout` once (docs/design.md §18),
+ * Builds the stores bar (name, year, stores, people, mood), the Petitions and
+ * Commands panel and the Goals panel inside `layout` once (docs/design.md §14),
  * and returns the function that refreshes them from a realm. Controls are
  * created once and kept, so keyboard focus survives the per-frame redraw.
  */
@@ -89,15 +89,16 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   const mood = el('p', 'mood');
   layout.status.append(title, subtitle, storeList, census, mood);
 
-  // People choose their own work (§4): the panel shows who does what, with no controls.
-  const people = panel('People');
+  // One panel for the lord's decisions (§14): the People line on top, then the
+  // petitions, the build queue and the Commands list.
+  const actions = panel('Petitions and Commands');
+  actions.classList.add('actions-panel');
+  // People choose their own work (§4): the lines show who does what, with no controls.
   const peopleText = el('p');
   const toolsText = el('p');
-  people.append(peopleText, toolsText);
+  actions.append(peopleText, toolsText);
 
-  const buildings = panel('Buildings');
   const buildList = el('ul', 'rows');
-  buildings.append(buildList);
   const buildRows = CONSTRUCTIONS.map((c) => {
     const label = el('span', 'label');
     const btn = button('', () => act((r) => order(r, c, row.count)));
@@ -132,13 +133,11 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     queueList.append(li);
     return { li, label, cancel };
   });
-  buildings.append(el('h3', undefined, 'Queue'), queueStatus, queueList);
 
   // Open petitions, highest backers first (§8). One row per building that can be petitioned for,
   // made once and reused, so a focused Grant or Refuse button keeps focus; a row answers for the
   // petition it shows. The cards come with #115.
   // TODO(#115 Petition cards): a card per petition with what it gives and an urgency bar of the backer share (§8, §14).
-  const petitions = panel('Petitions');
   const petitionStatus = el('p', 'note', 'No petitions.');
   const petitionList = el('ul', 'rows petitions');
   petitionList.setAttribute('role', 'list');
@@ -157,9 +156,17 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     petitionList.append(row.li);
     return row;
   });
-  petitions.append(petitionStatus, petitionList);
-
-  layout.tabs.build.append(people, petitions, buildings);
+  actions.append(
+    el('h3', undefined, 'Petitions'),
+    petitionStatus,
+    petitionList,
+    el('h3', undefined, 'Queue'),
+    queueStatus,
+    queueList,
+    el('h3', undefined, 'Commands'),
+    buildList,
+  );
+  layout.actions.append(actions);
   const renderGoals = mountGoalsPanel(layout.goals);
 
   return (realm) => {
