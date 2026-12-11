@@ -77,7 +77,7 @@ export function mountNewGame(layout: Layout, start: () => void): (realm: Realm) 
   });
 
   // Petitions, Commands and Goals lock; the banner and the Chronicle stay readable (§4).
-  const locked = [layout.actions, layout.goals];
+  const locked = [layout.actions, layout.work, layout.goals];
   let wasFallen: boolean | null = null;
 
   return (realm) => {

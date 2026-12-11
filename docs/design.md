@@ -484,6 +484,14 @@ and count toward its cap.
 | Away | The time-away summary (§11) |
 | Realm | Mood band changes, goals reached, the realm's fall |
 
+**The log pane.** The Chronicle is its own pane of fixed size, newest line at
+the top; its lines scroll inside it, so a new line never moves the rest of the
+screen. The heading and kind toggles stay above the lines. While the player
+reads older lines, new ones arrive without moving the view, and an "N new"
+button above the lines goes back to the newest. Screen readers hear new lines
+summed up at most every 5 seconds ("Chronicle: 6 new lines. Latest: …"), not
+one by one at high speed.
+
 ## 14. Screen
 
 One column, top to bottom, at most 720 px wide and centred. The page scrolls
@@ -497,12 +505,15 @@ desktop.
    over the screen just under the stores bar, so they never push it down.
 3. **Village banner:** the pixel picture of the realm (§15). It has no
    controls.
-4. **Petitions and Commands:** a card per open petition, in the order they
-   opened (see *A steady screen*), with Grant and Refuse; then the build queue (each site's progress,
-   who asked for it and Cancel); then the Commands list (§9). The People line
-   (§4) sits at the top of this panel.
-5. **Goals** (§10).
-6. **Chronicle** with its kind toggles, newest line at the top.
+4. **Your decisions:** what needs the lord. A card per open petition, in
+   the order they opened (see *A steady screen*), with Grant and Refuse;
+   then the Commands list (§9).
+5. **The village at work:** what needs no answer. The People and tools lines
+   (§4), what people are building on their own (§6: "People are building on
+   their own: House, Farm."), and the build queue (each site's progress, who
+   asked for it and Cancel).
+6. **Goals** (§10).
+7. **Chronicle** pane (§13).
 
 Every action works by keyboard, and nothing (urgency, mood, a greyed command)
 is shown by colour alone.

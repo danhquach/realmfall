@@ -117,14 +117,18 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   const mood = el('p', 'mood');
   layout.status.append(title, subtitle, storeList, census, mood);
 
-  // One panel for the lord's decisions (§14): the People line on top, then the
-  // petitions, the build queue and the Commands list.
-  const actions = panel('Petitions and Commands');
+  // Two panels (§14): the lord's decisions (petitions and Commands), and the village at work
+  // (who does what, what people build on their own and the build queue), which needs no answer.
+  const actions = panel('Your decisions');
   actions.classList.add('actions-panel');
+  const work = panel('The village at work');
+  work.classList.add('work-panel');
   // People choose their own work (§4): the lines show who does what, with no controls.
   const peopleText = el('p', 'people-line');
   const toolsText = el('p', 'people-line');
-  actions.append(peopleText, toolsText);
+  // People build their basic needs themselves (§6); everything else waits for the lord.
+  const ownSites = el('p', 'own-sites');
+  work.append(peopleText, toolsText, ownSites);
 
   const buildList = el('ul', 'rows');
   const buildRows = CONSTRUCTIONS.map((c) => {
@@ -207,13 +211,12 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     el('h3', undefined, 'Petitions'),
     petitionStatus,
     petitionList,
-    el('h3', undefined, 'Queue'),
-    queueStatus,
-    queueList,
     el('h3', undefined, 'Commands'),
     buildList,
   );
+  work.append(el('h3', undefined, 'Build queue'), queueStatus, queueList);
   layout.actions.append(actions);
+  layout.work.append(work);
   const renderGoals = mountGoalsPanel(layout.goals);
 
   return (realm) => {
@@ -318,6 +321,14 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
       }
     }
     const view = queueView(realm);
+    const theirs = view.filter((o) => o.by === 'people').map((o) => o.label);
+    setText(
+      ownSites,
+      theirs.length > 0
+        ? `People are building on their own: ${theirs.join(', ')}.`
+        : "People build Houses, Farms and Woodcutter's camps on their own when they need them.",
+    );
+    fullText(ownSites);
     setText(
       queueStatus,
       view.length === 0
