@@ -7,7 +7,7 @@ land: your people work, build and ask; you decide.
 
 In development, moving to the new design (`docs/design.md`). The core
 simulation is in (jobs, growth, building, Storehouse levels, starvation,
-events, the Chronicle, save and time away); petitions, mood, commands and the
+mood, events, the Chronicle, save and time away); petitions, commands and the
 village view are coming next.
 
 - **Test it:** <https://danhquach.github.io/realmfall/>, redeployed from `main`
@@ -22,6 +22,9 @@ village view are coming next.
   worker places; Storehouse levels raise every store's cap. People start their
   own Houses, Farms and camps when they need them. A site takes its cost when
   work starts and waits while the stores are short.
+- **Mood.** One realm-wide mood follows how people live: flour, hunger,
+  crowding and the realm's size. It speeds or slows growth and work; an Angry
+  realm empties, and a realm with no one left has fallen.
 - **Events.** Harvests, plagues and rich veins come at random.
 - **Chronicle.** A running history of your realm.
 

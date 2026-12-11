@@ -562,7 +562,12 @@ describe('growth (design §4)', () => {
   it('resumes growth when a house raises the cap mid-run', () => {
     const full = run(still(createRealm(1)), 60);
     expect(population(full)).toBe(15);
-    const built = { ...full, buildings: { ...full.buildings, house: full.buildings.house + 1 } };
+    // Crowded for a minute, mood has sunk; put it back to Content so growth runs at × 1 (§7).
+    const built = {
+      ...full,
+      mood: 60,
+      buildings: { ...full.buildings, house: full.buildings.house + 1 },
+    };
     expect(population(run(built, 4))).toBe(16);
   });
 
@@ -598,8 +603,10 @@ describe('starvation (design §4)', () => {
 
   it('at s = 0.1 one person leaves every 40 s', () => {
     // 10 civilians eat 5 food/s, 3 farmers make 4.5: s = 0.1. Once one leaves, 9 eat 4.5 and s = 0.
+    // Mood starts high enough that hunger's pull (§7) leaves it Content, so work stays × 1.
     const short = {
       ...createRealm(1),
+      mood: 79,
       stores: { ...empty },
       idle: 5,
       jobs: { farmer: 3, woodcutter: 2, miner: 0, builder: 0 },

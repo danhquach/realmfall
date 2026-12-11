@@ -28,6 +28,7 @@ export interface YearRow {
   year: number;
   stores: Record<Resource, number>;
   population: number;
+  mood: number;
 }
 
 export const SIM_LIMITS = { defaultYears: 100, maxYears: 10_000, defaultSeed: 1 } as const;
@@ -37,6 +38,7 @@ function row(realm: Realm, year: number): YearRow {
     year,
     stores: { ...realm.stores },
     population: population(realm),
+    mood: realm.mood,
   };
 }
 
@@ -73,6 +75,7 @@ const COLUMNS: { title: string; cell: (r: YearRow) => string }[] = [
     cell: (r: YearRow) => String(Math.floor(r.stores[k])),
   })),
   { title: 'Pop', cell: (r) => String(r.population) },
+  { title: 'Mood', cell: (r) => String(Math.floor(r.mood)) },
 ];
 
 /** The rows as a right-aligned plain-text table, one line per year under a header. */

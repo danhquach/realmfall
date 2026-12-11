@@ -9,6 +9,7 @@ import {
   canOrder,
   cancelOrder,
   housingCap,
+  moodLine,
   needText,
   order,
   orderCost,
@@ -70,7 +71,9 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     return { k, amount, rate };
   });
   const census = el('p', 'census');
-  layout.status.append(title, subtitle, storeList, census);
+  // Mood with its band and reasons, in words (§7).
+  const mood = el('p', 'mood');
+  layout.status.append(title, subtitle, storeList, census, mood);
 
   // People choose their own work (§4): the panel shows who does what, with no controls.
   const people = panel('People');
@@ -135,6 +138,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     }
 
     setText(census, `Population ${population(realm)} / ${housingCap(realm)}`);
+    setText(mood, moodLine(realm));
     setText(peopleText, peopleLine(realm));
 
     for (const row of buildRows) {

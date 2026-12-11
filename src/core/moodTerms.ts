@@ -1,0 +1,112 @@
+/** Mood's target, its reasons and how it moves each step (docs/design.md §7). */
+import { housingCap } from './buildings.ts';
+import { chronicle } from './chronicle.ts';
+import { type Realm } from './model.ts';
+import { BAND_INFO, MOOD, MOOD_BANDS, moodBand } from './mood.ts';
+import { eating, FOOD_VALUE, foodNeeded, loseOne, population, shortfall } from './people.ts';
+
+/** The target's base and term weights (§7). */
+export const MOOD_TERMS = {
+  base: 50,
+  /** × the share of food eaten as flour, by food units. */
+  flour: 20,
+  /** × the starvation shortfall s (§4). */
+  hunger: 40,
+  /** While population ≥ housing. */
+  crowded: 10,
+  /** People not counted by the realm-size term. */
+  sizeFree: 30,
+  /** −1 per this many people past sizeFree. */
+  sizePer: 10,
+  /** The realm-size term's floor, as a positive number. */
+  sizeMax: 30,
+} as const;
+
+/** One term of the mood target that is not 0 now, with the reason the stores bar shows for it. */
+export interface MoodTerm {
+  reason: string;
+  value: number;
+}
+
+/**
+ * The terms of the mood target that are not 0 now (§7): food quality, hunger,
+ * crowding and realm size. Food quality reads a whole second's eating, so the
+ * target doesn't depend on how a step is split and matches the reasons shown.
+ *
+ * TODO(#107 Petitions): −20 × backer share for each open petition (§7, §8), reason
+ * "<Building> petition waiting"; no waiting penalty while away (§11).
+ * TODO(#110 Storehouse and Tavern): +20 × the share of people served by supplied
+ * Taverns (§7), reason "Taverns".
+ */
+export function moodTerms(realm: Realm): MoodTerm[] {
+  const people = population(realm);
+  const need = foodNeeded(realm);
+  const flourShare = need > 0 ? (eating(realm).flour * FOOD_VALUE.flour) / need : 0;
+  const size = Math.min(
+    MOOD_TERMS.sizeMax,
+    Math.floor(Math.max(0, people - MOOD_TERMS.sizeFree) / MOOD_TERMS.sizePer),
+  );
+  const terms: MoodTerm[] = [
+    { reason: 'eating flour', value: MOOD_TERMS.flour * flourShare },
+    { reason: 'hungry', value: -MOOD_TERMS.hunger * shortfall(realm) },
+    { reason: 'crowded', value: people >= housingCap(realm) ? -MOOD_TERMS.crowded : 0 },
+    { reason: 'a large realm', value: -size },
+  ];
+  return terms.filter((t) => t.value !== 0);
+}
+
+/** Where mood is heading (§7): 50 plus every term, limited to 0–100. */
+export function moodTarget(realm: Realm): number {
+  const sum = moodTerms(realm).reduce<number>((s, t) => s + t.value, MOOD_TERMS.base);
+  return Math.min(MOOD.max, Math.max(MOOD.min, sum));
+}
+
+/** The two biggest current reasons, biggest first (§7). */
+export function moodReasons(realm: Realm): string[] {
+  return moodTerms(realm)
+    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+    .slice(0, 2)
+    .map((t) => t.reason);
+}
+
+/** The stores bar's mood (§7), in words, never colour alone: "Mood 46, Unhappy: crowded, a large realm". */
+export function moodLine(realm: Realm): string {
+  const head = `Mood ${Math.floor(realm.mood)}, ${BAND_INFO[moodBand(realm.mood)].name}`;
+  const reasons = moodReasons(realm);
+  return reasons.length > 0 ? `${head}: ${reasons.join(', ')}` : head;
+}
+
+/**
+ * Moves `next`'s mood toward the target read from `before` (the start of a
+ * `dt` step) by 0.5 points per second (§7), writes a change of band to the
+ * Chronicle ("Mood falls to Unhappy."), and while `before` is Angry sends one
+ * person away every 8 s, idle first, then as in starvation (§4).
+ *
+ * While `away`, mood is held: no change, no band change and no one leaves
+ * from mood (§11). The held band still sets growth and work, so a realm left
+ * Angry neither grows nor shrinks while away.
+ */
+export function updateMood(before: Realm, next: Realm, dt: number, away: boolean): Realm {
+  if (away) return { ...next, unrest: 0 };
+  const target = moodTarget(before);
+  const most = MOOD.drift * dt;
+  const mood =
+    before.mood < target
+      ? Math.min(target, before.mood + most)
+      : Math.max(target, before.mood - most);
+  let out: Realm = { ...next, mood };
+  const was = moodBand(before.mood);
+  const now = moodBand(out.mood);
+  if (now !== was) {
+    const verb = MOOD_BANDS.indexOf(now) > MOOD_BANDS.indexOf(was) ? 'falls' : 'rises';
+    out = chronicle(out, 'realm', `Mood ${verb} to ${BAND_INFO[now].name}.`);
+  }
+  if (was !== 'angry') return { ...out, unrest: 0 };
+  let unrest = before.unrest + dt;
+  while (unrest >= MOOD.angryLeaveEvery && population(out) > 0) {
+    out = loseOne(out);
+    unrest -= MOOD.angryLeaveEvery;
+  }
+  // A realm emptied here has fallen; nothing is left to bank (§4).
+  return { ...out, unrest: population(out) > 0 ? unrest : 0 };
+}

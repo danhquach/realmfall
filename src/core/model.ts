@@ -76,6 +76,10 @@ export interface Realm {
   storehouse: number;
   /** Building sites, at most one being worked at a time (§6). */
   queue: Order[];
+  /** Realm-wide mood, 0 to 100 (docs/design.md §7). */
+  mood: number;
+  /** Seconds banked toward the next person leaving while Angry (§7); 0 in any other band. */
+  unrest: number;
   /** Grain plus flour at the last once-a-second check, to tell whether food fell (§6). */
   foodBefore: number;
   /** Milestones already reached. */
