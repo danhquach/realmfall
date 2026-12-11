@@ -3,17 +3,22 @@ import { type Job, JOBS, type Realm, type Resource } from './model.ts';
 
 /** Per-second values from docs/design.md §3. Starting points for balancing. */
 export const RATES = {
-  farmerFood: 1.5,
+  farmerGrain: 1.5,
   woodcutterWood: 0.8,
-  minerIron: 0.4,
-  civilianEats: 0.5,
+  minerOre: 0.4,
+  /** Food each person eats, in food units (§3). */
+  eats: 0.5,
 } as const;
+
+/** Food units in one grain and one flour (§3). */
+export const FOOD_VALUE = { grain: 1, flour: 3 } as const;
 
 /** docs/design.md §3 and §4. */
 export const PEOPLE = {
   baseHousing: 15,
   hutHousing: 5,
   growthEvery: 4,
+  /** Growth needs grain plus flour over this (§4). */
   growthMinFood: 5,
   hungerPerLeaver: 4,
 } as const;
@@ -46,25 +51,53 @@ export function unassign(realm: Realm, job: Job, count = 1): Realm {
   return { ...realm, idle: realm.idle + n, jobs: { ...realm.jobs, [job]: realm.jobs[job] - n } };
 }
 
-/**
- * Starvation shortfall s (§4): while food is at 0, the share of food eaten that
- * production doesn't cover, from 0 (fed) to 1 (no food at all). 0 while any
- * food is left.
- */
-export function shortfall(realm: Realm): number {
-  if (realm.stores.food > 0) return 0;
-  const eaten = population(realm) * RATES.civilianEats;
-  const produced = realm.jobs.farmer * RATES.farmerFood;
-  return eaten > produced ? (eaten - produced) / eaten : 0;
+/** Food the realm eats per second, in food units (§3). */
+export function foodNeeded(realm: Realm): number {
+  return population(realm) * RATES.eats;
 }
 
-/** Net change per second of every store (§3, §4): wood and iron shrink by (1 − s) while starving. */
-export function rates(realm: Realm): Record<Resource, number> {
+/**
+ * Grain and flour eaten per second over a step of `dt` seconds (§3): flour
+ * first, as far as the flour in store lasts the step, and the rest from grain.
+ */
+export function eating(realm: Realm, dt = 1): { grain: number; flour: number } {
+  const need = foodNeeded(realm);
+  // A zero step still eats from a non-empty flour store first.
+  const flour = Math.min(
+    need / FOOD_VALUE.flour,
+    realm.stores.flour / Math.max(dt, Number.MIN_VALUE),
+  );
+  return { flour, grain: (need - flour * FOOD_VALUE.flour) / FOOD_VALUE.grain };
+}
+
+/**
+ * Starvation shortfall s (§4): while grain and flour are both at 0, the share
+ * of food needed (in food units) that production doesn't cover, from 0 (fed)
+ * to 1 (nothing made). 0 while any grain or flour is left.
+ *
+ * TODO(#108 Mill and flour): add the millers' flour to the food made (§4 Starvation).
+ */
+export function shortfall(realm: Realm): number {
+  if (realm.stores.grain > 0 || realm.stores.flour > 0) return 0;
+  const needed = foodNeeded(realm);
+  const made = realm.jobs.farmer * RATES.farmerGrain * FOOD_VALUE.grain;
+  return needed > made ? (needed - made) / needed : 0;
+}
+
+/**
+ * Net change per second of every store over a step of `dt` seconds (§3, §4):
+ * people eat flour first, then grain; wood and ore shrink by (1 − s) while
+ * starving, farming does not.
+ */
+export function rates(realm: Realm, dt = 1): Record<Resource, number> {
   const fed = 1 - shortfall(realm);
+  const eaten = eating(realm, dt);
   return {
-    food: realm.jobs.farmer * RATES.farmerFood - population(realm) * RATES.civilianEats,
+    grain: realm.jobs.farmer * RATES.farmerGrain - eaten.grain,
+    flour: -eaten.flour,
     wood: realm.jobs.woodcutter * RATES.woodcutterWood * fed,
-    iron: realm.jobs.miner * RATES.minerIron * fed,
+    ore: realm.jobs.miner * RATES.minerOre * fed,
+    tools: 0,
   };
 }
 

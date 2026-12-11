@@ -19,7 +19,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -110,9 +110,10 @@ function text(v: unknown, pattern: RegExp, max: number): string {
   return v;
 }
 
-/** A record holding exactly `keys`, each read with `read`. */
+/** A record holding exactly `keys`, each read with `read`; a missing or extra key rejects it. */
 function record<K extends string, V>(v: unknown, keys: readonly K[], read: (v: unknown) => V) {
   const o = obj(v);
+  if (Object.keys(o).some((k) => !keys.includes(k as K))) fail();
   const out = {} as Record<K, V>;
   for (const k of keys) out[k] = read(own(o, k));
   return out;

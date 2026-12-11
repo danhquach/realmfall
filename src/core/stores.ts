@@ -16,20 +16,20 @@ interface StorehouseLevel {
 /** Storehouse levels 0–3 (docs/design.md §5). */
 export const STOREHOUSE: readonly StorehouseLevel[] = [
   {
-    caps: { food: 200, wood: 200, iron: 50 },
+    caps: { grain: 300, flour: 150, wood: 200, ore: 100, tools: 30 },
     cost: {},
   },
   {
-    caps: { food: 500, wood: 600, iron: 120 },
-    cost: { wood: 60 },
+    caps: { grain: 800, flour: 400, wood: 500, ore: 250, tools: 75 },
+    cost: { wood: 120 },
   },
   {
-    caps: { food: 1500, wood: 2000, iron: 400 },
-    cost: { wood: 200, iron: 30 },
+    caps: { grain: 2000, flour: 1000, wood: 1500, ore: 600, tools: 180 },
+    cost: { wood: 360, ore: 40 },
   },
   {
-    caps: { food: 5000, wood: 6000, iron: 1200 },
-    cost: { wood: 600, iron: 120 },
+    caps: { grain: 5000, flour: 2500, wood: 4000, ore: 1500, tools: 450 },
+    cost: { wood: 1080, ore: 120 },
   },
 ];
 

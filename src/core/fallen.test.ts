@@ -40,7 +40,7 @@ describe('isFallen (design §4)', () => {
   });
 
   it('ignores stores, buildings and the queue: only people count', () => {
-    const rich = { ...empty(), stores: { food: 200, wood: 200, iron: 50 } };
+    const rich = { ...empty(), stores: { grain: 200, flour: 0, wood: 200, ore: 50, tools: 0 } };
     expect(isFallen({ ...rich, buildings: { ...rich.buildings, hut: 3 } })).toBe(true);
   });
 
@@ -123,7 +123,7 @@ describe('markFallen', () => {
 
 describe('tick on a fallen realm', () => {
   it('stands still: no clock, growth or events, only the one line', () => {
-    const start = { ...empty(), stores: { food: 200, wood: 0, iron: 0 } };
+    const start = { ...empty(), stores: { grain: 200, flour: 0, wood: 0, ore: 0, tools: 0 } };
     let r = start;
     for (let i = 0; i < 1000; i++) r = tick(r, STEP);
     expect(r.time).toBe(0);
@@ -137,8 +137,8 @@ describe('tick on a fallen realm', () => {
   });
 
   it('writes the line in the step the last person leaves, and drops the rest of it', () => {
-    // One idle peasant, no food: hunger 4 after 4 s, and they leave.
-    const last = { ...empty(), idle: 1, stores: { ...empty().stores, food: 0 } };
+    // One idle peasant, no grain: hunger 4 after 4 s, and they leave.
+    const last = { ...empty(), idle: 1, stores: { ...empty().stores, grain: 0 } };
     const r = tick(last, 100);
     expect(population(r)).toBe(0);
     expect(fallenLines(r)).toHaveLength(1);
@@ -153,7 +153,7 @@ describe('tick on a fallen realm', () => {
 
 describe('the loop on a fallen realm', () => {
   it('advance drops the time left once the realm falls', () => {
-    const last = { ...empty(), idle: 1, stores: { ...empty().stores, food: 0 } };
+    const last = { ...empty(), idle: 1, stores: { ...empty().stores, grain: 0 } };
     const { realm, pending } = advance(last, 600);
     expect(isFallen(realm)).toBe(true);
     expect(realm.time).toBe(4);
@@ -179,7 +179,7 @@ describe('the loop on a fallen realm', () => {
   });
 
   it('a realm that falls while away keeps one fallen line and an "Away" line up to the fall', () => {
-    const last = { ...empty(), idle: 2, stores: { ...empty().stores, food: 0 } };
+    const last = { ...empty(), idle: 2, stores: { ...empty().stores, grain: 0 } };
     const away = catchUp(last, 3600);
     expect(fallenLines(away)).toHaveLength(1);
     expect(away.chronicle.at(-1)!.text).toMatch(/^Away 0h 0m: .*people 2 to 0;/);

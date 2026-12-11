@@ -55,7 +55,7 @@ function fallen(seed = 7): Realm {
     ...realm,
     idle: 0,
     jobs: { farmer: 0, woodcutter: 0, miner: 0, builder: 0 },
-    stores: { ...realm.stores, food: 0 },
+    stores: { ...realm.stores, grain: 0 },
   };
 }
 
@@ -133,7 +133,7 @@ describe('startGame', () => {
     expect(() => (game = startGame(deps(store)))).not.toThrow();
     expect(game!.realm).toEqual(createRealm(1001));
     expect(Object.keys(game!.realm)).not.toContain('soldiers');
-    expect(Object.keys(game!.realm.stores)).toEqual(['food', 'wood', 'iron']);
+    expect(Object.keys(game!.realm.stores)).toEqual(['grain', 'flour', 'wood', 'ore', 'tools']);
   });
 
   it('plays on unsaved when storage is blocked', () => {
@@ -260,7 +260,7 @@ describe('a fallen realm', () => {
   it('falls during offline catch-up and is fallen once loaded', () => {
     // Nothing to eat and no farmers: everyone leaves within the hour away.
     const realm = createRealm(3);
-    const starving = { ...realm, stores: { ...realm.stores, food: 0 } };
+    const starving = { ...realm, stores: { ...realm.stores, grain: 0 } };
     const jobs = { farmer: 0, woodcutter: 2, miner: 0, builder: 1 };
     const save = serialize({ ...starving, jobs, idle: 3 }, NOW);
     const game = startGame(deps(memoryStorage({ [SAVE_KEY]: save }).store, NOW + 3_600_000));

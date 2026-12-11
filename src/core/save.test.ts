@@ -21,7 +21,7 @@ import { SAVE_LIMITS, SAVE_VERSION, parse, parseSave, serialize } from './save.t
  */
 function played(): Realm {
   let realm = createRealm(12345);
-  realm = { ...realm, idle: 8, stores: { food: 200, wood: 200, iron: 50 } };
+  realm = { ...realm, idle: 8, stores: { grain: 200, flour: 0, wood: 200, ore: 50, tools: 0 } };
   realm = assign(realm, 'miner', 2);
   realm = order(order(realm, 'hut'), 'storehouse');
   // One builder: the Hut (20 work) and the Storehouse (30) are done after 50 s.
@@ -33,7 +33,7 @@ function played(): Realm {
   realm = {
     ...realm,
     jobs: { ...realm.jobs, builder: 2 },
-    stores: { ...realm.stores, food: 500, wood: 1000, iron: 200 },
+    stores: { ...realm.stores, grain: 500, wood: 1000, ore: 200 },
   };
   realm = order(order(order(realm, 'hut'), 'hutLevel'), 'hutLevel');
   return advance(realm, 5).realm;
@@ -109,21 +109,39 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(5);
+    expect(SAVE_VERSION).toBe(6);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
-  it('ignores parked fields a version 5 save carries, and never loads them', () => {
+  it('starts a new game from a version 5 save with food, wood and iron stores', () => {
+    const old = saved();
+    const v5 = {
+      ...old,
+      version: 5,
+      realm: { ...old.realm, stores: { food: 80, wood: 40, iron: 10 } },
+    };
+    expect(parse(JSON.stringify(v5))).toBeNull();
+  });
+
+  it('ignores unknown realm fields, and never loads them', () => {
     const realm = played();
     const save = saved(realm);
     Object.assign(save.realm, { soldiers: 3, rivals: [], traits: {}, gold: 5 });
-    Object.assign(save.realm.stores as object, { gold: 40, weapons: 2 });
     const loaded = parse(JSON.stringify(save))!;
     expect(loaded).toEqual(realm);
     for (const key of ['soldiers', 'rivals', 'traits', 'gold'])
       expect(Object.keys(loaded)).not.toContain(key);
     expect(Object.keys(loaded.stores)).toEqual([...RESOURCES]);
   });
+
+  it.each([{ gold: 40 }, { food: 10 }, { weapons: 2 }])(
+    'rejects a save with an extra store %j (§3)',
+    (extra) => {
+      const save = saved(played());
+      Object.assign(save.realm.stores as object, extra);
+      expect(parse(JSON.stringify(save))).toBeNull();
+    },
+  );
 
   it('restores a new realm exactly', () => {
     const realm = createRealm(0xffffffff);
@@ -150,7 +168,7 @@ describe('save round trip', () => {
     const { realm } = saved(createRealm(1));
     for (const key of ['soldiers', 'rivals', 'traits', 'slots', 'offers', 'trader'])
       expect(Object.keys(realm)).not.toContain(key);
-    expect(Object.keys(realm.stores as object)).toEqual(['food', 'wood', 'iron']);
+    expect(Object.keys(realm.stores as object)).toEqual(['grain', 'flour', 'wood', 'ore', 'tools']);
     expect(Object.keys(realm.buildings as object).sort()).toEqual(['hut', 'hutLevel']);
   });
 });
@@ -176,8 +194,8 @@ describe('parse rejects bad saves', () => {
   });
 
   it('rejects a store that JSON reads as Infinity', () => {
-    const save = corrupt(['stores', 'food'], 12345.5).replace('12345.5', '1e999');
-    expect(JSON.parse(save).realm.stores.food).toBe(Infinity);
+    const save = corrupt(['stores', 'grain'], 12345.5).replace('12345.5', '1e999');
+    expect(JSON.parse(save).realm.stores.grain).toBe(Infinity);
     expect(parse(save)).toBeNull();
   });
 
@@ -209,9 +227,11 @@ describe('parse rejects bad saves', () => {
   });
 
   it.each([
-    ['stores', 'food'],
+    ['stores', 'grain'],
+    ['stores', 'flour'],
     ['stores', 'wood'],
-    ['stores', 'iron'],
+    ['stores', 'ore'],
+    ['stores', 'tools'],
     ['jobs', 'builder'],
     ['buildings', 'hut'],
     ['buildings', 'hutLevel'],
@@ -240,8 +260,13 @@ describe('parse rejects bad saves', () => {
     ['year', 0],
     ['stores', null],
     ['stores', [1, 2, 3, 4]],
-    [['stores', 'food'], -1],
-    [['stores', 'iron'], true],
+    [['stores', 'grain'], -1],
+    [['stores', 'ore'], true],
+    [['stores', 'flour'], -1],
+    [['stores', 'flour'], null],
+    [['stores', 'flour'], '5'],
+    [['stores', 'tools'], SAVE_LIMITS.amount * 10],
+    [['stores', 'tools'], NaN], // reads back as null
     ['idle', -1],
     ['idle', 0.5],
     ['idle', SAVE_LIMITS.count * 10],
@@ -522,39 +547,40 @@ describe('parse against prototype pollution', () => {
       '"realm":{',
       '"realm":{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"extra":1,',
     );
-    const stores = save.replace(
-      '"stores":{',
-      '"stores":{"__proto__":{"polluted":true},"gold":5,"weapons":1,',
-    );
-    expect(stores).not.toBe(save);
-    const loaded = parse(stores)!;
+    const loaded = parse(save)!;
     expect(loaded).toEqual(realm);
     expect(Object.getPrototypeOf(loaded)).toBe(Object.prototype);
     expect(Object.getPrototypeOf(loaded.stores)).toBe(Object.prototype);
     expect(Object.keys(loaded)).not.toContain('extra');
-    expect(Object.keys(loaded.stores)).toEqual(['food', 'wood', 'iron']);
+    expect(Object.keys(loaded.stores)).toEqual(['grain', 'flour', 'wood', 'ore', 'tools']);
+    // A key the stores don't have, __proto__ included, rejects the whole save.
+    const stores = save.replace('"stores":{', '"stores":{"__proto__":{"polluted":true},');
+    expect(stores).not.toBe(save);
+    expect(parse(stores)).toBeNull();
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('does not copy __proto__ keys from jobs, buildings or Chronicle entries', () => {
+  it('rejects __proto__ keys in jobs or buildings', () => {
+    for (const field of ['jobs', 'buildings']) {
+      const save = saved();
+      const realm = save.realm as Record<string, unknown>;
+      const json = JSON.stringify(realm[field]).replace('{', '{"__proto__":{"polluted":true},');
+      realm[field] = JSON.parse(json);
+      expect(parse(JSON.stringify(save))).toBeNull();
+    }
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('does not copy __proto__ keys from Chronicle entries', () => {
     const save = saved();
     const realm = save.realm as Record<string, unknown>;
-    const jobs = JSON.stringify(realm.jobs).replace('{', '{"__proto__":{"polluted":true},');
-    const buildings = JSON.stringify(realm.buildings).replace(
-      '{',
-      '{"__proto__":{"polluted":true},',
-    );
     const chronicle = JSON.stringify(realm.chronicle).replace(
       '[{',
       '[{"__proto__":{"polluted":true},',
     );
-    realm.jobs = JSON.parse(jobs);
-    realm.buildings = JSON.parse(buildings);
     realm.chronicle = JSON.parse(chronicle);
     const loaded = parse(JSON.stringify(save))!;
     expect(loaded).not.toBeNull();
-    expect(Object.getPrototypeOf(loaded.jobs)).toBe(Object.prototype);
-    expect(Object.getPrototypeOf(loaded.buildings)).toBe(Object.prototype);
     expect(Object.getPrototypeOf(loaded.chronicle[0])).toBe(Object.prototype);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
@@ -629,7 +655,7 @@ describe('a loaded realm runs', () => {
   }
 
   it('works off a starving backlog at the limit quickly', () => {
-    const fed = { food: 0, wood: 0, iron: 0 };
+    const fed = { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 };
     const { idle } = tickLoaded({
       stores: fed,
       idle: SAVE_LIMITS.count,
