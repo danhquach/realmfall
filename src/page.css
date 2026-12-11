@@ -64,6 +64,20 @@ body {
 .status-info p {
   margin: 0;
 }
+/* The stores bar's two rows (§14): the realm, its people and mood; then its stores. */
+.status-info {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  /* Not baseline: the mood line clips its overflow, which would put its baseline at its bottom edge. */
+  align-items: center;
+  gap: 2px 20px;
+  min-width: 0;
+}
 .status-tools {
   display: flex;
   gap: 8px;
@@ -111,16 +125,6 @@ body {
 [inert] {
   opacity: 0.6;
 }
-/* The village banner runs edge to edge, so a 320 px phone fits it at × 1. */
-.banner {
-  margin: 0 -16px;
-  min-height: 80px;
-}
-.village {
-  display: block;
-  margin: 0 auto;
-  image-rendering: pixelated;
-}
 @media (max-width: 699px) {
   body {
     font-size: 13px;
@@ -139,9 +143,6 @@ body {
   }
   .stores {
     gap: 0 12px;
-  }
-  .banner {
-    margin: 0 -12px;
   }
 }
 h1 {
@@ -297,12 +298,18 @@ h3 {
 }
 .urgency {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 2px 8px;
 }
+.urgency span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .urgency meter {
-  width: 8em;
+  flex: none;
+  width: 4em;
   height: 0.9em;
 }
 
@@ -313,7 +320,8 @@ h3 {
   white-space: pre;
 }
 .mood {
-  flex: 1 1 100%;
+  flex: 1 1 12em;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -330,7 +338,6 @@ h3 {
   }
 }
 /* Two rows each, whatever the column width: cut short with the full text as a tooltip. */
-.people-line,
 .own-sites {
   height: 3em;
   overflow: hidden;
@@ -377,13 +384,73 @@ h3 {
 .queue li.empty .label {
   color: var(--muted);
 }
-/* A command's button keeps one size whatever it says. */
-.rows .order {
-  width: 26ch;
-  height: calc(3 * 1.25em + 10px);
+/* Buildings (§14): a row per building, sprite, name and count, what it gives, and its command. */
+.building-list li {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 2px 10px;
+  padding: 1px 0;
+  border-top: 1px solid var(--line);
+}
+.building-list li:first-child {
+  border-top: 0;
+}
+.building-list .sprite {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+.building-list .info {
+  flex: 1 1 16ch;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.building-list .label {
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: bold;
+}
+.building-list .detail {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.locked .sprite {
+  opacity: 0.45;
+}
+.locked .label {
+  font-weight: normal;
+}
+/* A command's controls take their own row under the name; the button takes the rest of it and
+   gets two lines, so its cost always shows. The dashboard puts them beside the name (below). */
+.building-list .controls {
+  flex: 1 1 100%;
+  flex-wrap: nowrap;
+}
+.building-list .order {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: calc(2 * 1.25em + 8px);
   overflow: hidden;
   line-height: 1.25;
-  white-space: normal;
+}
+/* People (§14): a row per job, the count lined up on the right. */
+.jobs li {
+  padding: 1px 0;
+}
+.jobs .count {
+  white-space: pre;
+}
+.panel .people-line {
+  margin-top: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The Chronicle is its own pane (§13, §14): fixed size, its lines scroll inside it. */
@@ -435,6 +502,10 @@ h3 {
 }
 .panel-head h2 {
   margin: 0 0 8px;
+}
+.panel-head .note {
+  margin: 0 0 8px;
+  text-align: right;
 }
 .controls {
   align-items: center;
@@ -523,7 +594,7 @@ h3 {
   .chronicle-area {
     grid-area: log;
   }
-  /* Each area scrolls inside itself; the village is one scroll: banner, work, Goals. */
+  /* Each area scrolls inside itself; the village is one scroll: People, Goals, the queue. */
   .actions,
   .village-area {
     min-height: 0;
@@ -534,16 +605,6 @@ h3 {
     display: flex;
     flex-direction: column;
     gap: 8px;
-  }
-  .banner {
-    margin: 0;
-    min-height: 0;
-    flex: none;
-  }
-  /* Only a column narrower than the banner (a phone under 345 px) shrinks it below × 1. */
-  .village {
-    max-width: 100%;
-    height: auto !important;
   }
   /* The Chronicle pane fills its area; its lines scroll inside it. */
   .chronicle-area {
@@ -565,19 +626,118 @@ h3 {
     min-height: 0;
   }
 }
-/* Wide: decisions, the village and the Chronicle side by side. */
-@media (min-height: 480px) and (min-width: 1000px) {
+/* Wide: a dashboard (§14). Decisions on the left (Petitions over Buildings), People over Goals in
+   the middle, the build queue under both, the Chronicle on the right. Each tile keeps its place. */
+@media (min-height: 700px) and (min-width: 1000px) {
   .app {
-    /* The village column is never narrower than the banner at × 1 (320 px). */
-    grid-template-columns: minmax(0, 1.2fr) minmax(336px, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 0.8fr) minmax(0, 0.9fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    align-content: start;
     grid-template-areas:
       'bar bar bar'
-      'decide village log';
+      'decide people log'
+      'decide goals log'
+      'queue queue log';
+  }
+  /* Petitions keep their fixed tile; Buildings take the rest and scroll inside only if the window is short. */
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+  }
+  /* A command's controls sit beside the name; its button keeps one width whatever it says, on one
+     line, wide enough for the longest order (§14). */
+  .building-list .controls {
+    flex: none;
+  }
+  .building-list .order {
+    flex: none;
+    width: 38ch;
+    height: auto;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .petitions-area {
+    flex: none;
+  }
+  .buildings-area {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+  .buildings-area .panel {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .village-area {
+    display: contents;
+  }
+  .people-area {
+    grid-area: people;
+  }
+  .goals-area {
+    grid-area: goals;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .queue-area {
+    grid-area: queue;
+    min-width: 0;
+  }
+  /* Petition cards side by side; the tile holds one row of them and scrolls inside. */
+  .petitions {
+    height: 12.6em;
+    grid-template-columns: repeat(auto-fill, minmax(20em, 1fr));
+  }
+  /* The queue's five slots in one row, each the same box whatever it holds. */
+  .queue-area .queue {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .queue-area .queue li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: calc(2 * 1.4em) 30px;
+    align-items: center;
+    gap: 4px 6px;
+    height: auto;
+    min-height: 0;
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+  }
+  .queue-area .queue .label {
+    grid-column: 1 / -1;
+    align-self: start;
+    white-space: normal;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .queue-area .queue progress {
+    width: 100%;
+  }
+  /* A free slot keeps the height of a full one: its rows are fixed. */
+  .queue-area .queue progress,
+  .queue-area .queue li > button {
+    grid-row: 2;
+  }
+  .queue-area .panel {
+    padding-bottom: 8px;
+  }
+}
+@media (min-height: 700px) and (min-width: 1000px) and (pointer: coarse) {
+  .queue-area .queue li {
+    grid-template-rows: calc(2 * 1.4em) 44px;
   }
 }
 /* Medium: decisions on the left; the village over the Chronicle on the right. */
-@media (min-height: 480px) and (min-width: 700px) and (max-width: 999px) {
+@media (min-height: 480px) and (min-width: 700px) and (max-width: 999px),
+  (min-height: 480px) and (max-height: 699px) and (min-width: 1000px) {
   .app {
     grid-template-columns: minmax(0, 1fr) minmax(336px, 1fr);
     grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);

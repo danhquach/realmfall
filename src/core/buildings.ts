@@ -4,6 +4,7 @@ import {
   type ChronicleKind,
   type Construction,
   type Cost,
+  type Job,
   type Order,
   type Realm,
   RESOURCES,
@@ -11,7 +12,7 @@ import {
 } from './model.ts';
 import { isFallen } from './fallen.ts';
 import { workSpeed } from './mood.ts';
-import { PEOPLE, places, population, shortfall, toolsHeld } from './people.ts';
+import { JOB_WORDS, PEOPLE, places, population, shortfall, toolsHeld } from './people.ts';
 import { strength } from './tools.ts';
 import { acceptPetition, refuseCost } from './refusal.ts';
 import {
@@ -602,4 +603,26 @@ export function construct(realm: Realm, work: number): Realm {
 /** Housing (§5): 5 per House. */
 export function housingCap(realm: Realm): number {
   return realm.buildings.house * PEOPLE.houseHousing;
+}
+
+/** The job each workplace employs (§5); Houses and the Storehouse employ no one. */
+const WORKPLACE_JOB: Partial<Record<Construction, Job>> = {
+  farm: 'farmer',
+  camp: 'woodcutter',
+  mill: 'miller',
+  mine: 'miner',
+  blacksmith: 'smith',
+  tavern: 'keeper',
+};
+
+/**
+ * What a building gives or employs, for its row in the Buildings tile (§14): "Room for 15 people",
+ * "6 of 6 farmers", "Raises every store's cap".
+ */
+export function buildingDetail(realm: Realm, c: Construction): string {
+  if (c === 'house') return `Room for ${housingCap(realm)} people`;
+  if (c === 'storehouse') return "Raises every store's cap";
+  const job = WORKPLACE_JOB[c]!;
+  const n = places(realm, job);
+  return `${realm.jobs[job]} of ${n} ${JOB_WORDS[job][n === 1 ? 0 : 1]}`;
 }

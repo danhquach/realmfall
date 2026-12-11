@@ -7,14 +7,16 @@ export interface Layout {
   tools: HTMLElement;
   /** Notices under the stores bar; empty most of the time. */
   notices: HTMLElement;
-  /** The village banner. */
-  banner: HTMLElement;
-  /** Your decisions: petitions and Commands, where the lord acts. */
-  actions: HTMLElement;
-  /** The village at work: who does what, people's own sites and the build queue. */
-  work: HTMLElement;
-  /** The Goals panel. */
+  /** Your decisions, first: the Petitions tile. */
+  petitions: HTMLElement;
+  /** Your decisions, then: the Buildings tile, each building with its command. */
+  buildings: HTMLElement;
+  /** The village: the People tile, who does what. */
+  people: HTMLElement;
+  /** The Goals tile. */
   goals: HTMLElement;
+  /** The build queue tile. */
+  queue: HTMLElement;
   /** The Chronicle. */
   chronicle: HTMLElement;
   /** Shows on the phone tab bar how many petitions wait, from any tab (§14). */
@@ -32,11 +34,12 @@ type Tab = (typeof TABS)[number]['id'];
 
 /**
  * Builds the screen (docs/design.md §14) inside `root`: the stores bar,
- * notices, the lord's decisions, the village (banner, Goals and the village
- * at work) and the Chronicle. CSS lays them out to fit the window: columns on
- * wide screens, and on a phone a tab bar under the stores bar picks the part
- * shown, each with the full height. The page itself doesn't scroll; long
- * lists scroll inside their panels. DOM order is the reading and keyboard order.
+ * notices, the lord's decisions (Petitions, Buildings), the village (People,
+ * Goals, the build queue) and the Chronicle. CSS lays them out to fit the
+ * window: a dashboard of tiles on wide screens, columns on medium ones, and on
+ * a phone a tab bar under the stores bar picks the part shown, each with the
+ * full height. The page itself doesn't scroll; long lists scroll inside their
+ * tiles. DOM order is the reading and keyboard order.
  */
 export function mountLayout(root: HTMLElement): Layout {
   root.classList.add('app');
@@ -61,14 +64,17 @@ export function mountLayout(root: HTMLElement): Layout {
   const buildTab = tabButtons[0]!;
   buildTab.append(badge);
 
-  // Three areas: the lord's decisions; the village (its banner, Goals and the village at work,
-  // one scroll); and the Chronicle.
+  // Three areas: the lord's decisions (Petitions, Buildings); the village (People, Goals and the
+  // build queue); and the Chronicle. On a wide screen each tile takes its own place (§14).
   const actions = el('div', 'actions');
+  const petitions = el('div', 'petitions-area');
+  const buildings = el('div', 'buildings-area');
+  actions.append(petitions, buildings);
   const village = el('div', 'village-area');
-  const banner = el('div', 'banner');
-  const work = el('div', 'work');
+  const people = el('div', 'people-area');
   const goals = el('div', 'goals-area');
-  village.append(banner, goals, work);
+  const queue = el('div', 'queue-area');
+  village.append(people, goals, queue);
   const chronicle = el('div', 'chronicle-area');
   root.append(header, notices, tabBar, actions, village, chronicle);
 
@@ -106,5 +112,16 @@ export function mountLayout(root: HTMLElement): Layout {
   }
   setWaiting(0);
 
-  return { status, tools, notices, banner, actions, work, goals, chronicle, setWaiting };
+  return {
+    status,
+    tools,
+    notices,
+    petitions,
+    buildings,
+    people,
+    goals,
+    queue,
+    chronicle,
+    setWaiting,
+  };
 }

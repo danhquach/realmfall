@@ -4,7 +4,6 @@ import { mountChronicle } from './ui/chronicle.ts';
 import { mountLayout } from './ui/layout.ts';
 import { mountNewGame } from './ui/newGame.ts';
 import { mountRealmPanels } from './ui/realmPanels.ts';
-import { mountVillage } from './ui/village.ts';
 import { SAVE_KEY, browserStorage, startAutosave } from './storage/autosave.ts';
 import { startGame } from './storage/game.ts';
 
@@ -29,7 +28,6 @@ const renderPanels = mountRealmPanels(layout, (change) => {
   game.act(change);
   render(game.realm);
 });
-const renderVillage = mountVillage(layout.banner);
 const renderChronicle = mountChronicle(layout.chronicle);
 const renderNewGame = mountNewGame(layout, () => {
   game.newGame();
@@ -44,7 +42,6 @@ if (speed > 1) {
 
 function render(next: Realm): void {
   renderPanels(next);
-  renderVillage(next);
   renderChronicle(next);
   renderNewGame(next);
 }
