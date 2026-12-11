@@ -85,15 +85,16 @@ describe('advance', () => {
 });
 
 /**
- * A run with one farmer and many mouths: wood hits its cap and grain runs out.
- * The farmer is too few to feed the rest but outlasts them, so the realm never
- * falls (§4) and keeps running.
+ * A run with one Farm and many mouths: wood hits its cap and grain runs out.
+ * The 3 farmers are too few to feed all 10 but outlast the rest, so the realm
+ * never falls (§4) and keeps running.
  */
 function busy(seed: number): Realm {
   const realm = createRealm(seed);
-  const jobs = { farmer: 1, woodcutter: 7, miner: 1, builder: 0 };
+  const jobs = { farmer: 0, woodcutter: 0, miner: 0, builder: 0 };
   const stores = { grain: 50, flour: 0, wood: 190, ore: 20, tools: 0 };
-  return { ...realm, jobs, idle: 1, stores };
+  const buildings = { house: 3, farm: 1, camp: 4 };
+  return { ...realm, jobs, idle: 10, stores, buildings };
 }
 
 /** `n` ticks of live play. */
@@ -131,13 +132,11 @@ describe('catchUp', () => {
   });
 
   it('matches live play for the economy and construction', () => {
-    // Fed, so live play has no hunger. Spare idle peasants take any Plague, so
-    // jobs match; no event touches wood.
+    // Fed, so live play has no hunger. People re-sort from the population, which
+    // a Plague changes only online, so jobs are left out; no event touches wood.
     const realm = createRealm(77);
-    const jobs = { farmer: 8, woodcutter: 4, miner: 0, builder: 1 };
     const stores = { ...realm.stores, wood: 150 };
-    const base = { ...realm, jobs, idle: 3, stores };
-    const start = order(order(base, 'hut'), 'storehouse');
+    const start = order(order({ ...realm, stores }, 'house'), 'storehouse');
     expect(start.queue).toHaveLength(2);
     const online = live(start, 3600);
     const offline = catchUp(start, 3600);
@@ -145,12 +144,11 @@ describe('catchUp', () => {
       time: r.time,
       year: r.year,
       wood: r.stores.wood,
-      jobs: r.jobs,
       buildings: r.buildings,
       storehouse: r.storehouse,
       queue: r.queue,
     });
-    expect(offline.buildings.hut).toBe(1);
+    expect(offline.buildings.house).toBe(4);
     expect(offline.storehouse).toBe(1);
     expect(economy(offline)).toEqual(economy(online));
     expect(offline.chronicle.at(-1)).toMatchObject({ kind: 'away', year: online.year });
@@ -184,10 +182,10 @@ describe('catchUp', () => {
   });
 
   it('carries the construction queue through time away, as live play would', () => {
-    // One builder: Hut (20 work) then Storehouse level 1 (30) are done after 50 s.
+    // 3 builders from the first second: House (20 work) then Storehouse level 1 (30).
     const realm = createRealm(4);
     const start = order(
-      order({ ...realm, stores: { ...realm.stores, wood: 150 } }, 'hut'),
+      order({ ...realm, stores: { ...realm.stores, wood: 150 } }, 'house'),
       'storehouse',
     );
     expect(start.queue).toHaveLength(2);
@@ -196,11 +194,12 @@ describe('catchUp', () => {
     expect(away.queue).toEqual(online.queue);
     expect(away.buildings).toEqual(online.buildings);
     expect(away.storehouse).toBe(online.storehouse);
-    expect(away.buildings.hut).toBe(1);
+    expect(away.buildings.house).toBe(4);
     expect(away.storehouse).toBe(1);
     expect(away.queue).toEqual([]);
-    const partway = catchUp(start, 30);
-    expect(partway.queue).toEqual([{ ...start.queue[1]!, done: 10 }]);
+    // 4 s of 3 builders: 12 of the House's 20 work.
+    const partway = catchUp(start, 5);
+    expect(partway.queue).toEqual([{ ...start.queue[0]!, done: 12 }, start.queue[1]]);
   });
 
   it('keeps the Chronicle at its cap', () => {

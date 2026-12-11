@@ -10,8 +10,8 @@ import {
   QUEUE_MAX,
   RESOURCES,
   STOREHOUSE_MAX,
-  UPGRADES,
   YEAR_SECONDS,
+  places,
   type ChronicleEntry,
   type Cost,
   type Order,
@@ -19,7 +19,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -162,16 +162,14 @@ function realm(v: unknown): Realm {
   const buildings = record(own(o, 'buildings'), BUILDINGS, count);
   const storehouse = int(own(o, 'storehouse'), 0, SAVE_LIMITS.storehouse);
   const queue = arr(own(o, 'queue'), QUEUE_MAX).map(order);
-  // The Huts level starts at 1.
-  for (const c of UPGRADES) if (buildings[c] < 1) fail();
-  // Built plus queued stays within each building's max (Huts level 5).
+  // Built plus queued stays within each building's max (the Storehouse's top level).
   for (const c of CONSTRUCTIONS) {
     const max = CONSTRUCTION_INFO[c].max;
     const have = c === 'storehouse' ? storehouse : buildings[c];
     const ordered = queue.reduce((sum, q) => (q.building === c ? sum + q.count : sum), 0);
     if (have + ordered > max) fail();
   }
-  return {
+  const loaded: Realm = {
     seed: int(own(o, 'seed'), 0, 0xffffffff),
     name: text(own(o, 'name'), NAME, SAVE_LIMITS.nameChars),
     time,
@@ -187,6 +185,11 @@ function realm(v: unknown): Realm {
     milestones,
     chronicle: arr(own(o, 'chronicle'), CHRONICLE_MAX).map((e) => entry(e, year)),
   };
+  // Output comes only from filled places (§4): no more workers than a workplace holds.
+  // Builder places shrink as people leave, so builders are re-sorted, not checked.
+  for (const job of ['farmer', 'woodcutter', 'miner'] as const)
+    if (loaded.jobs[job] > places(loaded, job)) fail();
+  return loaded;
 }
 
 /**

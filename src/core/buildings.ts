@@ -1,19 +1,8 @@
 /** Buildings, upgrades and the construction queue (docs/design.md §5). */
 import { chronicle } from './chronicle.ts';
 import { type Construction, type Cost, type Order, type Realm, RESOURCES } from './model.ts';
-import { PEOPLE, population, shortfall } from './people.ts';
+import { PEOPLE, places, population, shortfall } from './people.ts';
 import { addStore, canAfford, pay, STOREHOUSE_MAX, storehouseLevel } from './stores.ts';
-
-/** Top level of Huts (§5). */
-export const UPGRADE_MAX = 5;
-
-/** Each level past 1 adds this share of a Hut's level-1 effect (§5). */
-export const UPGRADE_STEP = 0.5;
-
-/** The effect multiplier of a kind at `level`: 1 at level 1, +50% per level after. */
-export function upgradeBonus(level: number): number {
-  return 1 + UPGRADE_STEP * (level - 1);
-}
 
 /** A requirement (§5): a whole population, or a finished building at a level. */
 export type Need = { people: number } | { building: Construction; level: number };
@@ -37,8 +26,8 @@ interface ConstructionInfo {
  * level table instead (storehouseLevel()).
  */
 export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
-  hut: {
-    name: 'Hut',
+  house: {
+    name: 'House',
     cost: { wood: 25 },
     costGrowth: 1,
     work: 20,
@@ -47,16 +36,25 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     levelled: false,
     needs: [],
   },
-  hutLevel: {
-    name: 'Huts',
-    // Level 2 costs 150 wood; each level after costs 2× the last.
-    cost: { wood: 75 },
-    costGrowth: 2,
-    work: 30,
-    workGrowth: 2,
-    max: UPGRADE_MAX,
-    levelled: true,
-    needs: [{ building: 'hut', level: 1 }],
+  farm: {
+    name: 'Farm',
+    cost: { wood: 30 },
+    costGrowth: 1,
+    work: 20,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [],
+  },
+  camp: {
+    name: "Woodcutter's camp",
+    cost: { wood: 20 },
+    costGrowth: 1,
+    work: 15,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [],
   },
   storehouse: {
     name: 'Storehouse',
@@ -73,7 +71,7 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
 /** Orders the construction queue holds at most (§5). */
 export const QUEUE_MAX = 5;
 
-/** Most Huts one order builds (§5). */
+/** Most buildings one order builds (§5). */
 export const BUILD_MAX = 10;
 
 /** How many of `c` are built, or its level. */
@@ -135,7 +133,7 @@ function needMet(realm: Realm, need: Need): boolean {
     : built(realm, need.building) >= need.level;
 }
 
-/** "15 people", "Hut" or "Storehouse level 1", for "Needs: …" (§5). */
+/** "15 people", "Farm" or "Storehouse level 1", for "Needs: …" (§5). */
 export function needText(need: Need): string {
   if ('people' in need) return `${need.people} people`;
   const { name, levelled } = CONSTRUCTION_INFO[need.building];
@@ -153,7 +151,7 @@ export function atMax(realm: Realm, c: Construction): boolean {
 }
 
 /**
- * "a Hut", "3 Huts" or "Storehouse level 2": an order of `count` × `c`, or the one
+ * "a House", "3 Houses" or "Storehouse level 2": an order of `count` × `c`, or the one
  * that raises `c` to level `n`.
  */
 function orderLabel(c: Construction, n: number, count = 1, article = 'a '): string {
@@ -221,9 +219,13 @@ export function cancelOrder(realm: Realm, index: number): Realm {
   return next;
 }
 
-/** Build work done per second (§5): one per builder, × (1 − s) while starving (§4). */
+/**
+ * Build work done per second (§6): one per builder in a builder place, × (1 − s)
+ * while starving (§4). Builder places shrink as people leave, so builders past
+ * them add nothing until the next re-sort.
+ */
 export function buildRate(realm: Realm): number {
-  return realm.jobs.builder * (1 - shortfall(realm));
+  return Math.min(realm.jobs.builder, places(realm, 'builder')) * (1 - shortfall(realm));
 }
 
 /**
@@ -239,7 +241,7 @@ export function timeLeft(realm: Realm): number[] | null {
 
 /** One queue row for the build panel (§5). */
 export interface OrderView {
-  /** "Hut", "3 Huts" or "Storehouse level 2". */
+  /** "House", "3 Houses" or "Storehouse level 2". */
   label: string;
   done: number;
   work: number;
@@ -300,9 +302,7 @@ export function construct(realm: Realm, work: number): Realm {
   return next;
 }
 
-/** Housing (§4, §5): base + each Hut's housing at the Huts level (rounded down). */
+/** Housing (§5): 5 per House. */
 export function housingCap(realm: Realm): number {
-  const { hut, hutLevel } = realm.buildings;
-  const huts = Math.floor(hut * PEOPLE.hutHousing * upgradeBonus(hutLevel));
-  return PEOPLE.baseHousing + huts;
+  return realm.buildings.house * PEOPLE.houseHousing;
 }
