@@ -22,30 +22,39 @@ import {
 import { isFallen, markFallen } from './fallen.ts';
 import { reachMilestones } from './goals.ts';
 import { type Realm, RESOURCES, YEAR_SECONDS } from './model.ts';
-import { loseOne, PEOPLE, population, rates, shortfall } from './people.ts';
+import { loseOne, PEOPLE, population, rates, shortfall, sortJobs } from './people.ts';
 import { storeCaps } from './stores.ts';
 
-/** The starting state (docs/design.md §3). */
+/** The starting state (docs/design.md §3), its 10 people already sorted into places (§4). */
 export function createRealm(seed: number): Realm {
-  return {
+  return everySecond({
     seed: seed >>> 0,
     name: 'Hearthmoor',
     time: 0,
     year: 1,
     stores: { grain: 100, flour: 0, wood: 60, ore: 0, tools: 0 },
-    idle: 3,
-    jobs: { farmer: 4, woodcutter: 2, miner: 0, builder: 1 },
+    idle: 10,
+    jobs: { farmer: 0, woodcutter: 0, miner: 0, builder: 0 },
     growth: 0,
     hunger: 0,
-    buildings: {
-      hut: 0,
-      hutLevel: 1,
-    },
+    buildings: { house: 3, farm: 2, camp: 1 },
     storehouse: 0,
     queue: [],
     milestones: [],
     chronicle: [],
-  };
+  });
+}
+
+/**
+ * The checks made once a second (§4): people re-sort into places, builders
+ * only while the queue has a site to work.
+ *
+ * TODO(#105 People build basic needs themselves): builders only while a site
+ * is being worked or a queued site's cost is in store (§4 Jobs step 3, §6), and
+ * people queue their own House, Farm and camp here before the re-sort (§6).
+ */
+export function everySecond(realm: Realm): Realm {
+  return sortJobs(realm, realm.queue.length > 0);
 }
 
 /**
@@ -72,9 +81,12 @@ export function createRealm(seed: number): Realm {
  *
  * Years (§10): year n begins at (n − 1) × 8 s of game time.
  *
- * Events (§11): event number n lands at n × 25 s, rolled on eventRng(seed, n).
- * A step that crosses an event is split there, so a big step (offline
- * catch-up) refills the stores between events just as live play does.
+ * Every second (§4): a step that crosses a whole second of game time is split
+ * there, and at each one people re-sort into places (everySecond()). So a big
+ * step (offline catch-up) plays out second by second, as live play does.
+ *
+ * Events (§11): event number n lands at n × 25 s (a whole second), rolled on
+ * eventRng(seed, n), before that second's re-sort.
  *
  * Construction (§5): the queue gets buildRate() × dt of work, with the builders
  * and shortfall at the start of the step.
@@ -92,15 +104,17 @@ export function tick(realm: Realm, dt: number, away: Away | null = null): Realm 
   if (!Number.isFinite(dt)) return realm;
   let next = realm;
   let left = dt;
-  const until = (every: number) => (Math.floor(next.time / every) + 1) * every - next.time;
   for (;;) {
-    const toNext = until(EVENT.every);
-    // `!(>)` also ends on NaN; toNext ≤ 0 only at float limits, where no split can help.
-    if (!(left > toNext) || !(toNext > 0)) return markFallen(step(next, left, away));
-    next = step(next, toNext, away);
+    const second = Math.floor(next.time) + 1;
+    const toNext = second - next.time;
+    // `!(>=)` also ends on NaN; toNext ≤ 0 only at float limits, where no split can help.
+    if (!(left >= toNext) || !(toNext > 0)) return markFallen(step(next, left, away));
+    next = step(next, toNext, away, second);
     // The step the last person left in is the realm's last: the rest of `dt` is dropped.
     if (isFallen(next)) return markFallen(next);
+    next = everySecond(next);
     left -= toNext;
+    if (!(left > 0)) return next;
   }
 }
 
@@ -128,8 +142,11 @@ function happenings(seed: number, from: number, to: number, away: Away | null): 
   return list;
 }
 
-/** One stretch of tick() that ends on or before the next event. */
-function step(realm: Realm, dt: number, away: Away | null): Realm {
+/**
+ * One stretch of tick() that ends on or before the next whole second, at
+ * `end` when given (so summed steps can't drift off the second).
+ */
+function step(realm: Realm, dt: number, away: Away | null, end = realm.time + dt): Realm {
   const r = rates(realm, dt);
   const caps = storeCaps(realm);
   const stores = { ...realm.stores };
@@ -146,7 +163,7 @@ function step(realm: Realm, dt: number, away: Away | null): Realm {
   }
   if (!canGrow()) growth = 0;
 
-  let next: Realm = { ...realm, time: realm.time + dt, stores, idle, growth };
+  let next: Realm = { ...realm, time: end, stores, idle, growth };
 
   const s = shortfall(realm);
   let hunger = s > 0 ? realm.hunger + s * dt : 0;

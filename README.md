@@ -15,10 +15,11 @@ village view are coming next.
 
 ## Core loop
 
-- **People and jobs.** Peasants farm grain, cut wood, mine ore and build.
-  Everyone eats flour first, then grain.
-- **Build.** Huts raise the population cap; Storehouse levels raise every
-  store's cap.
+- **People and jobs.** People choose their own work: they fill the Farms
+  first, then build while a site waits, then cut wood. Everyone eats flour
+  first, then grain.
+- **Build.** Houses raise the population cap, Farms and Woodcutter's camps add
+  worker places; Storehouse levels raise every store's cap.
 - **Events.** Harvests, plagues and rich veins come at random.
 - **Chronicle.** A running history of your realm.
 

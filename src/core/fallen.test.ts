@@ -15,9 +15,10 @@ import { parse, serialize } from './save.ts';
 
 const NO_JOBS = { farmer: 0, woodcutter: 0, miner: 0, builder: 0 };
 
-/** No one left. */
+/** No one left, and no workplace, so anyone added stays idle through the re-sort (§4). */
 function empty(seed = 1): Realm {
-  return { ...createRealm(seed), idle: 0, jobs: { ...NO_JOBS } };
+  const buildings = { house: 3, farm: 0, camp: 0 };
+  return { ...createRealm(seed), idle: 0, jobs: { ...NO_JOBS }, buildings };
 }
 
 const fallenLines = (r: Realm) => r.chronicle.filter((c) => c.kind === 'realm');
@@ -41,7 +42,7 @@ describe('isFallen (design §4)', () => {
 
   it('ignores stores, buildings and the queue: only people count', () => {
     const rich = { ...empty(), stores: { grain: 200, flour: 0, wood: 200, ore: 50, tools: 0 } };
-    expect(isFallen({ ...rich, buildings: { ...rich.buildings, hut: 3 } })).toBe(true);
+    expect(isFallen({ ...rich, buildings: { ...rich.buildings, farm: 3 } })).toBe(true);
   });
 
   it('matches population() being 0', () => {
@@ -142,8 +143,8 @@ describe('tick on a fallen realm', () => {
     const r = tick(last, 100);
     expect(population(r)).toBe(0);
     expect(fallenLines(r)).toHaveLength(1);
-    // The big step was split at the first event (25 s); the realm stops there.
-    expect(r.time).toBe(25);
+    // The big step was split every second; the realm stops at the second it fell.
+    expect(r.time).toBe(4);
     let stepped: Realm = last;
     for (let i = 0; i < 100 / STEP; i++) stepped = tick(stepped, STEP);
     expect(fallenLines(stepped)).toHaveLength(1);

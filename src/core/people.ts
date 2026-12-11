@@ -15,8 +15,7 @@ export const FOOD_VALUE = { grain: 1, flour: 3 } as const;
 
 /** docs/design.md §3 and §4. */
 export const PEOPLE = {
-  baseHousing: 15,
-  hutHousing: 5,
+  houseHousing: 5,
   growthEvery: 4,
   /** Growth needs grain plus flour over this (§4). */
   growthMinFood: 5,
@@ -32,23 +31,91 @@ export function population(realm: Realm): number {
   return realm.idle + workers(realm);
 }
 
-/** Whole, non-negative count; anything else (NaN, negative, fractional part) is trimmed. */
-export function wholeCount(count: number): number {
-  return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+/** Worker places per workplace (§5), and the builder places of §4. */
+export const PLACES = {
+  farm: 3,
+  camp: 2,
+  buildersBase: 2,
+  /** One more builder place per this many people. */
+  buildersPer: 10,
+  /** Farmers grow this many times the grain needed (§4 Jobs). */
+  grainMargin: 1.1,
+} as const;
+
+/**
+ * Worker places for `job` (§4, §5): 3 per Farm, 2 per Woodcutter's camp, and
+ * 2 + ⌊population / 10⌋ builders. Output only ever comes from filled places.
+ *
+ * TODO(#109 Mine, Blacksmith and tools): 3 miner places per Mine (§5); until then no miners.
+ */
+export function places(realm: Realm, job: Job): number {
+  switch (job) {
+    case 'farmer':
+      return realm.buildings.farm * PLACES.farm;
+    case 'woodcutter':
+      return realm.buildings.camp * PLACES.camp;
+    case 'miner':
+      return 0;
+    case 'builder':
+      return PLACES.buildersBase + Math.floor(population(realm) / PLACES.buildersPer);
+  }
 }
 
-/** Moves up to `count` idle peasants into `job`; asks beyond the idle pool are capped. */
-export function assign(realm: Realm, job: Job, count = 1): Realm {
-  const n = Math.min(wholeCount(count), realm.idle);
-  if (n === 0) return realm;
-  return { ...realm, idle: realm.idle - n, jobs: { ...realm.jobs, [job]: realm.jobs[job] + n } };
+/**
+ * Farmers needed to grow 1.1 × the grain eaten this second (§4 Jobs), before
+ * the farm places limit it.
+ *
+ * TODO(#108 Mill and flour): add the grain the millers grind; TODO(#110 Storehouse and Tavern):
+ * the grain the Taverns use. Farmer output will include tools (#109) and mood (#106).
+ */
+export function farmersNeeded(realm: Realm): number {
+  const grain = eating(realm).grain * PLACES.grainMargin;
+  // The epsilon keeps float noise (1.1 × 7.5 / 1.5) from asking for one more farmer.
+  return Math.max(0, Math.ceil(grain / RATES.farmerGrain - 1e-9));
 }
 
-/** Moves up to `count` workers from `job` back to idle; asks beyond the job's headcount are capped. */
-export function unassign(realm: Realm, job: Job, count = 1): Realm {
-  const n = Math.min(wholeCount(count), realm.jobs[job]);
-  if (n === 0) return realm;
-  return { ...realm, idle: realm.idle + n, jobs: { ...realm.jobs, [job]: realm.jobs[job] - n } };
+/**
+ * People sorted into places (§4 Jobs), food first; each step takes from the
+ * people the earlier steps left over:
+ * 1. farmers, enough for 1.1 × the grain needed, up to the farm places;
+ * 2. builders, every builder place, while `building` (a site can be worked);
+ * 3. woodcutters, every camp place; 4. miners, every mine place;
+ * 5. farmers again, any farm places still empty; 6. the rest idle.
+ * The same realm always gives the same assignment.
+ *
+ * TODO(#108 Mill and flour): millers first, up to the mill places (§4 Jobs step 1).
+ * TODO(#109, #110): smiths and Tavern keepers before miners (§4 Jobs step 5).
+ */
+export function sortJobs(realm: Realm, building: boolean): Realm {
+  let left = population(realm);
+  const take = (n: number) => {
+    const got = Math.max(0, Math.min(left, n));
+    left -= got;
+    return got;
+  };
+  const farmPlaces = places(realm, 'farmer');
+  let farmer = take(Math.min(farmersNeeded(realm), farmPlaces));
+  const builder = building ? take(places(realm, 'builder')) : 0;
+  const woodcutter = take(places(realm, 'woodcutter'));
+  const miner = take(places(realm, 'miner'));
+  farmer = Math.min(farmPlaces, farmer + take(farmPlaces - farmer));
+  return { ...realm, idle: left, jobs: { farmer, woodcutter, miner, builder } };
+}
+
+const JOB_WORDS: Record<Job, [string, string]> = {
+  farmer: ['farmer', 'farmers'],
+  woodcutter: ['woodcutter', 'woodcutters'],
+  miner: ['miner', 'miners'],
+  builder: ['builder', 'builders'],
+};
+
+/** The People line (§4): who does what, "6 farmers, 2 woodcutters, 2 idle"; jobs no one has are left out. */
+export function peopleLine(realm: Realm): string {
+  const parts = JOBS.filter((j) => realm.jobs[j] > 0).map(
+    (j) => `${realm.jobs[j]} ${JOB_WORDS[j][realm.jobs[j] === 1 ? 0 : 1]}`,
+  );
+  if (realm.idle > 0) parts.push(`${realm.idle} idle`);
+  return parts.length > 0 ? parts.join(', ') : 'No one';
 }
 
 /** Food the realm eats per second, in food units (§3). */
@@ -102,12 +169,14 @@ export function rates(realm: Realm, dt = 1): Record<Resource, number> {
 }
 
 /**
- * Removes one starving person (§4): idle peasants first, then builders, miners,
- * woodcutters and farmers (so farmers stay longest).
+ * Removes one person who leaves (§4 Starvation): idle people first, then
+ * miners, woodcutters, builders and farmers, so farmers stay longest.
+ *
+ * TODO(#108, #109, #110): smiths and Tavern keepers after miners, millers before farmers.
  */
 export function loseOne(realm: Realm): Realm {
   if (realm.idle > 0) return { ...realm, idle: realm.idle - 1 };
-  for (const job of ['builder', 'miner', 'woodcutter', 'farmer'] as const) {
+  for (const job of ['miner', 'woodcutter', 'builder', 'farmer'] as const) {
     if (realm.jobs[job] > 0)
       return { ...realm, jobs: { ...realm.jobs, [job]: realm.jobs[job] - 1 } };
   }

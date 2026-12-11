@@ -22,7 +22,7 @@ export function panel(title: string): HTMLElement {
 
 /**
  * A button greyed out with aria-disabled rather than `disabled`, so it keeps
- * keyboard focus when a press uses up the last idle peasant or the last of a cost.
+ * keyboard focus when a press uses up the last of a cost or fills the queue.
  */
 export function button(label: string, onClick: () => void): HTMLButtonElement {
   const b = el('button', undefined, label);
