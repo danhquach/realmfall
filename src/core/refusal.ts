@@ -1,6 +1,6 @@
 /** What a petition's answer does to mood, and when a refused one can return (docs/design.md §8). */
 import { chronicle } from './chronicle.ts';
-import { type Construction, type Realm, YEAR_SECONDS } from './model.ts';
+import { type Construction, type Petition, type Realm, YEAR_SECONDS } from './model.ts';
 import { bandLine, MOOD, moodBand } from './mood.ts';
 import { population } from './people.ts';
 
@@ -38,6 +38,22 @@ export function shiftMood(realm: Realm, delta: number): { realm: Realm; moved: n
   const now = moodBand(mood);
   if (now !== was) next = chronicle(next, 'realm', bandLine(was, now));
   return { realm: next, moved: mood - realm.mood };
+}
+
+/**
+ * Closes `petition` as granted (§8): mood rises at once by 10 × its backer share (kept within
+ * 100). Returns the realm, the share, and the lift made, which a clamp at 100 can make smaller
+ * than the grant's; the caller queues the site and writes the Chronicle line.
+ */
+export function acceptPetition(
+  realm: Realm,
+  petition: Petition,
+): { realm: Realm; share: number; lift: number } {
+  const share = backerShare(realm, petition.backers);
+  const wanted = PETITION.grantLift * share;
+  const { realm: lifted, moved } = shiftMood(realm, wanted);
+  const petitions = lifted.petitions.filter((q) => q !== petition);
+  return { realm: { ...lifted, petitions }, share, lift: Math.min(wanted, moved) };
 }
 
 /**

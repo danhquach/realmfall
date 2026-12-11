@@ -8,6 +8,7 @@ import {
 
 const KIND_NAMES: Record<ChronicleKind, string> = {
   petitions: 'Petitions',
+  commands: 'Commands',
   events: 'Events',
   buildings: 'Buildings',
   away: 'Away',

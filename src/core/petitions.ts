@@ -23,7 +23,7 @@ import {
   YEAR_SECONDS,
 } from './model.ts';
 import { population } from './people.ts';
-import { backerShare, PETITION, refuseCost, shiftMood } from './refusal.ts';
+import { acceptPetition, backerShare, PETITION, refuseCost } from './refusal.ts';
 import { storehouseLevel, storeCaps, withinCaps } from './stores.ts';
 
 /** When a building is petitioned for, and what it gives (§8). */
@@ -215,16 +215,13 @@ export function petitionView(realm: Realm): PetitionView[] {
 export function grant(realm: Realm, c: Construction): Realm {
   const p = open(realm, c);
   if (!p || grantBlock(realm, c) !== null) return realm;
-  const share = backerShare(realm, p.backers);
-  const wanted = PETITION.grantLift * share;
-  const { realm: lifted, moved } = shiftMood(realm, wanted);
-  const closed = { ...lifted, petitions: lifted.petitions.filter((q) => q !== p) };
+  const { realm: closed, share, lift } = acceptPetition(realm, p);
   const { name } = CONSTRUCTION_INFO[c];
   return addSite(
     closed,
     c,
     1,
-    { by: 'petition', share, lift: Math.min(wanted, moved) },
+    { by: 'petition', share, lift },
     (label) => ({ kind: 'petitions', text: `Granted the ${name} petition: ${label} is queued.` }),
     petitionSlot(closed),
   );
