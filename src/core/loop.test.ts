@@ -174,7 +174,7 @@ describe('catchUp', () => {
 
   it('builds while away exactly as play under the offline rules would', () => {
     // The same queue, people's own sites and builder timing as live steps with
-    // bad events skipped, the one way time away differs from live play (§10).
+    // bad events skipped, the one way time away differs from live play (§11).
     const realm = createRealm(77);
     const start = order(
       order({ ...realm, stores: { ...realm.stores, wood: 150 } }, 'house'),
@@ -256,19 +256,20 @@ function added(before: Realm, after: Realm): ChronicleEntry[] {
   return after.chronicle.filter((c) => !old.has(c));
 }
 
-describe('time away (§10)', () => {
-  it('8 h away: no Plague; at most 8 good events', () => {
+describe('time away (§11)', () => {
+  it('8 h away: no Plague or Festival; at most 8 good events', () => {
     const start = busy(5);
-    // Live play over the same hour would roll bad events too.
+    // Live play over the same hour would roll the waiting events too.
     const hour = added(start, live(start, 3600));
-    expect(hour.some((c) => c.text.startsWith('Plague'))).toBe(true);
+    expect(hour.some((c) => /^(Plague|Festival)/.test(c.text))).toBe(true);
 
     const away = catchUp(start, MAX_CATCHUP);
     const lines = added(start, away);
-    expect(lines.filter((c) => c.text.startsWith('Plague'))).toEqual([]);
+    expect(lines.filter((c) => /^(Plague|Festival)/.test(c.text))).toEqual([]);
     const events = lines.filter((c) => c.kind === 'events');
     expect(events).toHaveLength(8);
-    for (const e of events) expect(e.text).toMatch(/^(Bountiful harvest|Rich vein): /);
+    for (const e of events)
+      expect(e.text).toMatch(/^(Bountiful harvest|Rich vein|Travellers settle): /);
     expect(away.chronicle.at(-1)!.text).toMatch(/; 8 events\.$/);
   });
 

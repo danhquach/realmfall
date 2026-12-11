@@ -572,8 +572,17 @@ it.
 - Unit tests on the simulation (Vitest).
 - `npm run sim` plays a run headless with a named petition policy (grant all,
   refuse all, grant when affordable) and prints people, mood and stores per
-  year (`--years N`, `--seed N`, `--policy NAME`; default 100 years on seed 1),
-  to compare balance changes run against run.
+  year (`--years N`, `--seed N`, `--policy NAME`; default 100 years on seed 1
+  with `grant-affordable`; the others are `grant-all` and `refuse-all`),
+  to compare balance changes run against run. The lord only answers
+  petitions, once a second: grant when affordable grants a petition once the
+  stores hold its cost; no commands are given. Under the table it says how the
+  run ended: fallen, stalled (20 years with no new building, Storehouse level
+  or population peak) or never stalled.
+- Balance checks on the runner (§16): grant when affordable never stalls over
+  100 years on seed 1; refuse all ends fallen or stagnant. As §7 expects, a
+  refusing realm stalls near 290 people, which takes it about 280 years, so
+  that check runs 400 years.
 
 ## 19. Next systems
 

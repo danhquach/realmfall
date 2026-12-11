@@ -1,11 +1,13 @@
-/** Random events and the good events of time away (docs/design.md §10, §11). */
+/** Random events and the good events of time away (docs/design.md §11, §12). */
 import { createRng, pick, type Rng } from './rng.ts';
 import { chronicle } from './chronicle.ts';
 import { type Realm, type Resource } from './model.ts';
 import { loseOne, population } from './people.ts';
 import { addStore } from './stores.ts';
+import { housingCap } from './buildings.ts';
+import { shiftMood } from './refusal.ts';
 
-/** Event timing and amounts (docs/design.md §11). */
+/** Event timing and amounts (docs/design.md §12). */
 export const EVENT = {
   every: 25,
   harvestBase: 50,
@@ -13,9 +15,12 @@ export const EVENT = {
   plagueDeaths: 2,
   plagueMinPopulation: 7,
   veinOre: 15,
+  travellers: 3,
+  festivalMood: 10,
 } as const;
 
-export const EVENTS = ['harvest', 'plague', 'vein'] as const;
+/** The design's events (§12), none touching gold or rivals. */
+export const EVENTS = ['harvest', 'plague', 'vein', 'travellers', 'festival'] as const;
 
 export type RandomEvent = (typeof EVENTS)[number];
 
@@ -27,12 +32,17 @@ export function eventRng(seed: number, n: number): Rng {
   return createRng((seed ^ 0x45564e54 ^ Math.imul(n, 0x9e3779b9)) >>> 0);
 }
 
-/** The events that can happen now: Plague needs population > 6 and a Rich vein needs a Mine (§11, §12). */
+/**
+ * The events that can happen now (§12): Plague needs population > 6, a Rich
+ * vein needs a Mine and Travellers settle need at least 3 free housing.
+ */
 export function possibleEvents(realm: Realm): RandomEvent[] {
+  const free = housingCap(realm) - population(realm);
   return EVENTS.filter(
     (e) =>
       (e !== 'plague' || population(realm) >= EVENT.plagueMinPopulation) &&
-      (e !== 'vein' || realm.buildings.mine >= 1),
+      (e !== 'vein' || realm.buildings.mine >= 1) &&
+      (e !== 'travellers' || free >= EVENT.travellers),
   );
 }
 
@@ -44,7 +54,7 @@ function windfall(realm: Realm, k: Resource, amount: number, title: string): Rea
   return chronicle(next, 'events', `${title}: +${gained} ${k}.`);
 }
 
-/** Applies `event` (§11). Gains past a store's cap are lost. */
+/** Applies `event` (§12). Gains past a store's cap are lost. */
 export function applyEvent(realm: Realm, event: RandomEvent): Realm {
   switch (event) {
     case 'harvest': {
@@ -58,21 +68,38 @@ export function applyEvent(realm: Realm, event: RandomEvent): Realm {
     }
     case 'vein':
       return windfall(realm, 'ore', EVENT.veinOre, 'Rich vein');
+    case 'travellers': {
+      // They arrive idle and take places at the next re-sort (§4).
+      const next = { ...realm, idle: realm.idle + EVENT.travellers };
+      return chronicle(next, 'events', `Travellers settle: +${EVENT.travellers} people.`);
+    }
+    case 'festival': {
+      // The line comes first, then any band change the lift makes (§7).
+      const noted = chronicle(realm, 'events', `Festival: mood +${EVENT.festivalMood}.`);
+      return shiftMood(noted, EVENT.festivalMood).realm;
+    }
   }
 }
 
-/** One random event (§11), each possible one equally likely, written to the Chronicle. */
+/** One random event (§12), each possible one equally likely, written to the Chronicle. */
 export function randomEvent(realm: Realm, rng: Rng): Realm {
   return applyEvent(realm, pick(rng, possibleEvents(realm)));
 }
 
-/** The events that need no decision, so they still happen while the player is away (§10). */
-export const GOOD_EVENTS = ['harvest', 'vein'] as const satisfies readonly RandomEvent[];
+/**
+ * The events that need no decision, so they still happen while the player is
+ * away (§11). Plague and Festival wait: mood is held while away.
+ */
+export const GOOD_EVENTS = [
+  'harvest',
+  'vein',
+  'travellers',
+] as const satisfies readonly RandomEvent[];
 
-/** Game seconds of time away per good event (§10 Away time). */
+/** Game seconds of time away per good event (§11 Away time). */
 export const AWAY_EVENT_EVERY = 3600;
 
-/** An absence being replayed (§10 Away time), by offline catch-up or a background tab: the game time it began. */
+/** An absence being replayed (§11 Away time), by offline catch-up or a background tab: the game time it began. */
 export interface Away {
   since: number;
 }
@@ -84,7 +111,7 @@ export function awayFrom(realm: Realm): Away {
 
 /**
  * Whether event slot `at` fires while away: only the first slot after each
- * full hour away does, so there is at most one good event per hour (§10).
+ * full hour away does, so there is at most one good event per hour (§11).
  */
 export function awayEventDue(away: Away, at: number): boolean {
   const hours = Math.floor((at - away.since) / AWAY_EVENT_EVERY);

@@ -1,71 +1,146 @@
 import { describe, expect, it } from 'vitest';
-import { RESOURCES, createRealm, population, STOREHOUSE, type Realm } from './realm.ts';
-import { SIM_LIMITS, decide, formatTable, parseArgs, simulate } from './sim.ts';
+import { RESOURCES, createRealm, population, type Realm } from './realm.ts';
+import {
+  POLICIES,
+  SIM_LIMITS,
+  decide,
+  formatTable,
+  parseArgs,
+  simulate,
+  stallYear,
+  verdict,
+  type YearRow,
+} from './sim.ts';
 
 describe('simulate', () => {
   it('plays 100 years in well under 5 s, one row per year', () => {
     const started = performance.now();
-    const rows = simulate(100, 1);
+    const rows = simulate(100, 1, 'grant-affordable');
     expect(performance.now() - started).toBeLessThan(5000);
     expect(rows.map((r) => r.year)).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
   });
 
   it('is reproducible from the seed, and seeds differ', () => {
-    expect(simulate(30, 7)).toEqual(simulate(30, 7));
-    expect(simulate(30, 7)).not.toEqual(simulate(30, 8));
+    expect(simulate(30, 7, 'grant-affordable')).toEqual(simulate(30, 7, 'grant-affordable'));
+    expect(simulate(30, 7, 'grant-affordable')).not.toEqual(simulate(30, 8, 'grant-affordable'));
   });
 
   it('keeps every number finite and non-negative over a long run', () => {
-    for (const r of simulate(300, 3)) {
+    for (const r of simulate(300, 3, 'grant-affordable')) {
       for (const n of [...RESOURCES.map((k) => r.stores[k]), r.population])
         expect(n >= 0 && Number.isFinite(n)).toBe(true);
     }
   });
 
-  it('grows the realm', () => {
-    // The scripted player ignores every petition, so mood and people swing over a century (§8);
-    // only the first decade is held to growth.
-    // TODO(#116 Sim policies): restore the end-of-century growth check once a grant-all policy exists.
-    const year10 = simulate(10, 1).at(-1)!;
-    expect(year10.population).toBeGreaterThan(population(createRealm(1)));
+  it('grant when affordable never stalls over 100 years on the default seed (§16)', () => {
+    const rows = simulate(100, SIM_LIMITS.defaultSeed, 'grant-affordable');
+    expect(stallYear(rows)).toBeNull();
+    expect(rows.at(-1)!.population).toBeGreaterThan(population(createRealm(1)) * 10);
+    expect(verdict(rows)).toMatch(/^Never stalled: /);
+  });
+
+  it('never echoes a rejected --policy value', () => {
+    for (const value of ['grunt', 'GRANT-ALL', '__proto__', 'x'.repeat(5000)])
+      expect(JSON.stringify(parseArgs(['--policy', value]))).not.toContain(value);
+  });
+
+  it('refuse all ends with the realm fallen or stagnant (§7, §16)', () => {
+    // A refusing realm sinks to Angry near 290 people (§7), about 280 years in.
+    const rows = simulate(400, SIM_LIMITS.defaultSeed, 'refuse-all');
+    expect(stallYear(rows)).not.toBeNull();
+    expect(verdict(rows)).toMatch(/^(Fallen|Stalled) /);
+    // §7: it stops growing around 290 people, not early on.
+    expect(stallYear(rows)!).toBeGreaterThan(150);
+    expect(Math.max(...rows.map((r) => r.population))).toBeLessThan(320);
+  });
+
+  it('granting builds a bigger realm than refusing over the same century', () => {
+    const at100 = (p: (typeof POLICIES)[number]) => simulate(100, 1, p).at(-1)!;
+    expect(at100('grant-all').built).toBeGreaterThan(at100('refuse-all').built);
+    expect(at100('grant-affordable').population).toBeGreaterThan(at100('refuse-all').population);
   });
 
   it('returns no rows for zero years', () => {
-    expect(simulate(0, 1)).toEqual([]);
+    expect(simulate(0, 1, 'grant-affordable')).toEqual([]);
   });
 });
 
 describe('decide', () => {
-  it('leaves Houses, Farms and camps to the people (§6)', () => {
-    const start = { ...createRealm(1), idle: 20, stores: { ...createRealm(1).stores, wood: 100 } };
-    expect(decide(start).queue).toEqual([]);
+  /** A realm with an open Mill petition, 20 people and enough wood to pay for it. */
+  const asking = (wood: number): Realm => {
+    const r = createRealm(1);
+    return {
+      ...r,
+      idle: r.idle + 10,
+      stores: { ...r.stores, wood },
+      petitions: [{ building: 'mill', backers: 3, timer: 0 }],
+    };
+  };
+  const queuedMill = (r: Realm) =>
+    r.queue.some((o) => o.building === 'mill' && o.by === 'petition');
+
+  it('grant-all grants an open petition, paid or not', () => {
+    const r = decide(asking(0), 'grant-all');
+    expect(r.petitions).toEqual([]);
+    expect(queuedMill(r)).toBe(true);
   });
 
-  it('orders the next Storehouse level when a store is nearly full', () => {
-    const base = createRealm(1);
-    const realm: Realm = {
-      ...base,
-      stores: { ...STOREHOUSE[0]!.caps }, // every store at its level-0 cap
-    };
-    expect(decide(realm).queue.map((o) => o.building)).toContain('storehouse');
+  it('grant-affordable grants only once the stores hold the cost', () => {
+    const broke = decide(asking(0), 'grant-affordable');
+    expect(broke.petitions).toHaveLength(1);
+    expect(queuedMill(broke)).toBe(false);
+    const rich = decide(asking(500), 'grant-affordable');
+    expect(rich.petitions).toEqual([]);
+    expect(queuedMill(rich)).toBe(true);
   });
 
-  it('never queues two Storehouse levels', () => {
-    let realm: Realm = {
-      ...createRealm(1),
-      buildings: { ...createRealm(1).buildings, mine: 1 },
-      idle: 30,
-      storehouse: 3,
-    };
-    realm = { ...realm, stores: { grain: 5000, flour: 0, wood: 4000, ore: 1500, tools: 0 } };
-    realm = decide(decide(realm));
-    expect(realm.queue.map((o) => o.building)).toEqual(['storehouse']);
+  it('refuse-all refuses every open petition', () => {
+    const r = decide(asking(500), 'refuse-all');
+    expect(r.petitions).toEqual([]);
+    expect(queuedMill(r)).toBe(false);
+    expect(r.chronicle.at(-1)).toMatchObject({
+      kind: 'petitions',
+      text: 'Refused the Mill petition.',
+    });
+  });
+
+  it('gives no commands, and does nothing with no petition open', () => {
+    for (const p of POLICIES) expect(decide(createRealm(1), p)).toEqual(createRealm(1));
+  });
+});
+
+describe('stallYear', () => {
+  const r = (year: number, population: number, built: number): YearRow => ({
+    year,
+    population,
+    built,
+    mood: 50,
+    stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
+  });
+
+  it('is null while something keeps growing', () => {
+    const rows = Array.from({ length: 50 }, (_, i) => r(i + 1, 10 + (i % 2 ? i : 0), 5));
+    expect(stallYear(rows)).toBeNull();
+  });
+
+  it('is the year that ends 20 years with no new peak', () => {
+    const rows = Array.from({ length: 30 }, (_, i) => r(i + 1, 10, 5));
+    expect(stallYear(rows)).toBe(SIM_LIMITS.stallYears + 1);
+  });
+
+  it('is the year the realm falls', () => {
+    expect(stallYear([r(1, 10, 5), r(2, 0, 5)])).toBe(2);
+    expect(verdict([r(1, 10, 5), r(2, 0, 5)])).toBe('Fallen in year 2.');
+  });
+
+  it('has a verdict for no rows', () => {
+    expect(verdict([])).toBe('No years played.');
   });
 });
 
 describe('formatTable', () => {
   it('prints a header and one aligned line per row', () => {
-    const lines = formatTable(simulate(12, 1)).split('\n');
+    const lines = formatTable(simulate(12, 1, 'grant-affordable')).split('\n');
     expect(lines).toHaveLength(13);
     expect(lines[0]!.trim().split(/\s+/)).toEqual([
       'Year',
@@ -76,6 +151,7 @@ describe('formatTable', () => {
       'Tools',
       'Pop',
       'Mood',
+      'Built',
     ]);
     expect(new Set(lines.map((l) => l.length)).size).toBe(1);
     expect(lines[12]!.trim().startsWith('12 ')).toBe(true);
@@ -87,21 +163,43 @@ describe('formatTable', () => {
 });
 
 describe('parseArgs', () => {
-  it('defaults to 100 years on seed 1', () => {
-    expect(parseArgs([])).toEqual({ years: 100, seed: 1 });
+  it('defaults to 100 years on seed 1, granting when affordable', () => {
+    expect(parseArgs([])).toEqual({ years: 100, seed: 1, policy: 'grant-affordable' });
   });
 
-  it('reads --years and --seed in any order', () => {
-    expect(parseArgs(['--seed', '42', '--years', '250'])).toEqual({ years: 250, seed: 42 });
+  it.each(POLICIES)('reads --policy %s', (policy) => {
+    expect(parseArgs(['--policy', policy])).toEqual({ years: 100, seed: 1, policy });
+  });
+
+  it('reads --years, --seed and --policy in any order', () => {
+    const policy = 'grant-affordable';
+    expect(parseArgs(['--seed', '42', '--years', '250'])).toEqual({ years: 250, seed: 42, policy });
     expect(parseArgs(['--years', String(SIM_LIMITS.maxYears)])).toEqual({
       years: SIM_LIMITS.maxYears,
       seed: 1,
+      policy,
     });
-    expect(parseArgs(['--seed', '0', '--years', '1'])).toEqual({ years: 1, seed: 0 });
-    expect(parseArgs(['--seed', '4294967295'])).toEqual({ years: 100, seed: 4294967295 });
+    expect(parseArgs(['--policy', 'refuse-all', '--seed', '0', '--years', '1'])).toEqual({
+      years: 1,
+      seed: 0,
+      policy: 'refuse-all',
+    });
+    expect(parseArgs(['--seed', '4294967295'])).toEqual({ years: 100, seed: 4294967295, policy });
   });
 
   it.each([
+    [['--policy']],
+    [['--policy', '']],
+    [['--policy', 'grant']],
+    [['--policy', 'GRANT-ALL']],
+    [['--policy', ' grant-all']],
+    [['--policy', 'grant-all\u200b']],
+    [['--policy', '\u202egrant-all']],
+    [['--policy', '__proto__']],
+    [['--policy', 'constructor']],
+    [['--policy', 'toString']],
+    [['--policy', 'g'.repeat(100_000)]],
+    [['--policy', 'grant-all', '--policy', 'refuse-all']],
     [['--years']],
     [['--years', '']],
     [['--years', '0']],

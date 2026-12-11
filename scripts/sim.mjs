@@ -1,4 +1,4 @@
-// `npm run sim`: the headless balance runner (RF-060). Loads the TypeScript
+// `npm run sim`: the headless balance runner (design §18). Loads the TypeScript
 // simulation through Vite's module runner, so it runs on every Node the
 // project supports without a build step, and prints one row per year.
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,10 @@ if ('error' in args) {
   console.error(args.error);
   process.exit(1);
 }
-console.log(sim.formatTable(sim.simulate(args.years, args.seed)));
+const rows = sim.simulate(args.years, args.seed, args.policy);
+console.log(sim.formatTable(rows));
+console.log(`\n${sim.verdict(rows)}`);
 const seconds = ((performance.now() - started) / 1000).toFixed(2);
-console.log(`\n${args.years} years, seed ${args.seed}, in ${seconds} s total.`);
+console.log(
+  `${args.years} years, seed ${args.seed}, policy ${args.policy}, in ${seconds} s total.`,
+);
