@@ -32,7 +32,7 @@ export function createRealm(seed: number): Realm {
     name: 'Hearthmoor',
     time: 0,
     year: 1,
-    stores: { food: 80, wood: 40, iron: 10 },
+    stores: { grain: 100, flour: 0, wood: 60, ore: 0, tools: 0 },
     idle: 3,
     jobs: { farmer: 4, woodcutter: 2, miner: 0, builder: 1 },
     growth: 0,
@@ -55,13 +55,18 @@ export function createRealm(seed: number): Realm {
  * every Realm as immutable: build a new one rather than editing in place.
  * Stores never go below zero, and anything over a store's cap is lost (§3).
  *
- * Starvation (§4): while food is at 0, hunger builds at s per second and one
- * person leaves per 4 hunger; hunger resets once s is 0 again (food above 0,
- * or production covering what is eaten). Growth needs food > 5, so a starving
- * realm never grows.
+ * Eating (§3): people eat flour first and grain once flour runs out.
  *
- * Growth (§4): while food > 5 and population is under the housing cap, one
- * idle peasant arrives per 4 s banked. The bank empties whenever either
+ * Starvation (§4): while grain and flour are both at 0, hunger builds at s per
+ * second and one person leaves per 4 hunger; hunger resets once s is 0 again
+ * (grain or flour above 0, or production covering what is eaten). Growth needs
+ * grain plus flour > 5, so a starving realm never grows.
+ *
+ * Rates, eating included, are read at the start of each step and held for it,
+ * so hunger that begins when flour runs out mid-step counts from the next step.
+ *
+ * Growth (§4): while grain plus flour > 5 and population is under the housing
+ * cap, one idle peasant arrives per 4 s banked. The bank empties whenever either
  * condition fails, so a freshly opened house waits a full 4 s. Rates are
  * fixed for the whole step, so keep `dt` small (the loop uses STEP).
  *
@@ -125,7 +130,7 @@ function happenings(seed: number, from: number, to: number, away: Away | null): 
 
 /** One stretch of tick() that ends on or before the next event. */
 function step(realm: Realm, dt: number, away: Away | null): Realm {
-  const r = rates(realm);
+  const r = rates(realm, dt);
   const caps = storeCaps(realm);
   const stores = { ...realm.stores };
   for (const k of RESOURCES) stores[k] = Math.min(caps[k], Math.max(0, stores[k] + r[k] * dt));
@@ -134,7 +139,7 @@ function step(realm: Realm, dt: number, away: Away | null): Realm {
   let growth = realm.growth + dt;
   const cap = housingCap(realm);
   const others = population(realm) - realm.idle;
-  const canGrow = () => stores.food > PEOPLE.growthMinFood && idle + others < cap;
+  const canGrow = () => stores.grain + stores.flour > PEOPLE.growthMinFood && idle + others < cap;
   while (canGrow() && growth >= PEOPLE.growthEvery) {
     idle += 1;
     growth -= PEOPLE.growthEvery;

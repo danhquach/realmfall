@@ -50,7 +50,7 @@ describe('decide', () => {
     };
     const next = decide(realm);
     expect(next.idle).toBe(0);
-    expect(rates(next).food).toBeGreaterThanOrEqual(STRATEGY.foodMargin);
+    expect(rates(next).grain).toBeGreaterThanOrEqual(STRATEGY.foodMargin);
   });
 
   it('orders a Hut when housing is one Hut from full and wood allows', () => {
@@ -81,7 +81,7 @@ describe('decide', () => {
       storehouse: 3,
       buildings: { ...createRealm(1).buildings, hut: STRATEGY.upgradeAfter },
     };
-    realm = { ...realm, stores: { food: 5000, wood: 6000, iron: 1200 } };
+    realm = { ...realm, stores: { grain: 5000, flour: 0, wood: 6000, ore: 1200, tools: 0 } };
     realm = decide(decide(realm));
     const kinds = realm.queue.map((o) => o.building);
     expect(new Set(kinds).size).toBe(kinds.length);
@@ -95,7 +95,7 @@ describe('decide', () => {
     expect(decide(busy).jobs.builder).toBe(want);
     const quiet: Realm = {
       ...createRealm(1),
-      stores: { food: 80, wood: 0, iron: 0 },
+      stores: { grain: 80, flour: 0, wood: 0, ore: 0, tools: 0 },
       jobs: { farmer: 4, woodcutter: 2, miner: 0, builder: 5 },
     };
     const next = decide(quiet);
@@ -112,7 +112,7 @@ describe('decide', () => {
         idle: 0,
         storehouse: 3,
         buildings: { ...realm.buildings, ...buildings },
-        stores: { food: 5000, wood: 6000, iron: 1200 },
+        stores: { grain: 5000, flour: 0, wood: 6000, ore: 1200, tools: 0 },
       };
     };
     const queued = (realm: Realm) => decide(realm).queue.map((o) => o.building);
@@ -134,7 +134,15 @@ describe('formatTable', () => {
   it('prints a header and one aligned line per row', () => {
     const lines = formatTable(simulate(12, 1)).split('\n');
     expect(lines).toHaveLength(13);
-    expect(lines[0]!.trim().split(/\s+/)).toEqual(['Year', 'Food', 'Wood', 'Iron', 'Pop']);
+    expect(lines[0]!.trim().split(/\s+/)).toEqual([
+      'Year',
+      'Grain',
+      'Flour',
+      'Wood',
+      'Ore',
+      'Tools',
+      'Pop',
+    ]);
     expect(new Set(lines.map((l) => l.length)).size).toBe(1);
     expect(lines[12]!.trim().startsWith('12 ')).toBe(true);
   });

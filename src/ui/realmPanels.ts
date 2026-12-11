@@ -41,7 +41,7 @@ const JOB_LABELS: Record<Job, string> = {
   builder: 'Builders',
 };
 
-/** "25 wood, 30 iron"; "free" for an empty cost. */
+/** "360 wood, 40 ore"; "free" for an empty cost. */
 function formatCost(cost: Cost): string {
   const parts = RESOURCES.filter((k) => cost[k] !== undefined).map((k) => `${cost[k]} ${k}`);
   return parts.length > 0 ? parts.join(', ') : 'free';

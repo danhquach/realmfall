@@ -85,14 +85,14 @@ describe('advance', () => {
 });
 
 /**
- * A run with one farmer and many mouths: wood hits its cap and food runs out.
+ * A run with one farmer and many mouths: wood hits its cap and grain runs out.
  * The farmer is too few to feed the rest but outlasts them, so the realm never
  * falls (§4) and keeps running.
  */
 function busy(seed: number): Realm {
   const realm = createRealm(seed);
   const jobs = { farmer: 1, woodcutter: 7, miner: 1, builder: 0 };
-  const stores = { food: 50, wood: 190, iron: 20 };
+  const stores = { grain: 50, flour: 0, wood: 190, ore: 20, tools: 0 };
   return { ...realm, jobs, idle: 1, stores };
 }
 
@@ -135,7 +135,7 @@ describe('catchUp', () => {
     // jobs match; no event touches wood.
     const realm = createRealm(77);
     const jobs = { farmer: 8, woodcutter: 4, miner: 0, builder: 1 };
-    const stores = { ...realm.stores, wood: 100 };
+    const stores = { ...realm.stores, wood: 150 };
     const base = { ...realm, jobs, idle: 3, stores };
     const start = order(order(base, 'hut'), 'storehouse');
     expect(start.queue).toHaveLength(2);
@@ -187,7 +187,7 @@ describe('catchUp', () => {
     // One builder: Hut (20 work) then Storehouse level 1 (30) are done after 50 s.
     const realm = createRealm(4);
     const start = order(
-      order({ ...realm, stores: { ...realm.stores, wood: 100 } }, 'hut'),
+      order({ ...realm, stores: { ...realm.stores, wood: 150 } }, 'hut'),
       'storehouse',
     );
     expect(start.queue).toHaveLength(2);
@@ -317,11 +317,11 @@ describe('awaySummary', () => {
     const before = busy(1);
     const after = {
       ...before,
-      stores: { food: 0, wood: 250.6, iron: 25.4 },
+      stores: { grain: 0, flour: 0, wood: 250.6, ore: 25.4, tools: 0 },
       idle: before.idle + 2,
     };
     expect(awaySummary(after, before, 2 * 3600 + 5 * 60 + 59).chronicle.at(-1)!.text).toBe(
-      'Away 2h 5m: food -50, wood +61, iron +5; people 10 to 12; 0 events.',
+      'Away 2h 5m: grain -50, flour +0, wood +61, ore +5, tools +0; people 10 to 12; 0 events.',
     );
   });
 
@@ -330,14 +330,14 @@ describe('awaySummary', () => {
     const huge = SAVE_LIMITS.amount;
     const after = {
       ...before,
-      stores: { food: huge, wood: huge, iron: huge },
+      stores: { grain: huge, flour: 0, wood: huge, ore: huge, tools: 0 },
       idle: SAVE_LIMITS.count,
     };
     const realm = awaySummary(after, before, MAX_CATCHUP);
     const { text } = realm.chronicle.at(-1)!;
     expect(text.length).toBeLessThanOrEqual(SAVE_LIMITS.textChars);
     expect(text).toMatch(/^[\x20-\x7e]+$/);
-    expect(text).toContain('food +1.00e+300');
+    expect(text).toContain('grain +1.00e+300');
     expect(parse(serialize(realm))).toEqual(realm);
   });
 
@@ -345,19 +345,19 @@ describe('awaySummary', () => {
     const huge = SAVE_LIMITS.amount;
     const before = {
       ...createRealm(1),
-      stores: { food: huge, wood: huge, iron: huge },
+      stores: { grain: huge, flour: 0, wood: huge, ore: huge, tools: 0 },
       idle: SAVE_LIMITS.count,
     };
     const events = Array.from({ length: CHRONICLE_MAX - 1 }, (_, i) => ({
       year: 1,
       kind: 'events' as const,
-      text: `Rich vein: +${i} iron.`,
+      text: `Rich vein: +${i} ore.`,
     }));
     const after = {
       ...createRealm(1),
       idle: 0,
       chronicle: events,
-      stores: { food: 0, wood: 0, iron: 0 },
+      stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
     };
     const realm = awaySummary(after, before, MAX_CATCHUP);
     const { text } = realm.chronicle.at(-1)!;

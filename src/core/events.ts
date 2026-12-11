@@ -12,7 +12,7 @@ export const EVENT = {
   harvestPerPerson: 3,
   plagueDeaths: 2,
   plagueMinPopulation: 7,
-  veinIron: 15,
+  veinOre: 15,
 } as const;
 
 export const EVENTS = ['harvest', 'plague', 'vein'] as const;
@@ -44,8 +44,8 @@ function windfall(realm: Realm, k: Resource, amount: number, title: string): Rea
 export function applyEvent(realm: Realm, event: RandomEvent): Realm {
   switch (event) {
     case 'harvest': {
-      const food = EVENT.harvestBase + EVENT.harvestPerPerson * population(realm);
-      return windfall(realm, 'food', food, 'Bountiful harvest');
+      const grain = EVENT.harvestBase + EVENT.harvestPerPerson * population(realm);
+      return windfall(realm, 'grain', grain, 'Bountiful harvest');
     }
     case 'plague': {
       let next = realm;
@@ -53,7 +53,7 @@ export function applyEvent(realm: Realm, event: RandomEvent): Realm {
       return chronicle(next, 'events', `Plague: ${EVENT.plagueDeaths} people died.`);
     }
     case 'vein':
-      return windfall(realm, 'iron', EVENT.veinIron, 'Rich vein');
+      return windfall(realm, 'ore', EVENT.veinOre, 'Rich vein');
   }
 }
 

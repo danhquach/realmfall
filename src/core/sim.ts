@@ -2,6 +2,7 @@ import { advance } from './loop.ts';
 import {
   assign,
   createRealm,
+  FOOD_VALUE,
   housingCap,
   order,
   PEOPLE,
@@ -26,7 +27,7 @@ import {
 
 /** The scripted player's thresholds. Deliberately plain: a baseline, not an optimal player. */
 export const STRATEGY = {
-  /** Food per second kept in hand before any idle peasant goes anywhere but the farms. */
+  /** Food per second (in food units) kept in hand before any idle peasant goes anywhere but the farms. */
   foodMargin: 1,
   /** A store this full (share of its cap) asks for the next Storehouse level. */
   storeFull: 0.9,
@@ -81,11 +82,17 @@ function staffBuilders(realm: Realm): Realm {
     : unassign(realm, 'builder', have - want);
 }
 
-/** Puts every idle peasant to work: farms until food clears the margin, then wood and iron 2:1. */
+/** Food made minus food eaten per second, in food units (§3). */
+function foodRate(realm: Realm): number {
+  const r = rates(realm);
+  return r.grain * FOOD_VALUE.grain + r.flour * FOOD_VALUE.flour;
+}
+
+/** Puts every idle peasant to work: farms until food clears the margin, then wood and ore 2:1. */
 function employ(realm: Realm): Realm {
   while (realm.idle > 0) {
     const job =
-      rates(realm).food < STRATEGY.foodMargin
+      foodRate(realm) < STRATEGY.foodMargin
         ? 'farmer'
         : realm.jobs.woodcutter <= realm.jobs.miner * 2
           ? 'woodcutter'

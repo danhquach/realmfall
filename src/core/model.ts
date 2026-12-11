@@ -1,6 +1,6 @@
 /** The realm's shape: its stores, jobs, buildings and Chronicle, as plain data (docs/design.md). */
-/** The stores (docs/design.md §3). */
-export const RESOURCES = ['food', 'wood', 'iron'] as const;
+/** The goods (docs/design.md §3). */
+export const RESOURCES = ['grain', 'flour', 'wood', 'ore', 'tools'] as const;
 
 export type Resource = (typeof RESOURCES)[number];
 
@@ -65,7 +65,7 @@ export interface Realm {
   jobs: Record<Job, number>;
   /** Seconds banked toward the next peasant (docs/design.md §4). */
   growth: number;
-  /** Hunger built up while food is at 0; each 4 points, one person leaves (docs/design.md §4). */
+  /** Hunger built up while grain and flour are at 0; each 4 points, one person leaves (docs/design.md §4). */
   hunger: number;
   buildings: Record<Building, number>;
   /** Storehouse level, from 0 (docs/design.md §5). */
