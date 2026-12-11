@@ -10,8 +10,7 @@ import type { Layout } from './layout.ts';
  * New game asks first, in the page: Start new game runs `start`; Cancel, Esc
  * or pressing New game again closes the question and changes nothing. While
  * the realm has fallen, a notice says so and offers the same new game, and
- * the Build panels are locked (inert); the Chronicle
- * stays readable.
+ * Petitions, Commands and Goals are locked (inert); the Chronicle stays readable.
  */
 export function mountNewGame(layout: Layout, start: () => void): (realm: Realm) => void {
   const open = el('button', 'new-game-button', 'New game');
@@ -77,7 +76,8 @@ export function mountNewGame(layout: Layout, start: () => void): (realm: Realm) 
     close();
   });
 
-  const locked = [layout.tabs.build];
+  // Petitions, Commands and Goals lock; the banner and the Chronicle stay readable (§4).
+  const locked = [layout.actions, layout.goals];
   let wasFallen: boolean | null = null;
 
   return (realm) => {

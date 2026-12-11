@@ -530,9 +530,9 @@ is shown by colour alone.
 
 - A strip of ground tiles 20 tiles wide and 5 high (320 × 80 px), drawn by the
   UI from the realm and its seed; the core knows nothing of it.
-- One building sprite per building, in build order, left to right and row by row, in the top 4 rows (80 tiles). A building site sprite stands at the next spot while a site is being
-  worked. Trees fill some empty tiles, placed from the seed.
-- The bottom row is the road: one villager sprite per 10 people stands on it, left to right, at most 20.
+- One building sprite per building, left to right and row by row, in the top 4 rows (80 tiles). The realm keeps counts, not a building history, so they go in the order of the building list (§5): Houses, Farms, Woodcutter's camps, Mills, Mines, Blacksmiths, Taverns, then the one Storehouse (whatever its level). A building site sprite stands at the next spot while a site is being
+  worked. Trees fill some empty tiles, placed from the seed (about 3 in 10, one roll per tile, so a tree stays put as the village grows).
+- The bottom row is the road: one villager sprite per 10 people, or part of 10, stands on it, left to right, at most 20.
 - When the buildings and a site need more than 80 tiles, the last tile shows "+N more" and the site, if any, takes the tile before it.
 - The same realm always draws the same banner.
 - It scales by the largest whole number that fits the column (at least × 1),
