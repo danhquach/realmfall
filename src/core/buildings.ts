@@ -78,6 +78,17 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     levelled: false,
     needs: [],
   },
+  orchard: {
+    name: 'Apple orchard',
+    category: 'agriculture',
+    cost: { wood: 30 },
+    costGrowth: 1,
+    work: 20,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [],
+  },
   hopFarm: {
     name: 'Hop farm',
     category: 'agriculture',
@@ -376,13 +387,15 @@ export function atMax(realm: Realm, c: Construction): boolean {
 }
 
 /**
- * "a House", "3 Houses" or "Storehouse level 2": an order of `count` × `c`, or the one
+ * "a House", "an Armory", "3 Houses" or "Storehouse level 2": an order of `count` × `c`, or the one
  * that raises `c` to level `n`.
  */
 function orderLabel(c: Construction, n: number, count = 1, article = 'a '): string {
   const { name, levelled } = CONSTRUCTION_INFO[c];
   if (levelled) return `${name} level ${n}`;
-  return count > 1 ? `${count} ${name}s` : `${article}${name}`;
+  // "an Armory", "an Apple orchard": the default article agrees with a vowel.
+  const word = article === 'a ' && /^[AEIOU]/.test(name) ? 'an ' : article;
+  return count > 1 ? `${count} ${name}s` : `${word}${name}`;
 }
 
 /**
@@ -541,7 +554,7 @@ export const HOUSING_SLACK = 2;
 function basicNeeded(realm: Realm, c: (typeof BASIC)[number]): boolean {
   switch (c) {
     case 'wheatFarm': {
-      const food = realm.stores.grain + realm.stores.bread;
+      const food = realm.stores.grain + realm.stores.bread + realm.stores.apples;
       return realm.jobs.farmer >= places(realm, 'farmer') && food < realm.foodBefore;
     }
     case 'house':
@@ -556,7 +569,7 @@ function basicNeeded(realm: Realm, c: (typeof BASIC)[number]): boolean {
 
 /**
  * People start their own basic buildings (§6), checked once a second: a Wheat farm
- * when every farm place is filled and grain plus bread fell over the last
+ * when every farm place is filled and grain plus bread plus apples fell over the last
  * second, a House when population ≥ housing − 2, a Woodcutter's camp when
  * every camp place is filled and wood is under 30% of its cap. In that order,
  * at most one site of each in the queue, and only while the queue has room;
@@ -793,12 +806,14 @@ export function housingCap(realm: Realm): number {
   return realm.buildings.house * PEOPLE.houseHousing + realm.conquests * PEOPLE.landHousing;
 }
 
-/** The Chronicle line for the first of a building (§13): bread is the best food, a Chapel lifts mood, a Market brings gold and starts the upkeep, a Quarry digs the Wall's stone, a Hop farm grows hops and a Brewery turns them into ale. */
+/** The Chronicle line for the first of a building (§13): bread is the best food, a Chapel lifts mood, a Market brings gold and starts the upkeep, a Quarry digs the Wall's stone, an Apple orchard picks a second food, a Hop farm grows hops and a Brewery turns them into ale. */
 const FIRST_LINE: Partial<Record<Construction, string>> = {
   bakery: 'The first Bakery opens: bakers turn flour into bread, the best food.',
   chapel: 'The first Chapel opens: the people gather there, and the realm is the happier for it.',
   market: 'The first Market opens: traders pay a tax in gold, and the soldiers must now be paid.',
   quarry: 'The first Quarry opens: quarrymen dig stone, and the Wall is built of it.',
+  orchard:
+    'The first Apple orchard opens: orchardists pick apples, a second food, and a varied table lifts the mood.',
   hopFarm: 'The first Hop farm opens: hoppers grow hops, which the Brewery brews into ale.',
   brewery: 'The first Brewery opens: brewers turn hops into ale, and the Taverns serve it.',
 };
@@ -806,6 +821,7 @@ const FIRST_LINE: Partial<Record<Construction, string>> = {
 /** The job each workplace employs (§5); Houses and the Storehouse employ no one. */
 const WORKPLACE_JOB: Partial<Record<Construction, Job>> = {
   wheatFarm: 'farmer',
+  orchard: 'orchardist',
   hopFarm: 'hopper',
   camp: 'woodcutter',
   mill: 'miller',

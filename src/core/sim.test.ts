@@ -331,6 +331,7 @@ describe('stallYear', () => {
       stone: 0,
       hops: 0,
       ale: 0,
+      apples: 0,
       tools: 0,
       gold: 0,
       spears: 0,

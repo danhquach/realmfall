@@ -28,8 +28,8 @@ const TABLE = [
   { caps: [5000, 2500, 2500, 4000, 1500, 2500, 450], cost: [1080, 120] },
 ].map((row) => ({
   ...row,
-  // Gold, hops, ale and each of the seven weapon goods cap at Ore's cap (§5).
-  caps: [...row.caps, ...Array(10).fill(row.caps[4])],
+  // Gold, hops, ale, apples and each of the seven weapon goods cap at Ore's cap (§5).
+  caps: [...row.caps, ...Array(11).fill(row.caps[4])],
 }));
 
 const at = (level: number): Realm => ({ ...createRealm(1), storehouse: level });
@@ -63,7 +63,7 @@ describe('Storehouse levels (§5)', () => {
       4500,
       7500,
       1350,
-      ...Array(10).fill(4500),
+      ...Array(11).fill(4500),
     ]);
     expect(storehouseLevel(4).cost).toEqual({ wood: 3240, ore: 360 });
     expect(capsOf(5)).toEqual([
@@ -74,7 +74,7 @@ describe('Storehouse levels (§5)', () => {
       13500,
       22500,
       4050,
-      ...Array(10).fill(13500),
+      ...Array(11).fill(13500),
     ]);
     expect(storehouseLevel(5).cost).toEqual({ wood: 9720, ore: 1080 });
   });
@@ -138,6 +138,7 @@ describe('Storehouse levels (§5)', () => {
         stone: 0,
         hops: 0,
         ale: 0,
+        apples: 0,
         tools: 0,
         gold: 0,
         spears: 0,

@@ -51,7 +51,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 27;
+export const SAVE_VERSION = 28;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -442,8 +442,8 @@ function realm(v: unknown): Realm {
     storehouse,
     wall,
     queue,
-    // Grain plus bread a second ago: two stores' worth.
-    foodBefore: num(own(o, 'foodBefore'), 0, 2 * SAVE_LIMITS.amount),
+    // Grain plus bread plus apples a second ago: three stores' worth.
+    foodBefore: num(own(o, 'foodBefore'), 0, 3 * SAVE_LIMITS.amount),
     petitions,
     cards: cards(own(o, 'cards')),
     timed: timed(own(o, 'timed')),
@@ -482,6 +482,7 @@ function realm(v: unknown): Realm {
     'quarryman',
     'hopper',
     'brewer',
+    'orchardist',
     'smith',
     'keeper',
     'fletcher',

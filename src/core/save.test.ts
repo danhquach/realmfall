@@ -42,6 +42,7 @@ function played(): Realm {
       stone: 0,
       hops: 0,
       ale: 0,
+      apples: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -74,6 +75,7 @@ function played(): Realm {
       blacksmith: 0,
       quarry: 0,
       hopFarm: 0,
+      orchard: 0,
       brewery: 0,
       tavern: 0,
       chapel: 0,
@@ -93,6 +95,7 @@ function played(): Realm {
       quarryman: 0,
       hopper: 0,
       brewer: 0,
+      orchardist: 0,
       smith: 0,
       keeper: 0,
       builder: 0,
@@ -147,6 +150,7 @@ describe('save round trip', () => {
       blacksmith: 0,
       quarry: 0,
       hopFarm: 0,
+      orchard: 0,
       brewery: 0,
     });
     expect(realm.queue.map((o) => o.building)).toEqual(['house', 'wheatFarm', 'camp']);
@@ -197,7 +201,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(27);
+    expect(SAVE_VERSION).toBe(28);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -302,6 +306,7 @@ describe('save round trip', () => {
       'market',
       'mill',
       'mine',
+      'orchard',
       'quarry',
       'tavern',
       'well',
@@ -427,7 +432,7 @@ describe('parse rejects bad saves', () => {
     ['foodBefore', -1],
     ['foodBefore', '100'],
     ['foodBefore', null],
-    ['foodBefore', SAVE_LIMITS.amount * 3],
+    ['foodBefore', SAVE_LIMITS.amount * 4],
     [['jobs', 'farmer'], -2],
     [['jobs', 'miner'], null],
     ['growth', -0.1],
@@ -459,6 +464,7 @@ describe('parse rejects bad saves', () => {
         blacksmith: 0,
         quarry: 0,
         hopFarm: 0,
+        orchard: 0,
         brewery: 0,
         tavern: 0,
         chapel: 0,
@@ -743,17 +749,18 @@ describe('building sites in a save (§6)', () => {
     },
   );
 
-  it('saves again after a second with both food stores at the limit', () => {
+  it('saves again after a second with every food store at the limit', () => {
     const save = saved();
     Object.assign(save.realm.stores as object, {
       grain: SAVE_LIMITS.amount,
-      flour: SAVE_LIMITS.amount,
+      bread: SAVE_LIMITS.amount,
+      apples: SAVE_LIMITS.amount,
     });
     const later = advance(parse(JSON.stringify(save))!, 1).realm;
     expect(parse(serialize(later))).toEqual(later);
-    // Grain plus flour noted at the limit of both stores still loads.
-    save.realm.foodBefore = 2 * SAVE_LIMITS.amount;
-    expect(parse(JSON.stringify(save))!.foodBefore).toBe(2 * SAVE_LIMITS.amount);
+    // Grain plus bread plus apples noted at the limit of all three stores still loads.
+    save.realm.foodBefore = 3 * SAVE_LIMITS.amount;
+    expect(parse(JSON.stringify(save))!.foodBefore).toBe(3 * SAVE_LIMITS.amount);
   });
 
   it('rejects a started level with a lower level of it queued ahead', () => {
@@ -819,6 +826,7 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
       blacksmith: 3,
       quarry: 0,
       hopFarm: 0,
+      orchard: 0,
       brewery: 0,
       tavern: 0,
       chapel: 0,
@@ -1136,6 +1144,7 @@ describe('construction queue in a save', () => {
         quarryman: 0,
         hopper: 0,
         brewer: 0,
+        orchardist: 0,
         smith: 0,
         keeper: 0,
         builder: SAVE_LIMITS.count,
@@ -1166,6 +1175,7 @@ describe('levels and build counts in a save', () => {
         blacksmith: 0,
         quarry: 0,
         hopFarm: 0,
+        orchard: 0,
         brewery: 0,
         tavern: 0,
         chapel: 0,
@@ -1417,6 +1427,7 @@ describe('a loaded realm runs', () => {
       stone: 0,
       hops: 0,
       ale: 0,
+      apples: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -1917,6 +1928,7 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
         stone: 0,
         hops: 0,
         ale: 0,
+        apples: 0,
         tools: 0,
         gold: 0,
         spears: 0,
@@ -1995,10 +2007,10 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 27: a save from before the Brewery starts a new game', () => {
-    expect(SAVE_VERSION).toBe(27);
+  it('is version 28: a save from before the Apple orchard starts a new game', () => {
+    expect(SAVE_VERSION).toBe(28);
     const old = saved(garrisoned());
-    old.version = 26;
+    old.version = 27;
     expect(parse(JSON.stringify(old))).toBeNull();
   });
 
@@ -3364,5 +3376,153 @@ describe('the Brewery and ale in a save (design §3, §5, §7)', () => {
     const next = tick(loaded, 0.25);
     for (const k of Object.keys(next.stores) as (keyof typeof next.stores)[])
       expect(Number.isFinite(next.stores[k])).toBe(true);
+  });
+});
+
+describe('the Apple orchard and apples in a save (design §3, §5)', () => {
+  /** A played realm with `orchards` Apple orchards standing and `jobs` changed, as a save string. */
+  const withOrchard = (orchards: number, jobs: Partial<Realm['jobs']>) => {
+    const r = played();
+    return JSON.stringify(
+      saved({
+        ...r,
+        buildings: { ...r.buildings, orchard: orchards },
+        jobs: { ...r.jobs, ...jobs },
+      }),
+    );
+  };
+
+  it('round-trips apples, orchardists and an Apple orchard, and a new game starts with none', () => {
+    const r = played();
+    const picking: Realm = {
+      ...r,
+      buildings: { ...r.buildings, orchard: 2 },
+      jobs: { ...r.jobs, orchardist: 3 },
+      stores: { ...r.stores, apples: 41.5 },
+    };
+    expect(parse(serialize(picking))).toEqual(picking);
+    expect(createRealm(1).stores.apples).toBe(0);
+    expect(createRealm(1).jobs.orchardist).toBe(0);
+    expect(createRealm(1).buildings.orchard).toBe(0);
+  });
+
+  it('needs every new key: the apples store, the orchardist job, the orchard, its cool-off and its cap count', () => {
+    expect(parse(without(['stores', 'apples']))).toBeNull();
+    expect(parse(without(['jobs', 'orchardist']))).toBeNull();
+    expect(parse(without(['buildings', 'orchard']))).toBeNull();
+    expect(parse(without(['refusedUntil', 'orchard']))).toBeNull();
+    expect(parse(without(['atCap', 'apples']))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['NaN or Infinity (saved as null)', null],
+    ['a string', '5'],
+    ['past the limit', 1e301],
+    ['an array', [3]],
+    ['an object with a prototype key', JSON.parse('{"__proto__":{"polluted":true}}')],
+  ])('rejects an apples store that is %s', (_, apples) => {
+    expect(parse(corrupt(['stores', 'apples'], apples))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 1.5],
+    ['past a year', 9],
+    ['a string', '1'],
+  ])('rejects an apples cap count that is %s', (_, n) => {
+    expect(parse(corrupt(['atCap', 'apples'], n))).toBeNull();
+  });
+
+  it('keeps orchardists within their places: two per Apple orchard', () => {
+    expect(parse(withOrchard(1, { orchardist: 2 }))).not.toBeNull();
+    expect(parse(withOrchard(2, { orchardist: 4 }))).not.toBeNull();
+    expect(parse(withOrchard(1, { orchardist: 3 }))).toBeNull();
+    expect(parse(withOrchard(0, { orchardist: 1 }))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 0.5],
+    ['NaN (saved as null)', null],
+    ['a string', '1'],
+    ['past the limit', 1e301],
+  ])('rejects an orchardist or Apple orchard count that is %s', (_, n) => {
+    expect(parse(corrupt(['jobs', 'orchardist'], n))).toBeNull();
+    expect(parse(corrupt(['buildings', 'orchard'], n))).toBeNull();
+  });
+
+  it.each([
+    ['text with a bidi override', 'orchard' + String.fromCodePoint(0x202e) + 'evil'],
+    ['text with a zero-width space', 'orch' + String.fromCodePoint(0x200b) + 'ard'],
+    ['an oversized key', 'o'.repeat(100_000)],
+    ['a prototype key', '__proto__'],
+    ['a constructor key', 'constructor'],
+    ['the plural', 'orchards'],
+    ['the job as a building', 'orchardist'],
+  ])('rejects an unknown building key that is %s', (_, key) => {
+    const save = saved();
+    const part = save.realm.buildings as Record<string, unknown>;
+    save.realm.buildings = JSON.parse(
+      JSON.stringify(part).replace('{', `{${JSON.stringify(key)}:{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['jobs', 'orchardists'],
+    ['jobs', '__proto__'],
+    ['stores', 'apple'],
+    ['stores', 'constructor'],
+  ] as const)('rejects an unknown key %s.%s', (field, key) => {
+    const save = saved();
+    const part = save.realm[field] as Record<string, unknown>;
+    save.realm[field] = JSON.parse(
+      JSON.stringify(part).replace('{', `{"${key}":{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('writes the first-orchard Chronicle line as plain text that loads back', () => {
+    const r = played();
+    const text =
+      'The first Apple orchard opens: orchardists pick apples, a second food, and a varied table lifts the mood.';
+    const next: Realm = {
+      ...r,
+      chronicle: [...r.chronicle, { year: r.year, kind: 'buildings' as const, text }],
+    };
+    expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
+  });
+
+  it('rejects a Chronicle line that hides text with bidi or zero-width characters', () => {
+    for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
+      const r = played();
+      const text =
+        'The first Apple orchard opens: orchardists pick apples' + String.fromCodePoint(code) + '.';
+      const line = { year: r.year, kind: 'buildings' as const, text };
+      expect(parse(serialize({ ...r, chronicle: [...r.chronicle, line] }))).not.toEqual(
+        expect.objectContaining({ chronicle: expect.arrayContaining([line]) }),
+      );
+    }
+  });
+
+  it('plays on from a load exactly as without one', () => {
+    const r = played();
+    const picking: Realm = {
+      ...r,
+      buildings: { ...r.buildings, orchard: 1 },
+      jobs: { ...r.jobs, orchardist: 2 },
+      stores: { ...r.stores, apples: 20 },
+    };
+    expect(advance(parse(serialize(picking))!, 300).realm).toEqual(advance(picking, 300).realm);
+  });
+
+  it('keeps the apples a hostile save holds to the cap once it plays', () => {
+    const over = parse(corrupt(['stores', 'apples'], 1e9));
+    expect(over).not.toBeNull();
+    expect(tick(over!, 1).stores.apples).toBe(storeCaps(over!).apples);
   });
 });

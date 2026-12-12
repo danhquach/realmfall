@@ -40,6 +40,7 @@ const village = (people: number, houses: number, mood: number = MOOD.start): Rea
     quarryman: 0,
     hopper: 0,
     brewer: 0,
+    orchardist: 0,
     smith: 0,
     keeper: 0,
     builder: 0,
@@ -56,6 +57,7 @@ const village = (people: number, houses: number, mood: number = MOOD.start): Rea
     blacksmith: 0,
     quarry: 0,
     hopFarm: 0,
+    orchard: 0,
     brewery: 0,
     tavern: 0,
     chapel: 0,
@@ -74,6 +76,7 @@ const village = (people: number, houses: number, mood: number = MOOD.start): Rea
     stone: 0,
     hops: 0,
     ale: 0,
+    apples: 0,
     tools: 0,
     gold: 0,
     spears: 0,
@@ -130,9 +133,9 @@ describe('mood target (design §7)', () => {
     const all = { ...village(10, 3), stores: { ...village(10, 3).stores, bread: 100 } };
     expect(moodTarget(all)).toBeCloseTo(70);
     expect(moodReasons(all)).toEqual(['eating bread']);
-    // 0.5 bread (2.5 food) of 5: half eaten as bread.
+    // 0.5 bread (2.5 food) of 5: half eaten as bread (+10), the rest as grain: two kinds of food, +5 for variety.
     const some = { ...village(10, 3), stores: { ...village(10, 3).stores, bread: 0.5 } };
-    expect(moodTarget(some)).toBeCloseTo(60);
+    expect(moodTarget(some)).toBeCloseTo(65);
     // Flour is not food, so it lifts no mood.
     const floury = { ...village(10, 3), stores: { ...village(10, 3).stores, flour: 100 } };
     expect(moodTarget(floury)).toBeCloseTo(50);
@@ -178,6 +181,7 @@ describe('mood target (design §7)', () => {
         quarryman: 0,
         hopper: 0,
         brewer: 0,
+        orchardist: 0,
         smith: 0,
         keeper: 0,
         builder: 0,
@@ -193,6 +197,7 @@ describe('mood target (design §7)', () => {
         stone: 0,
         hops: 0,
         ale: 0,
+        apples: 0,
         tools: 0,
         gold: 0,
         spears: 0,
@@ -240,6 +245,7 @@ describe('mood over time (design §7)', () => {
       stone: 0,
       hops: 0,
       ale: 0,
+      apples: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -272,6 +278,7 @@ describe('mood over time (design §7)', () => {
         quarryman: 0,
         hopper: 0,
         brewer: 0,
+        orchardist: 0,
         smith: 0,
         keeper: 0,
         builder: 2,
@@ -301,6 +308,7 @@ describe('mood over time (design §7)', () => {
         quarryman: 0,
         hopper: 0,
         brewer: 0,
+        orchardist: 0,
         smith: 0,
         keeper: 0,
         builder: 0,
@@ -328,6 +336,7 @@ describe('mood over time (design §7)', () => {
         stone: 0,
         hops: 0,
         ale: 0,
+        apples: 0,
         tools: 0,
         gold: 0,
         spears: 0,
@@ -358,6 +367,7 @@ describe('mood over time (design §7)', () => {
         quarryman: 0,
         hopper: 0,
         brewer: 0,
+        orchardist: 0,
         smith: 0,
         keeper: 0,
         builder: 0,
@@ -395,6 +405,7 @@ describe('mood over time (design §7)', () => {
         stone: 0,
         hops: 0,
         ale: 0,
+        apples: 0,
         tools: 0,
         gold: 0,
         spears: 0,
