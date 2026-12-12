@@ -22,22 +22,19 @@ export const DESERT_EVERY = 2;
 
 /**
  * Why `unit` can't be ordered now, for the greyed Train button (§14, §21); null when it can: the
- * realm stands, its Barracks stands, the queue has room, its weapons are in store (whole goods) and
+ * realm stands, its Barracks stands (and a Stable, for cavalry), the queue has room, its weapons are in store (whole goods) and
  * a civilian can be spared (never the last one, so never the last farmer).
  */
 export function trainBlock(realm: Realm, unit: Unit): string | null {
   if (isFallen(realm)) return 'The realm has fallen';
   if (realm.buildings.barracks < 1) return 'Needs: a Barracks';
+  if (unit === 'cavalry' && realm.buildings.stable < 1) return 'Needs: a Stable';
   if (realm.training.length >= TRAIN.queueMax) return 'Training queue full';
   const needs = UNIT_INFO[unit].needs;
   for (const k of Object.keys(needs) as (keyof typeof needs)[]) {
     if (realm.stores[k] < needs[k]!)
       return `Needs ${k}: ${Math.floor(realm.stores[k])} / ${needs[k]}`;
   }
-  // TODO(#170 RF-438 Stable): Cavalry is trained at a Stable, from a horse (the Horse pasture, #169) and a
-  // sword, which UNIT_INFO.cavalry.needs checks above. Until the Stable lands it can't be ordered even
-  // with both in store; replace this line with a Stable check (and the Stable's own place in the order).
-  if (unit === 'cavalry') return 'Needs: a Stable';
   if (civilians(realm) < 2) return 'No one to spare';
   return null;
 }

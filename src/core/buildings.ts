@@ -265,6 +265,17 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     levelled: false,
     needs: [{ building: 'blacksmith', level: 1 }],
   },
+  stable: {
+    name: 'Stable',
+    category: 'military',
+    cost: { wood: 70 },
+    costGrowth: 1,
+    work: 50,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [{ building: 'barracks', level: 1 }],
+  },
   storehouse: {
     name: 'Storehouse',
     category: 'civil',
@@ -778,7 +789,7 @@ function finishSite(realm: Realm, index: number): Realm {
     return chronicle({ ...realm, queue, wall: n }, 'buildings', `Raised the Wall to level ${n}.`);
   const next = { ...realm, queue, buildings: { ...realm.buildings, [c]: n } };
   const { name, levelled } = CONSTRUCTION_INFO[c];
-  // The first Bakery, Chapel, Market, Quarry, Apple orchard, Hop farm, Horse pasture and Brewery are turning points (§13).
+  // The first Bakery, Chapel, Market, Quarry, Apple orchard, Hop farm, Horse pasture, Stable and Brewery are turning points (§13).
   const text =
     (n === count ? FIRST_LINE[c] : undefined) ??
     (levelled ? `Raised ${name} to level ${n}.` : `Built ${orderLabel(c, n, count)}.`);
@@ -817,7 +828,7 @@ export function housingCap(realm: Realm): number {
   return realm.buildings.house * PEOPLE.houseHousing + realm.conquests * PEOPLE.landHousing;
 }
 
-/** The Chronicle line for the first of a building (§13): bread is the best food, a Chapel lifts mood, a Market brings gold and starts the upkeep, a Quarry digs the Wall's stone, an Apple orchard picks a second food, a Hop farm grows hops, a Horse pasture raises horses and a Brewery turns hops into ale. */
+/** The Chronicle line for the first of a building (§13): bread is the best food, a Chapel lifts mood, a Market brings gold and starts the upkeep, a Quarry digs the Wall's stone, an Apple orchard picks a second food, a Hop farm grows hops, a Horse pasture raises horses, a Stable lets the Barracks train cavalry and a Brewery turns hops into ale. */
 const FIRST_LINE: Partial<Record<Construction, string>> = {
   bakery: 'The first Bakery opens: bakers turn flour into bread, the best food.',
   chapel: 'The first Chapel opens: the people gather there, and the realm is the happier for it.',
@@ -827,6 +838,7 @@ const FIRST_LINE: Partial<Record<Construction, string>> = {
     'The first Apple orchard opens: orchardists pick apples, a second food, and a varied table lifts the mood.',
   hopFarm: 'The first Hop farm opens: hoppers grow hops, which the Brewery brews into ale.',
   horsePasture: 'The first Horse pasture opens: herders raise horses, which the cavalry ride.',
+  stable: 'The first Stable opens: the Barracks can now train cavalry from a horse and a sword.',
   brewery: 'The first Brewery opens: brewers turn hops into ale, and the Taverns serve it.',
 };
 
@@ -859,6 +871,7 @@ export function buildingDetail(realm: Realm, c: Construction): string {
   if (c === 'well') return 'Fire, plague, drought';
   if (c === 'chapel') return `Mood for ${realm.buildings.chapel * CHAPEL.covers} people`;
   if (c === 'wall') return `+${wallPercent(realm.wall)}% defence`;
+  if (c === 'stable') return 'Trains cavalry';
   // Each Barracks trains one recruit at a time (§21).
   if (c === 'barracks') {
     const n = realm.buildings.barracks;

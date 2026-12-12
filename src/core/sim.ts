@@ -117,11 +117,15 @@ function defenderToTrain(realm: Realm): Unit | null {
   const units = realm.scouted?.units;
   const most = units && UNITS.reduce((a, b) => (units[b] > units[a] ? b : a));
   const ready = UNITS.filter((u) => trainBlock(realm, u) === null);
-  return ready.find((u) => most && beats(u, most)) ?? ready[0] ?? null;
+  return (
+    ready.find((u) => most && beats(u, most)) ??
+    (ready.includes('cavalry') ? 'cavalry' : ready[0]) ??
+    null
+  );
 }
 
 /**
- * The `defend` policy's commands (§18): a Barracks, then once it stands a Quarry, a Fletcher and an Armory, each once
+ * The `defend` policy's commands (§18): a Barracks, then once it stands a Quarry, a Fletcher, an Armory, each once
  * paid for; a unit trained now and then while soldiers are under a sixth of the people; and the next Wall level.
  */
 function defend(realm: Realm): Realm {
@@ -136,6 +140,11 @@ function defend(realm: Realm): Realm {
   )
     next = orderWhenAffordable(next, 'market');
   next = orderWhenAffordable(next, 'wall');
+  // Cavalry last (§18): a Horse pasture, then a Stable, once the Wall's first level stands.
+  if (next.wall > 0)
+    for (const c of ['horsePasture', 'stable'] as const)
+      if (next.buildings[c] === 0 && (c === 'horsePasture' || next.buildings.horsePasture > 0))
+        next = orderWhenAffordable(next, c);
   if ((soldiers(next) + recruits(next)) / population(next) < DEFEND_SHARE) {
     const unit = defenderToTrain(next);
     if (unit) next = train(next, unit);

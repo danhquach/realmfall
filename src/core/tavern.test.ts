@@ -105,6 +105,7 @@ function village(
       quarry: 0,
       hopFarm: 0,
       horsePasture: 0,
+      stable: 0,
       orchard: 0,
       brewery: 0,
       tavern: 0,
