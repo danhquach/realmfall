@@ -1,8 +1,11 @@
 import {
   BUILD_MAX,
   CONSTRUCTION_INFO,
-  CONSTRUCTIONS,
+  CATEGORIES,
+  CATEGORY_NAMES,
+  emptySlots,
   CORE_GOODS,
+  GROUPED,
   QUEUE_MAX,
   RESOURCES,
   TRAIN,
@@ -37,8 +40,10 @@ import {
   queued,
   rates,
   refuse,
+  slotPetitions,
   storeCaps,
   unmetNeeds,
+  type Category,
   type Construction,
   type Cost,
   type Realm,
@@ -73,6 +78,13 @@ function withStatus(tile: HTMLElement, status: HTMLElement): void {
 function formatCost(cost: Cost): string {
   const parts = RESOURCES.filter((k) => cost[k] !== undefined).map((k) => `${cost[k]} ${k}`);
   return parts.length > 0 ? parts.join(', ') : 'free';
+}
+
+/** A category's heading row inside a list (§5, §14). */
+function groupHead(category: Category): HTMLLIElement {
+  const li = el('li', 'group-head');
+  li.append(el('h3', undefined, CATEGORY_NAMES[category]));
+  return li;
 }
 
 /** One petition card: the building whose petition it shows now, its lines and its controls. */
@@ -177,7 +189,13 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
 
   const buildList = el('ul', 'rows building-list');
   buildList.setAttribute('role', 'list');
-  const buildRows = CONSTRUCTIONS.map((c) => {
+  // Grouped by category, each under its heading (§5, §14).
+  let lastCategory: Category | null = null;
+  const buildRows = GROUPED.map((c) => {
+    if (CONSTRUCTION_INFO[c].category !== lastCategory) {
+      lastCategory = CONSTRUCTION_INFO[c].category;
+      buildList.append(groupHead(lastCategory));
+    }
     const label = el('span', 'label');
     const detail = el('span', 'detail');
     const btn = button('', () => act((r) => order(r, c, row.count)));
@@ -273,7 +291,14 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   petitionStatus.tabIndex = -1;
   const petitionList = el('ul', 'cards petitions');
   petitionList.setAttribute('role', 'list');
-  const petitionCards = PETITIONABLE.map(() => {
+  // The cards are grouped by category, each group keeping its own cards (§8, §14), so a card
+  // never moves into another group; a card's title names its category.
+  const petitionGroups = CATEGORIES.flatMap((category) => {
+    const members = PETITIONABLE.filter((c) => CONSTRUCTION_INFO[c].category === category);
+    return members.length === 0 ? [] : [{ category, cards: members.map(makeCard) }];
+  });
+  let petitionSlots = emptySlots(petitionGroups.map((g) => g.cards.length));
+  function makeCard(): PetitionCard {
     const card: PetitionCard = {
       building: null,
       li: el('li', 'card'),
@@ -300,7 +325,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     card.li.hidden = true;
     petitionList.append(card.li);
     return card;
-  });
+  }
   // Each status line sits beside its tile's heading, so it takes no row of its own.
   withStatus(petitionsPanel, petitionStatus);
   withStatus(queuePanel, queueStatus);
@@ -389,49 +414,48 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     const asked = petitionView(realm);
     layout.setWaiting(asked.length);
     setText(petitionStatus, asked.length === 0 ? 'No petitions.' : `${asked.length} open.`);
-    // A card keeps its petition until it closes and a new petition takes the first free card, so
-    // a Grant or Refuse button never swaps petitions under the pointer (§14). A closed card in
-    // front of an open one keeps its place, empty, so the cards after it don't move up.
     const byBuilding = new Map(asked.map((p) => [p.building, p]));
-    for (const card of petitionCards)
-      if (card.building && !byBuilding.has(card.building)) {
-        keepFocus(card.li, petitionStatus);
-        card.building = null;
-      }
-    for (const p of asked)
-      if (!petitionCards.some((c) => c.building === p.building)) {
-        const free = petitionCards.find((c) => c.building === null);
-        if (free) free.building = p.building;
-      }
-    // Gaps left by closed cards close up while the player isn't pointing at or focused in the
-    // list, so the cards move only when no one is about to press one.
-    if (!petitionList.matches(':hover, :focus-within')) {
-      const open = petitionCards.map((c) => c.building).filter((b) => b !== null);
-      petitionCards.forEach((c, i) => (c.building = open[i] ?? null));
-    }
-    const lastUsed = petitionCards.findLastIndex((c) => c.building !== null);
-    petitionCards.forEach((card, i) => {
-      const p = card.building ? byBuilding.get(card.building) : undefined;
-      card.li.hidden = !p && i > lastUsed;
-      card.li.classList.toggle('closed', !p);
-      card.li.inert = !p;
-      if (!p) return;
-      setText(card.title, p.label);
-      setText(card.asks, `${p.asks}.`);
-      if (card.urgency.value !== p.share) card.urgency.value = p.share;
-      setText(card.urgencyText, `Urgency ${Math.round(p.share * 100)}% of the people`);
-      setText(card.cost, `Costs ${formatCost(p.cost)}.`);
-      setText(card.gives, p.gives ? `Gives: ${p.gives}.` : '');
-      // The reason a petition can't be granted is in the text, never only in the greyed button.
-      // Its line keeps its place either way, so the card never changes height (§14).
-      setText(
-        card.blocked,
-        p.blocked === null ? 'Can be granted now.' : `Can't grant: ${p.blocked}.`,
-      );
-      for (const line of [card.asks, card.cost, card.gives, card.blocked]) fullText(line);
-      setEnabled(card.grant, p.blocked === null);
-      setLabel(card.grant, `Grant ${p.label}`);
-      setLabel(card.refuse, `Refuse ${p.label}`);
+    const groupIndex = (c: Construction) =>
+      petitionGroups.findIndex((g) => g.category === CONSTRUCTION_INFO[c].category);
+    // Where each petition sits is decided in slotPetitions() (§14): nothing on show moves while
+    // the player points at or is focused in the list; a screen with no hover (a touch screen keeps
+    // :hover after a tap) counts focus only, and a waiting petition is seated after DEFER_MAX_MS.
+    const hovers = matchMedia('(hover: hover)').matches;
+    petitionSlots = slotPetitions(
+      petitionSlots,
+      asked.map((p) => p.building),
+      groupIndex,
+      !petitionList.matches(hovers ? ':hover, :focus-within' : ':focus-within'),
+      performance.now(),
+    );
+    petitionGroups.forEach(({ category, cards }, g) => {
+      cards.forEach((card, i) => {
+        const building = petitionSlots.slots[g]![i] ?? null;
+        if (card.building && card.building !== building && !byBuilding.has(card.building))
+          keepFocus(card.li, petitionStatus);
+        card.building = building;
+        const p = building ? byBuilding.get(building) : undefined;
+        card.li.hidden = i >= petitionSlots.shown[g]!;
+        card.li.classList.toggle('closed', !p);
+        card.li.inert = !p;
+        if (!p) return;
+        setText(card.title, `${p.label} · ${CATEGORY_NAMES[category]}`);
+        setText(card.asks, `${p.asks}.`);
+        if (card.urgency.value !== p.share) card.urgency.value = p.share;
+        setText(card.urgencyText, `Urgency ${Math.round(p.share * 100)}% of the people`);
+        setText(card.cost, `Costs ${formatCost(p.cost)}.`);
+        setText(card.gives, p.gives ? `Gives: ${p.gives}.` : '');
+        // The reason a petition can't be granted is in the text, never only in the greyed button.
+        // Its line keeps its place either way, so the card never changes height (§14).
+        setText(
+          card.blocked,
+          p.blocked === null ? 'Can be granted now.' : `Can't grant: ${p.blocked}.`,
+        );
+        for (const line of [card.asks, card.cost, card.gives, card.blocked]) fullText(line);
+        setEnabled(card.grant, p.blocked === null);
+        setLabel(card.grant, `Grant ${p.label}`);
+        setLabel(card.refuse, `Refuse ${p.label}`);
+      });
     });
 
     for (const row of buildRows) {
@@ -476,7 +500,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
       ownSites,
       theirs.length > 0
         ? `People are building on their own: ${theirs.join(', ')}.`
-        : "People build Houses, Farms and Woodcutter's camps on their own when they need them.",
+        : "People build Houses, Wheat farms and Woodcutter's camps on their own when they need them.",
     );
     fullText(ownSites);
     setText(

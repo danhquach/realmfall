@@ -105,7 +105,7 @@ const neverStarts = {
 };
 
 /**
- * A run with one Farm and many mouths: wood hits its cap and grain runs out.
+ * A run with one Wheat farm and many mouths: wood hits its cap and grain runs out.
  * The 3 farmers are too few to feed all 10 but outlast the rest, so the realm
  * never falls (§4) and keeps running. A full queue of sites that never start
  * keeps people from building their own way out (§6).
@@ -140,7 +140,7 @@ function busy(seed: number): Realm {
   };
   const buildings = {
     house: 3,
-    farm: 1,
+    wheatFarm: 1,
     camp: 4,
     mill: 0,
     mine: 0,
@@ -192,7 +192,7 @@ describe('catchUp', () => {
   });
 
   it("keeps building while away: the queue and people's own sites (§6)", () => {
-    // Offline skips bad events, and people plan Houses and Farms from the
+    // Offline skips bad events, and people plan Houses and Wheat farms from the
     // population a Plague changes, so an hour away builds its own way rather
     // than matching live play site for site.
     const realm = createRealm(77);
@@ -201,7 +201,7 @@ describe('catchUp', () => {
     const offline = catchUp(start, 3600);
     expect(offline.storehouse).toBe(1);
     expect(offline.buildings.house).toBeGreaterThan(4);
-    expect(offline.buildings.farm).toBeGreaterThan(2);
+    expect(offline.buildings.wheatFarm).toBeGreaterThan(2);
     expect(offline.queue.filter((o) => o.started).length).toBeLessThanOrEqual(1);
     expect(offline.chronicle.at(-1)).toMatchObject({ kind: 'away' });
     expect(parse(serialize(offline))).toEqual(offline);

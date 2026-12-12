@@ -9,7 +9,7 @@ word in §20 *Parked*.
 
 A text-first idle village game. You are the lord of the land. You place
 nothing: you give commands and your people carry them out. They pick their own
-jobs and build their own Houses, Farms and Woodcutter's camps when they need
+jobs and build their own Houses, Wheat farms and Woodcutter's camps when they need
 them. For anything more they petition you, and every answer has a price.
 
 ### Pillars
@@ -34,7 +34,7 @@ them. For anything more they petition you, and every answer has a price.
 people ─► pick jobs ─► grain / flour / wood / ore / tools
    ▲                                   │
    │                                   ▼
-   │        people build basic needs (House, Farm, Woodcutter's camp)
+   │        people build basic needs (House, Wheat farm, Woodcutter's camp)
    │                                   │
    │               shortage ─► petition ─► Grant / Refuse / ignore
    │                                   │
@@ -54,10 +54,10 @@ is the only way to lose (§4).
 | Wood | Woodcutters (0.8/s each) | Every building, smiths |
 | Ore | Miners (0.4/s each) | Blacksmith, Storehouse levels 2+, smiths |
 | Tools | Smiths (1 per 5 s each, from 1 ore and 1 wood) | Workers (§5 *Tools*) |
-| Gold | Plunder and conquest (§23); the Market (#154) will add income | Tribute (§23), soldiers' upkeep (§21) |
+| Gold | Plunder and conquest (§23); once built, the Market's tax from trade (§5 *Roster*) | Tribute (§23), soldiers' upkeep (§21) |
 | Spears, bows, crossbows, halberds, swords, shields, armour | Fletchers and armourers (§21 *Making*) | Training and equipping soldiers (§21) |
 
-Gold enters the game only by plundering and conquering rivals (§23) until the Market (#154) brings an income, and there is no tax. The weapon goods are made from wood and ore.
+Gold is a good like the others, capped by the Storehouse (§5). It comes from plundering and conquering rivals (§23) and, once the Market is built (§5 *Roster*, planned), as tax from trade, and it pays soldiers' upkeep (§21) and tribute (§23). This replaces the earlier rule that the realm has no gold and no tax. The weapon goods are made from wood and ore; they are goods made in Military buildings, not buildings.
 
 - **Eating:** every person eats 0.5 food per second. Grain is worth 1 food,
   flour 3, so a person eats 0.5 grain/s or 1/6 flour/s. People eat flour
@@ -81,7 +81,7 @@ Gold enters the game only by plundering and conquering rivals (§23) until the M
 |---|---|
 | Stores | 100 grain, 0 flour, 60 wood, 0 ore, 0 tools, 0 gold, no weapons |
 | People | 10 |
-| Buildings | 3 Houses, 2 Farms, 1 Woodcutter's camp; Storehouse level 0 |
+| Buildings | 3 Houses, 2 Wheat farms, 1 Woodcutter's camp; Storehouse level 0 |
 | Housing | 15 |
 | Store caps | 300 grain, 150 flour, 200 wood, 100 ore, 30 tools, 100 gold and 100 of each weapon good (Storehouse level 0) |
 | Mood | 60 (Content) |
@@ -164,23 +164,57 @@ A realm with no one left has fallen, and the run is over.
 build work as the first, however many stand. **Upgrade** (the Storehouse and
 the Wall): each level costs more and does more.
 
-| Building | Cost | Build work | Needs | Worker places | Gives |
-|---|---|---|---|---|---|
-| House | 25 wood | 20 | — | — | +5 housing |
-| Farm | 30 wood | 20 | — | 3 farmers | Grain |
-| Woodcutter's camp | 20 wood | 15 | — | 2 woodcutters | Wood |
-| Mill | 60 wood | 40 | — | 2 millers | Flour; each Mill makes enough for 18 people |
-| Mine | 80 wood | 60 | — | 3 miners | Ore |
-| Blacksmith | 60 wood, 20 ore | 60 | A Mine | 1 smith | Tools |
-| Tavern | 70 wood | 50 | — | 1 keeper | Mood for up to 30 people (§7) |
-| Barracks | 80 wood, 20 ore | 60 | A Mine | — | Trains foot soldiers, one recruit at a time each (§21) |
-| Fletcher | 60 wood | 40 | — | 1 fletcher | Bows and crossbows (§21) |
-| Armory | 80 wood, 30 ore | 60 | A Blacksmith | 2 armourers | Spears, halberds, swords, shields and armour (§21) |
-| Storehouse level n | see below | 30 × 2ⁿ⁻¹ | Level n − 1; a Mine from level 2 | — | Bigger caps |
-| Wall level n | 100 × 2ⁿ⁻¹ wood, 30 × 2ⁿ⁻¹ ore | 50 × 2ⁿ⁻¹ | Level n − 1; a Barracks; at most level 5 | — | +20% defence per level against invasions (§22) |
+| Building | Category | Cost | Build work | Needs | Worker places | Gives |
+|---|---|---|---|---|---|---|
+| House | Civil | 25 wood | 20 | — | — | +5 housing |
+| Tavern | Civil | 70 wood | 50 | — | 1 keeper | Mood for up to 30 people (§7) |
+| Storehouse level n | Civil | see below | 30 × 2ⁿ⁻¹ | Level n − 1; a Mine from level 2 | — | Bigger caps |
+| Woodcutter's camp | Industrial | 20 wood | 15 | — | 2 woodcutters | Wood |
+| Mill | Industrial | 60 wood | 40 | — | 2 millers | Flour; each Mill makes enough for 18 people |
+| Mine | Industrial | 80 wood | 60 | — | 3 miners | Ore |
+| Blacksmith | Industrial | 60 wood, 20 ore | 60 | A Mine | 1 smith | Tools |
+| Wheat farm | Agriculture | 30 wood | 20 | — | 3 farmers | Grain |
+| Barracks | Military | 80 wood, 20 ore | 60 | A Mine | — | Trains foot soldiers, one recruit at a time each (§21) |
+| Fletcher | Military | 60 wood | 40 | — | 1 fletcher | Bows and crossbows (§21) |
+| Armory | Military | 80 wood, 30 ore | 60 | A Blacksmith | 2 armourers | Spears, halberds, swords, shields and armour (§21) |
+| Wall level n | Military | 100 × 2ⁿ⁻¹ wood, 30 × 2ⁿ⁻¹ ore | 50 × 2ⁿ⁻¹ | Level n − 1; a Barracks; at most level 5 | — | +20% defence per level against invasions (§22) |
 
-House, Farm and Woodcutter's camp are the **basic buildings**: people start
-them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Barracks, Fletcher, Armory and Wall are commands only: nobody petitions for them (§21, §22). TODO(#154 RF-425): the Wall's cost switches to stone from the Quarry once stone exists.
+Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a heading per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18).
+
+### Roster
+
+The full set of buildings, built and planned. A **planned** building is not in the game yet: each gets its own ticket, which fills in its cost, build work and numbers in the table above before it is built. Only the built ones are in the table above.
+
+| Category | Building | Status | Purpose |
+|---|---|---|---|
+| Civil | House | Built | Housing |
+| Civil | Tavern | Built | Mood from food (§7) |
+| Civil | Storehouse | Built | Bigger caps |
+| Civil | Chapel | Planned (#163) | Mood, with its own petitions |
+| Civil | Market | Planned (#164) | Brings in gold as tax from trade; gold is a good capped by the Storehouse and pays army upkeep (§21) |
+| Industrial | Woodcutter's camp | Built | Wood |
+| Industrial | Mill | Built | Flour |
+| Industrial | Mine | Built | Ore |
+| Industrial | Blacksmith | Built | Tools |
+| Industrial | Quarry | Planned (#165) | Stone for Walls and later buildings |
+| Industrial | Bakery | Planned (#153) | Bakers turn flour into bread, the best food |
+| Industrial | Brewery | Planned (#167) | Turns hops into ale, which Taverns serve |
+| Agriculture | Wheat farm | Built | Grain (the Farm, renamed) |
+| Agriculture | Apple orchard | Planned (#168) | A second food: variety lifts mood |
+| Agriculture | Hop farm | Planned (#166) | Grows hops for the Brewery |
+| Agriculture | Horse pasture | Planned (#169) | Horses for cavalry (§21) |
+| Military | Barracks | Built | Trains foot soldiers (§21) |
+| Military | Fletcher | Built | Bows and crossbows (§21) |
+| Military | Armory | Built | Spears, halberds, swords, shields and armour (§21) |
+| Military | Stable | Planned (#170) | Trains cavalry from a horse and a sword (§21) |
+| Military | Wall | Built | Defence against invasions (§22) |
+
+- **Processing buildings** (Mill, Bakery, Brewery) are Industrial; Agriculture only grows raw goods.
+- **Weapons and armour** are goods made in Military buildings, not buildings (§21).
+- **Army hooks** left for the planned buildings: when the Market lands, turn on `upkeepCharged()` (§21 *Upkeep and desertion*); when the Horse pasture and the Stable land, turn on the cavalry training gate (§21 *Training*); when the Quarry lands, switch the Wall's cost to stone. Each of the three re-runs the army, invasion and conquest balance (`npm run sim -- --policy defend|conquer`). Each is a TODO block at its hook point, named for the ticket that lands it: `TODO(#164 RF-432 Market)` (`upkeepCharged()`) and `TODO(#170 RF-438 Stable)` (the cavalry gate) in `src/core/army.ts`, `TODO(#169 RF-437 Horse pasture)` (the horse need) in `src/core/units.ts`, and `TODO(#165 RF-433 Quarry)` (the Wall's cost) in `src/core/buildings.ts`.
+
+House, Wheat farm and Woodcutter's camp are the **basic buildings**: people start
+them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Barracks, Fletcher, Armory and Wall are commands only: nobody petitions for them (§21, §22). TODO(#165 RF-433 Quarry): the Wall's cost switches to stone from the Quarry once stone exists.
 
 A building whose requirement is later lost keeps working (nothing is ever
 destroyed in the first build).
@@ -251,10 +285,10 @@ and only while the queue has room.
 | Building | People start one when |
 |---|---|
 | House | Housing is nearly full: population ≥ housing − 2 |
-| Farm | Every farm place is filled and grain plus flour fell over the last second |
+| Wheat farm | Every farm place is filled and grain plus flour fell over the last second |
 | Woodcutter's camp | Every camp place is filled and wood is under 30% of its cap |
 
-If several hold at once they are queued in the order Farm, House,
+If several hold at once they are queued in the order Wheat farm, House,
 Woodcutter's camp. Building more of the same always costs the same.
 
 ## 7. Mood
@@ -324,6 +358,8 @@ Checked once a second. A petition opens only for a building whose requirement is
 | Blacksmith | A Mine stands, at least 10 workers have no tool, the tools store holds fewer than 5, and every smith place filled |
 | Storehouse | Wood or ore has sat at its cap for a whole year (8 s); asks for the next level. Grain and flour don't count: spare farmers fill them anyway |
 | Tavern | Mood has been under 50 for a whole year and the Taverns serve fewer than everyone |
+
+Open petitions are shown grouped by their building's category (§5): Civil (Tavern, Storehouse), then Industrial (Mill, Mine, Blacksmith), each group keeping its own cards, and a card's title names its category (§14).
 
 A Mill petition can come back as people outgrow the Mills; the same goes for
 every petition whose shortage returns.
@@ -562,12 +598,14 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    when one first appears.
 2. **Notices:** the New game question and the fallen realm (§4). They float
    over the screen just under the stores bar, so they never push it down.
-3. **Petitions:** what needs the lord's answer. A card per open petition, in
-   the order they opened (see *A steady screen*), with Grant and Refuse.
+3. **Petitions:** what needs the lord's answer. A card per open petition, grouped by
+   its building's category (§5; the card's title names it, "Tavern · Civil"), in the order Civil,
+   Industrial, and within a group in the order they opened (see *A steady screen*), with Grant and Refuse.
    Petitions open only while the player is playing (§11), so the tile is
    often empty: "No petitions."
-4. **Buildings:** one row per building, in the order of the building list
-   (§5), always in the same place: its sprite (§15), name and how many stand
+4. **Buildings:** one row per building, grouped by category under a heading (Civil, Industrial,
+   Agriculture, Military, §5) and in the order of the building list within each group,
+   always in the same place: its sprite (§15), name and how many stand
    (the Storehouse and the Wall: their level), what it gives or employs ("Room for 15
    people", "6 of 6 farmers"), and its command (§9): how many to build
    (− ×1 +) and a Build or Upgrade button with the cost on one line. A
@@ -576,7 +614,7 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
 5. **People:** one row per job, every job always shown, zeros included
    (farmers, millers, woodcutters, miners, smiths, Tavern keepers, builders,
    fletchers, armourers), then soldiers, recruits and the idle; then the tools line (§5) and what people are building on their own
-   (§6: "People are building on their own: House, Farm."), each on its own
+   (§6: "People are building on their own: House, Wheat farm."), each on its own
    row.
 6. **Goals** (§10).
 7. **Rivals** (§23): a card per rival, always three, each the same size: its name, level and stance; its army, wall and people, and its stores, each with the year it was scouted or "?"; the win chance or "?" until its facts are scouted; and the buttons **Scout** (40 grain), **Tribute** (30 gold), **Plunder** and **Conquer**. A button that can't be pressed says why on itself, like Train ("No soldiers", "Needs gold: 0 / 30", "At peace"). On the wide dashboard it is the first tile of the middle column, which scrolls as one, so the buttons that call off an announced invasion are in view without scrolling; on a phone it is in the Realm tab, over People, so there is no new tab.
@@ -606,8 +644,13 @@ player's pointer or focus.
   reason it can't. A card keeps its petition until it closes, and a new
   petition takes the first free card, so Grant and Refuse never swap
   petitions under the pointer. While the pointer or focus is in the list, a
-  closed card in front of an open one keeps its place, empty; once they
-  leave, the gaps close up.
+  closed card in front of an open one keeps its place, empty, and no card
+  leaves the screen; a petition that would show a new card in front of a card
+  already on show (a new Civil petition over Industrial ones, or a further
+  Civil card) waits and is seated once they leave, or after 2 s at most (the
+  wait is capped so a touch screen, which keeps hover after a tap, never hides a
+  petition: there only focus in the list counts, not hover). Once they leave, the gaps
+  close up. The seating rule is `slotPetitions()` in `src/core/petitionSlots.ts`.
 - Lines cut short on screen keep their full text as a tooltip; on a phone
   the mood line gets two rows instead.
 - The build queue keeps a slot for each of its 5 sites; a free slot says so.
@@ -634,7 +677,7 @@ player's pointer or focus.
   `#29366f #3b5dc9 #41a6f6 #73eff7 #f4f4f4 #94b0c2 #566c86 #333c57`
 - **Transparent background,** PNG, no metadata naming a machine, user or tool
   account.
-- **Sprite set:** House, Farm, Woodcutter's camp, Mill, Mine, Blacksmith,
+- **Sprite set:** House, Wheat farm, Woodcutter's camp, Mill, Mine, Blacksmith,
   Storehouse, Tavern, Barracks, Fletcher, Armory, Wall, building site, villager, ground and tree. Ground is the
   one full tile: it is the background the others stand on.
 - **Source:** each sprite is drawn as text in `src/art/sprites.ts` (one
@@ -666,7 +709,7 @@ Everything above is untested. The balance runner (§18) must check at least:
    the grant and refuse mood swings.
 5. Flour (worth 3 food), tools (+50%, 10-year wear), Tavern reach and supply.
 6. Storehouse caps and costs, and the event mix.
-7. The Army (§21): the making times and inputs, the 0.1 gold/s upkeep (not charged until the Market, #154), the counter
+7. The Army (§21): the making times and inputs, the 0.1 gold/s upkeep (not charged until the Market, #164), the counter
    multipliers and the armour bonus.
 8. Invasions (§22): the 60 s cadence and 30 s warning, the grace years, the strength formula and
    early cap, the Wall's +20%, the losses and loot, and whether a realm with no army survives
@@ -1140,7 +1183,7 @@ From *Next systems*:
 Soldiers, the buildings that arm them and the unit types that counter each
 other (#156). It redesigns the parked Army (§20) for this game. Battles and the Wall
 are in §22 (#157). Not here: rivals, and everything that needs the Market, the Stable
-or Horse pastures (#154); those are marked where they would plug in.
+or Horse pastures (#164, #169, #170); those are marked where they would plug in.
 
 **Every number below is a starting value and untested** (§16).
 
@@ -1148,7 +1191,7 @@ or Horse pastures (#154); those are marked where they would plug in.
 
 Gold and seven weapon goods (§3): spears, bows, crossbows, halberds, swords,
 shields and armour. Each has a Storehouse cap equal to Ore's at every level
-(§5) and starts at 0. Gold has no income until the Market (#154).
+(§5) and starts at 0. Gold has no income until the Market (#164).
 
 ### Buildings
 
@@ -1194,7 +1237,7 @@ tool, × (1 − s) while starving (§4). A worker makes one good in the time bel
 | Swordsman | 1 sword, 1 shield | 3 | 0.1 gold/s | — |
 | Cavalry | 1 sword, 1 horse | 4 | 0.2 gold/s | Trained at a Stable |
 
-The Stable and the horse (a good from the Horse pasture) come with #154. Cavalry
+The Stable and the horse (a good from the Horse pasture) come with #169 and #170. Cavalry
 is in the table and the counters, and rivals of the horse style field it (§23), but
 the player can't train it yet.
 
@@ -1240,7 +1283,7 @@ that invasion battles (§22) use.
   but draw no upkeep and don't fight yet. They are not in any job. A recruit
   who leaves (§4) takes no weapon with him: the weapons go back to the store.
 - Training is not written to the Chronicle (§13); no one counts them in batches.
-- TODO(#154 RF-425): Cavalry is trained at a Stable from a horse and a sword.
+- TODO(#170 RF-438 Stable): Cavalry is trained at a Stable from a horse and a sword.
   The Train button for it says "Needs: a Stable" until then.
 
 ### People
@@ -1263,8 +1306,8 @@ that invasion battles (§22) use.
   the 2 s count starts over.
 - **Away:** no soldier deserts while away (§11); the count waits for the player.
 - **Not charged yet:** the whole upkeep step sits behind one check,
-  `upkeepCharged(realm)`, which is false until the Market (#154) brings in gold:
-  soldiers draw no gold and none desert. TODO(#154 RF-425): upkeep starts once
+  `upkeepCharged(realm)`, which is false until the Market (#164) brings in gold:
+  soldiers draw no gold and none desert. TODO(#164 RF-432 Market): upkeep starts once
   the Market brings gold. The step itself, and its desertion, are in place and tested on their own.
 
 ### Screen
@@ -1367,14 +1410,14 @@ Each level gives **+20% defence**: the army's power when defending is multiplied
 - **Soldiers lost** are spread over the types in proportion to how many of each stand: each type
   loses its share rounded down, and the left-over losses go to the types with the biggest
   remainders (a tie goes to the first in the table of §21). They are gone: people lost. Recruits and
-  civilians are never touched, and burning spares the Farms and Mills, so an invasion alone can't
-  make the realm fall (§4). Loot is small (10 per invader at most) and never touches the Farms.
+  civilians are never touched, and burning spares the Wheat farms and Mills, so an invasion alone can't
+  make the realm fall (§4). Loot is small (10 per invader at most) and never touches the Wheat farms.
 - **Loot:** each of the five goods loses 25% of its store (rounded down). Past the limit of 10 per
   invader in all, every good's share is scaled down to fit the limit, so the split stays in
   proportion to what was there. Weapons and tools are never taken.
 - **Burning:** the building the invaders burn is the most numerous of Woodcutter's camp, Mine, Tavern,
   Blacksmith, Fletcher, Armory and Barracks (a tie goes to the first in that order). Food is
-  never burned: a Farm or a Mill, a House, the Storehouse and the Wall never burn. With none of
+  never burned: a Wheat farm or a Mill, a House, the Storehouse and the Wall never burn. With none of
   the others standing, nothing burns.
 
 ### Away

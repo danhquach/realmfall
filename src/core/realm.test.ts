@@ -281,7 +281,7 @@ describe('tick', () => {
       idle: 10,
       buildings: {
         house: 3,
-        farm: 0,
+        wheatFarm: 0,
         camp: 1,
         mill: 0,
         mine: 0,
@@ -313,7 +313,7 @@ describe('createRealm', () => {
     expect(realm.year).toBe(1);
     expect(realm.buildings).toEqual({
       house: 3,
-      farm: 2,
+      wheatFarm: 2,
       camp: 1,
       mill: 0,
       mine: 0,
@@ -459,7 +459,7 @@ describe('tick purity and time', () => {
 });
 
 describe('jobs and places (design §4)', () => {
-  /** `people` idle people in a realm with `farms` Farms and `camps` camps, sorted. */
+  /** `people` idle people in a realm with `farms` Wheat farms and `camps` camps, sorted. */
   const village = (people: number, farms: number, camps: number, queue: Realm['queue'] = []) =>
     sortJobs(
       {
@@ -478,7 +478,7 @@ describe('jobs and places (design §4)', () => {
         },
         buildings: {
           house: 20,
-          farm: farms,
+          wheatFarm: farms,
           camp: camps,
           mill: 0,
           mine: 0,
@@ -505,7 +505,7 @@ describe('jobs and places (design §4)', () => {
     lift: 0,
   };
 
-  it('has 3 places per Farm, 2 per camp, 2 + ⌊people / 10⌋ builders and no miners yet', () => {
+  it('has 3 places per Wheat farm, 2 per camp, 2 + ⌊people / 10⌋ builders and no miners yet', () => {
     const realm = village(34, 4, 3);
     expect(places(realm, 'farmer')).toBe(12);
     expect(places(realm, 'woodcutter')).toBe(6);
@@ -644,8 +644,8 @@ describe('jobs and places (design §4)', () => {
     let a = createRealm(9);
     let b = createRealm(9);
     for (let i = 0; i < 400; i++) {
-      a = tick(i === 40 ? order(a, 'farm') : a, 0.25);
-      b = tick(i === 40 ? order(b, 'farm') : b, 0.25);
+      a = tick(i === 40 ? order(a, 'wheatFarm') : a, 0.25);
+      b = tick(i === 40 ? order(b, 'wheatFarm') : b, 0.25);
     }
     expect(a.jobs).toEqual(b.jobs);
     expect(a.idle).toBe(b.idle);
@@ -769,12 +769,12 @@ describe('growth (design §4)', () => {
   });
 
   it('raises the cap by 5 per house', () => {
-    // 4 Farms feed the full 20, so the realm never starves on the way up.
+    // 4 Wheat farms feed the full 20, so the realm never starves on the way up.
     const realm = still({
       ...createRealm(3),
       buildings: {
         house: 4,
-        farm: 4,
+        wheatFarm: 4,
         camp: 1,
         mill: 0,
         mine: 0,
@@ -1082,10 +1082,10 @@ describe('starvation (design §4)', () => {
         fletcher: 0,
         armourer: 0,
       },
-      // No Farm, so the once-a-second re-sort leaves no one farming.
+      // No Wheat farm, so the once-a-second re-sort leaves no one farming.
       buildings: {
         house: 3,
-        farm: 0,
+        wheatFarm: 0,
         camp: 1,
         mill: 0,
         mine: 0,
@@ -1773,12 +1773,12 @@ describe('construction queue (design §5)', () => {
     for (const i of [-1, 1, 0.5, NaN]) expect(cancelOrder(realm, i)).toBe(realm);
   });
 
-  it('House, Farm, camp, Mill, Mine and Storehouse level 1 need nothing', () => {
+  it('House, Wheat farm, camp, Mill, Mine and Storehouse level 1 need nothing', () => {
     for (const c of CONSTRUCTIONS) {
       if (!['blacksmith', 'barracks', 'armory', 'wall'].includes(c))
         expect(unmetNeeds(crew(0), c)).toEqual([]);
     }
-    expect(needText({ building: 'farm', level: 1 })).toBe('Farm');
+    expect(needText({ building: 'wheatFarm', level: 1 })).toBe('Wheat farm');
     expect(needText({ building: 'storehouse', level: 2 })).toBe('Storehouse level 2');
     expect(needText({ people: 15 })).toBe('15 people');
   });
@@ -1857,7 +1857,7 @@ describe('construction queue (design §5)', () => {
       },
       buildings: {
         house: 0,
-        farm: 1,
+        wheatFarm: 1,
         camp: 0,
         mill: 0,
         mine: 0,
@@ -2101,8 +2101,8 @@ describe('people build basic needs (design §6)', () => {
     expect(peopleBuild(at({ idle: 4 })).queue).toEqual([]); // 12 of 15
   });
 
-  it('start a Farm when every farm place is filled and grain plus flour fell', () => {
-    expect(kinds(peopleBuild(at({ foodBefore: 101 })))).toEqual(['farm']);
+  it('start a Wheat farm when every farm place is filled and grain plus flour fell', () => {
+    expect(kinds(peopleBuild(at({ foodBefore: 101 })))).toEqual(['wheatFarm']);
     expect(peopleBuild(at({ foodBefore: 100 })).queue).toEqual([]);
     const spare = at({ foodBefore: 101, jobs: { ...createRealm(1).jobs, farmer: 5 } });
     expect(peopleBuild(spare).queue).toEqual([]);
@@ -2118,16 +2118,16 @@ describe('people build basic needs (design §6)', () => {
     expect(peopleBuild(spare).queue).toEqual([]);
   });
 
-  it('queue Farm, House, camp in that order, one of each, while the queue has room', () => {
+  it('queue Wheat farm, House, camp in that order, one of each, while the queue has room', () => {
     const all = at({ idle: 5, foodBefore: 1000, stores: wood(0) });
     const once = peopleBuild(all);
-    expect(kinds(once)).toEqual(['farm', 'house', 'camp']);
+    expect(kinds(once)).toEqual(['wheatFarm', 'house', 'camp']);
     expect(once.queue.every((o) => !o.started && o.count === 1)).toBe(true);
     expect(peopleBuild(once)).toBe(once);
     const full = { ...all, queue: Array(QUEUE_MAX).fill(levelSite) };
     expect(peopleBuild(full)).toBe(full);
     const two = { ...all, queue: Array(QUEUE_MAX - 2).fill(levelSite) };
-    expect(kinds(peopleBuild(two)).slice(-2)).toEqual(['farm', 'house']);
+    expect(kinds(peopleBuild(two)).slice(-2)).toEqual(['wheatFarm', 'house']);
   });
 
   it('costs the same for every House, however many stand', () => {
@@ -2135,7 +2135,7 @@ describe('people build basic needs (design §6)', () => {
       idle: 5,
       buildings: {
         house: 40,
-        farm: 2,
+        wheatFarm: 2,
         camp: 1,
         mill: 0,
         mine: 0,

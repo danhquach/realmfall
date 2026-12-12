@@ -44,7 +44,7 @@ const village = (people: number, houses: number, mood: number = MOOD.start): Rea
   },
   buildings: {
     house: houses,
-    farm: 2,
+    wheatFarm: 2,
     camp: 1,
     mill: 0,
     mine: 0,

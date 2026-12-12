@@ -9,6 +9,7 @@ export * from './tools.ts';
 export * from './units.ts';
 export * from './wall.ts';
 export * from './army.ts';
+export * from './petitionSlots.ts';
 export * from './invasion.ts';
 export * from './rivals.ts';
 export * from './people.ts';
@@ -97,7 +98,7 @@ export function createRealm(seed: number): Realm {
     unrest: 0,
     buildings: {
       house: 3,
-      farm: 2,
+      wheatFarm: 2,
       camp: 1,
       mill: 0,
       mine: 0,
@@ -115,7 +116,7 @@ export function createRealm(seed: number): Realm {
     petitions: [],
     refusedUntil: {
       house: 0,
-      farm: 0,
+      wheatFarm: 0,
       camp: 0,
       mill: 0,
       mine: 0,
@@ -217,7 +218,7 @@ export function everySecond(realm: Realm, away = false): Realm {
  * Rivals (§23): each rival grows once as every year begins, also while away.
  *
  * Army (§21): recruits train (also while away), and the upkeep step runs only when
- * upkeepCharged() says so (not yet: gold has no income until the Market, #154).
+ * upkeepCharged() says so (not yet: gold has no income until the Market, #164).
  *
  * Away (§11): while `away` is set, the economy runs as above but what needs a
  * decision waits: only good events, at most one per hour away; mood and hunger

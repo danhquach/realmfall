@@ -216,7 +216,7 @@ function defended(): Realm {
     time: 320,
     year: 41,
     idle: 40,
-    buildings: { ...r.buildings, house: 30, farm: 8, camp: 3 },
+    buildings: { ...r.buildings, house: 30, wheatFarm: 8, camp: 3 },
   });
 }
 
@@ -642,7 +642,7 @@ describe('burning (design §22)', () => {
     const after = fight(r, 1, units({ spearman: 30 }), false);
     return { r, after, text: armyLines(after, r)[0]!.text };
   };
-  const zero = { farm: 0, camp: 0, mill: 0, mine: 0, tavern: 0, blacksmith: 0 };
+  const zero = { wheatFarm: 0, camp: 0, mill: 0, mine: 0, tavern: 0, blacksmith: 0 };
 
   it('burns the most numerous of the burnable buildings when E is over 2 × D', () => {
     const { r, after, text } = burned({ ...zero, camp: 2, mine: 1 });
@@ -667,15 +667,15 @@ describe('burning (design §22)', () => {
     expect(burned({ ...zero, armory: 4 }).text).toMatch(/they burned an Armory\.$/);
   });
 
-  it('never burns food: a Farm or a Mill, however many stand', () => {
-    const r = burned({ ...zero, farm: 9, mill: 9, camp: 1 });
-    expect(r.after.buildings.farm).toBe(9);
+  it('never burns food: a Wheat farm or a Mill, however many stand', () => {
+    const r = burned({ ...zero, wheatFarm: 9, mill: 9, camp: 1 });
+    expect(r.after.buildings.wheatFarm).toBe(9);
     expect(r.after.buildings.mill).toBe(9);
     expect(r.after.buildings.camp).toBe(0);
   });
 
-  it('never burns a House, a Farm, a Mill, the Storehouse or the Wall, and burns nothing if only those stand', () => {
-    const only = burned({ ...zero, farm: 5, mill: 5, house: 40 }, { storehouse: 2, wall: 3 });
+  it('never burns a House, a Wheat farm, a Mill, the Storehouse or the Wall, and burns nothing if only those stand', () => {
+    const only = burned({ ...zero, wheatFarm: 5, mill: 5, house: 40 }, { storehouse: 2, wall: 3 });
     expect(only.after.buildings).toEqual(only.r.buildings);
     expect(only.after.storehouse).toBe(2);
     expect(only.after.wall).toBe(3);
@@ -695,7 +695,7 @@ describe('burning (design §22)', () => {
     }
     expect(r.invasions.lost).toBeGreaterThanOrEqual(35);
     expect(r.invasions.repelled).toBe(0);
-    expect(r.buildings.farm).toBeGreaterThanOrEqual(start.buildings.farm);
+    expect(r.buildings.wheatFarm).toBeGreaterThanOrEqual(start.buildings.wheatFarm);
     expect(population(r)).toBeGreaterThan(0);
   });
 

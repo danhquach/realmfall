@@ -57,7 +57,7 @@ export function population(realm: Realm): number {
 
 /** Worker places per workplace (§5), and the builder places of §4. */
 export const PLACES = {
-  farm: 3,
+  wheatFarm: 3,
   camp: 2,
   mill: 2,
   mine: 3,
@@ -86,13 +86,13 @@ export const TAVERN = {
 export const MILL_COVERS = (PLACES.mill * RATES.millerGrain * FOOD_VALUE.flour) / RATES.eats;
 
 /**
- * Worker places for `job` (§4, §5): 3 per Farm, 2 per Woodcutter's camp, 2 per Mill, 3 per Mine,
+ * Worker places for `job` (§4, §5): 3 per Wheat farm, 2 per Woodcutter's camp, 2 per Mill, 3 per Mine,
  * 1 per Blacksmith, 1 per Tavern, and 2 + ⌊population / 10⌋ builders. Output only ever comes from filled places.
  */
 export function places(realm: Realm, job: Job): number {
   switch (job) {
     case 'farmer':
-      return realm.buildings.farm * PLACES.farm;
+      return realm.buildings.wheatFarm * PLACES.wheatFarm;
     case 'miller':
       return realm.buildings.mill * PLACES.mill;
     case 'woodcutter':

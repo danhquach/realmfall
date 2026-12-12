@@ -97,7 +97,7 @@ describe('sprite set (design §15)', () => {
     expect([...SPRITE_NAMES].sort()).toEqual(
       [
         'house',
-        'farm',
+        'wheatFarm',
         'camp',
         'mill',
         'mine',

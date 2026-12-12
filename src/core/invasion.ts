@@ -243,7 +243,7 @@ function burning(realm: Realm): Building | null {
   return pick;
 }
 
-/** "a Farm", "an Armory". */
+/** "a Wheat farm", "an Armory". */
 function withArticle(name: string): string {
   return `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
 }

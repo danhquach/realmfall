@@ -57,20 +57,20 @@ describe('ordering goes to the front (§6, §9)', () => {
   it('puts each new command first, so the newest is ahead of the older ones', () => {
     let r = town();
     r = order(r, 'camp');
-    r = order(r, 'farm');
+    r = order(r, 'wheatFarm');
     r = order(r, 'house');
-    expect(whats(r)).toEqual(['house:command', 'farm:command', 'camp:command']);
+    expect(whats(r)).toEqual(['house:command', 'wheatFarm:command', 'camp:command']);
   });
 
   it('goes behind a site already started, never in front of it', () => {
     let r = order(town(), 'house');
     r = construct(r, 1);
     expect(r.queue[0]!.started).toBe(true);
-    expect(commandSlot(r, 'farm')).toBe(1);
-    r = order(r, 'farm');
-    expect(whats(r)).toEqual(['house:command', 'farm:command']);
+    expect(commandSlot(r, 'wheatFarm')).toBe(1);
+    r = order(r, 'wheatFarm');
+    expect(whats(r)).toEqual(['house:command', 'wheatFarm:command']);
     r = order(r, 'camp');
-    expect(whats(r)).toEqual(['house:command', 'camp:command', 'farm:command']);
+    expect(whats(r)).toEqual(['house:command', 'camp:command', 'wheatFarm:command']);
   });
 
   it("goes ahead of the people's own sites and of granted petitions", () => {
@@ -78,8 +78,8 @@ describe('ordering goes to the front (§6, §9)', () => {
     const people = { ...order(base, 'house').queue[0]!, by: 'people' as const };
     const granted = grant({ ...base, queue: [people] }, 'storehouse');
     expect(whats(granted)).toEqual(['storehouse:petition', 'house:people']);
-    const next = order(granted, 'farm');
-    expect(whats(next)).toEqual(['farm:command', 'storehouse:petition', 'house:people']);
+    const next = order(granted, 'wheatFarm');
+    expect(whats(next)).toEqual(['wheatFarm:command', 'storehouse:petition', 'house:people']);
   });
 
   it('puts a Storehouse level behind a lower level still queued', () => {
@@ -93,16 +93,16 @@ describe('ordering goes to the front (§6, §9)', () => {
     expect(whats(r)).toEqual(['storehouse:command', 'house:command']);
     // The next level can't be built before level 4, so it would go behind it; a House goes in front.
     expect(commandSlot(r, 'storehouse')).toBe(1);
-    expect(commandSlot(r, 'farm')).toBe(0);
+    expect(commandSlot(r, 'wheatFarm')).toBe(0);
   });
 
   it('holds at most the queue limit, and a full queue refuses with its reason', () => {
     let r = town();
     for (let i = 0; i < QUEUE_MAX; i++) r = order(r, 'house');
     expect(r.queue).toHaveLength(QUEUE_MAX);
-    expect(orderBlock(r, 'farm')).toBe('Queue full');
-    expect(canOrder(r, 'farm')).toBe(false);
-    expect(order(r, 'farm')).toBe(r);
+    expect(orderBlock(r, 'wheatFarm')).toBe('Queue full');
+    expect(canOrder(r, 'wheatFarm')).toBe(false);
+    expect(order(r, 'wheatFarm')).toBe(r);
   });
 });
 
@@ -183,10 +183,10 @@ describe('ordering a building that has an open petition (§9)', () => {
     const people = { ...order(r, 'house').queue[0]!, by: 'people' as const };
     r = { ...r, queue: [people] };
     r = order(r, 'camp');
-    r = order(r, 'farm');
+    r = order(r, 'wheatFarm');
     r = grant(r, 'storehouse');
     expect(whats(r)).toEqual([
-      'farm:command',
+      'wheatFarm:command',
       'camp:command',
       'storehouse:petition',
       'house:people',
@@ -206,7 +206,7 @@ describe('cancelling an order (§9)', () => {
   });
 
   it('cancels a queued order that took nothing', () => {
-    const r = order(order(town(), 'house'), 'farm');
+    const r = order(order(town(), 'house'), 'wheatFarm');
     const back = cancelOrder(r, 0);
     expect(back.queue.map((o) => o.building)).toEqual(['house']);
     expect(back.stores).toEqual(r.stores);
@@ -215,12 +215,12 @@ describe('cancelling an order (§9)', () => {
 
 describe('why an order is greyed (§9)', () => {
   it('names the requirement that is missing', () => {
-    const info = CONSTRUCTION_INFO.farm;
+    const info = CONSTRUCTION_INFO.wheatFarm;
     const was = info.needs;
     try {
       info.needs = [{ people: 99 }];
-      expect(orderBlock(town(), 'farm')).toBe('Needs: 99 people');
-      expect(canOrder(town(), 'farm')).toBe(false);
+      expect(orderBlock(town(), 'wheatFarm')).toBe('Needs: 99 people');
+      expect(canOrder(town(), 'wheatFarm')).toBe(false);
     } finally {
       info.needs = was;
     }

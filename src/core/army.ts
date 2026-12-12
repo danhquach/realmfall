@@ -24,7 +24,7 @@ export const DESERT_EVERY = 2;
  */
 export function trainBlock(realm: Realm, unit: Unit): string | null {
   if (isFallen(realm)) return 'The realm has fallen';
-  // TODO(#154 RF-425): Cavalry is trained at a Stable from a horse and a sword. The Stable and
+  // TODO(#170 RF-438 Stable): Cavalry is trained at a Stable from a horse and a sword. The Stable and
   // the Horse pasture come with the Military category; until then it can't be ordered, and its
   // horse is not yet among UNIT_INFO.cavalry.needs. Replace this line with a Stable check.
   if (unit === 'cavalry') return 'Needs: a Stable';
@@ -89,7 +89,7 @@ export function upkeepOwed(realm: Realm): number {
  * behind this one check.
  */
 export function upkeepCharged(realm: Realm): boolean {
-  // TODO(#154 RF-425): upkeep starts once the Market brings gold. Until then gold has no income, so
+  // TODO(#164 RF-432 Market): upkeep starts once the Market brings gold. Until then gold has no income, so
   // charging would send every soldier home. Return true here when the Market stands.
   void realm;
   return false;

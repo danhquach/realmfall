@@ -31,7 +31,7 @@ export const TILE = 16;
 
 export const SPRITE_NAMES = [
   'house',
-  'farm',
+  'wheatFarm',
   'camp',
   'mill',
   'mine',
@@ -70,7 +70,7 @@ export const SPRITES: Record<SpriteName, readonly string[]> = {
     '..ffffffffffff..',
     '................',
   ],
-  farm: [
+  wheatFarm: [
     '................',
     'eeeeeeeeeeeeeeee',
     'e4.4.4.4.4.4.4.e',

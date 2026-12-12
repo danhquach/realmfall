@@ -1,6 +1,9 @@
 /** Buildings, upgrades and the construction queue (docs/design.md §5). */
 import { amount, chronicle } from './chronicle.ts';
 import {
+  CATEGORIES,
+  type Category,
+  CONSTRUCTIONS,
   type ChronicleKind,
   type Construction,
   type Cost,
@@ -31,6 +34,8 @@ export type Need = { people: number } | { building: Construction; level: number 
 
 interface ConstructionInfo {
   name: string;
+  /** The one group it is listed under (§5). */
+  category: Category;
   /** Cost and build work of one, each × its growthⁿ for a level (§5). */
   cost: Cost;
   costGrowth: number;
@@ -52,6 +57,7 @@ interface ConstructionInfo {
 export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   house: {
     name: 'House',
+    category: 'civil',
     cost: { wood: 25 },
     costGrowth: 1,
     work: 20,
@@ -60,8 +66,9 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     levelled: false,
     needs: [],
   },
-  farm: {
-    name: 'Farm',
+  wheatFarm: {
+    name: 'Wheat farm',
+    category: 'agriculture',
     cost: { wood: 30 },
     costGrowth: 1,
     work: 20,
@@ -72,6 +79,7 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   },
   camp: {
     name: "Woodcutter's camp",
+    category: 'industrial',
     cost: { wood: 20 },
     costGrowth: 1,
     work: 15,
@@ -82,6 +90,7 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   },
   mill: {
     name: 'Mill',
+    category: 'industrial',
     cost: { wood: 60 },
     costGrowth: 1,
     work: 40,
@@ -92,6 +101,7 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   },
   mine: {
     name: 'Mine',
+    category: 'industrial',
     cost: { wood: 80 },
     costGrowth: 1,
     work: 60,
@@ -102,6 +112,7 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   },
   blacksmith: {
     name: 'Blacksmith',
+    category: 'industrial',
     cost: { wood: 60, ore: 20 },
     costGrowth: 1,
     work: 60,
@@ -112,6 +123,7 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   },
   tavern: {
     name: 'Tavern',
+    category: 'civil',
     cost: { wood: 70 },
     costGrowth: 1,
     work: 50,
@@ -122,6 +134,7 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   },
   barracks: {
     name: 'Barracks',
+    category: 'military',
     cost: { wood: 80, ore: 20 },
     costGrowth: 1,
     work: 60,
@@ -132,6 +145,7 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   },
   fletcher: {
     name: 'Fletcher',
+    category: 'military',
     cost: { wood: 60 },
     costGrowth: 1,
     work: 40,
@@ -142,6 +156,7 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   },
   armory: {
     name: 'Armory',
+    category: 'military',
     cost: { wood: 80, ore: 30 },
     costGrowth: 1,
     work: 60,
@@ -152,6 +167,7 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   },
   storehouse: {
     name: 'Storehouse',
+    category: 'civil',
     cost: {},
     costGrowth: 1,
     work: 30,
@@ -163,7 +179,8 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
   },
   wall: {
     name: 'Wall',
-    // TODO(#154 RF-425): switch the Wall's cost to stone from the Quarry once stone exists.
+    category: 'military',
+    // TODO(#165 RF-433 Quarry): switch the Wall's cost to stone from the Quarry once stone exists.
     cost: { wood: 100, ore: 30 },
     costGrowth: 2,
     work: 50,
@@ -173,6 +190,22 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     needs: [{ building: 'barracks', level: 1 }],
   },
 };
+
+/** The category headings (§5), in the order every list shows them. */
+export const CATEGORY_NAMES: Record<Category, string> = {
+  civil: 'Civil',
+  industrial: 'Industrial',
+  agriculture: 'Agriculture',
+  military: 'Military',
+};
+
+/**
+ * Every construction grouped by category, in the order Civil, Industrial, Agriculture, Military
+ * (§5); within a category, in the order of the building list. Every list of buildings follows it.
+ */
+export const GROUPED: readonly Construction[] = CATEGORIES.flatMap((cat) =>
+  CONSTRUCTIONS.filter((c) => CONSTRUCTION_INFO[c].category === cat),
+);
 
 /** Sites the queue holds at most (§6). */
 export const QUEUE_MAX = 5;
@@ -239,7 +272,7 @@ function needMet(realm: Realm, need: Need): boolean {
     : built(realm, need.building) >= need.level;
 }
 
-/** "15 people", "Farm" or "Storehouse level 1", for "Needs: …" (§5). */
+/** "15 people", "Wheat farm" or "Storehouse level 1", for "Needs: …" (§5). */
 export function needText(need: Need): string {
   if ('people' in need) return `${need.people} people`;
   const { name, levelled } = CONSTRUCTION_INFO[need.building];
@@ -388,7 +421,7 @@ export function order(realm: Realm, c: Construction, count = 1): Realm {
 }
 
 /** The basic buildings people start on their own (§6), in the order they are checked. */
-export const BASIC = ['farm', 'house', 'camp'] as const satisfies readonly Construction[];
+export const BASIC = ['wheatFarm', 'house', 'camp'] as const satisfies readonly Construction[];
 
 /** People start a camp while wood is under this share of its cap (§6). */
 export const WOOD_SHORT = 0.3;
@@ -399,7 +432,7 @@ export const HOUSING_SLACK = 2;
 /** Why people would start each basic building now (§6), ignoring the queue. */
 function basicNeeded(realm: Realm, c: (typeof BASIC)[number]): boolean {
   switch (c) {
-    case 'farm': {
+    case 'wheatFarm': {
       const food = realm.stores.grain + realm.stores.flour;
       return realm.jobs.farmer >= places(realm, 'farmer') && food < realm.foodBefore;
     }
@@ -414,7 +447,7 @@ function basicNeeded(realm: Realm, c: (typeof BASIC)[number]): boolean {
 }
 
 /**
- * People start their own basic buildings (§6), checked once a second: a Farm
+ * People start their own basic buildings (§6), checked once a second: a Wheat farm
  * when every farm place is filled and grain plus flour fell over the last
  * second, a House when population ≥ housing − 2, a Woodcutter's camp when
  * every camp place is filled and wood is under 30% of its cap. In that order,
@@ -651,7 +684,7 @@ export function housingCap(realm: Realm): number {
 
 /** The job each workplace employs (§5); Houses and the Storehouse employ no one. */
 const WORKPLACE_JOB: Partial<Record<Construction, Job>> = {
-  farm: 'farmer',
+  wheatFarm: 'farmer',
   camp: 'woodcutter',
   mill: 'miller',
   mine: 'miner',

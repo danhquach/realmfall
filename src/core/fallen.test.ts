@@ -29,7 +29,7 @@ const NO_JOBS = {
 function empty(seed = 1): Realm {
   const buildings = {
     house: 3,
-    farm: 0,
+    wheatFarm: 0,
     camp: 0,
     mill: 0,
     mine: 0,
@@ -80,7 +80,7 @@ describe('isFallen (design §4)', () => {
         armour: 0,
       },
     };
-    expect(isFallen({ ...rich, buildings: { ...rich.buildings, farm: 3 } })).toBe(true);
+    expect(isFallen({ ...rich, buildings: { ...rich.buildings, wheatFarm: 3 } })).toBe(true);
   });
 
   it('matches population() being 0', () => {
@@ -236,10 +236,10 @@ describe('the loop on a fallen realm', () => {
 });
 
 describe('hunger while away (design §4, §11)', () => {
-  /** No food, no Farms or camps: nothing can feed anyone or be built. */
+  /** No food, no Wheat farms or camps: nothing can feed anyone or be built. */
   const hungry = (): Realm => {
     const r = createRealm(1);
-    const buildings = { ...r.buildings, farm: 0, camp: 0 };
+    const buildings = { ...r.buildings, wheatFarm: 0, camp: 0 };
     const stores = { ...r.stores, grain: 0, flour: 0, wood: 0 };
     return { ...r, buildings, stores, idle: 10, jobs: { ...NO_JOBS } };
   };

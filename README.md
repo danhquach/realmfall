@@ -15,12 +15,12 @@ Storehouse); commands, the other petitions and the village view are coming next.
 
 ## Core loop
 
-- **People and jobs.** People choose their own work: they fill the Farms
+- **People and jobs.** People choose their own work: they fill the Wheat farms
   first, then build while a site waits, then cut wood. Everyone eats flour
   first, then grain.
-- **Build.** Houses raise the population cap, Farms and Woodcutter's camps add
+- **Build.** Houses raise the population cap, Wheat farms and Woodcutter's camps add
   worker places; Storehouse levels raise every store's cap. People start their
-  own Houses, Farms and camps when they need them. A site takes its cost when
+  own Houses, Wheat farms and camps when they need them. A site takes its cost when
   work starts and waits while the stores are short.
 - **Mood.** One realm-wide mood follows how people live: flour, hunger,
   crowding and the realm's size. It speeds or slows growth and work; an Angry

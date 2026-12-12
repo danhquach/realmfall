@@ -383,7 +383,7 @@ describe('training (design §21)', () => {
     }
   });
 
-  it("can't train cavalry yet: it waits for the Stable (#154)", () => {
+  it("can't train cavalry yet: it waits for the Stable (#170)", () => {
     const r = { ...barracks(), stores: { ...barracks().stores, swords: 5 } };
     expect(trainBlock(r, 'cavalry')).toBe('Needs: a Stable');
     expect(train(r, 'cavalry')).toBe(r);
@@ -720,7 +720,7 @@ describe('upkeep and desertion (design §21)', () => {
     expect(paying.stores.gold).toBeCloseTo(3, 12);
   });
 
-  it('is not charged yet: the Market (#154) has to bring gold first', () => {
+  it('is not charged yet: the Market (#164) has to bring gold first', () => {
     expect(upkeepCharged(guards({ spearman: 3 }))).toBe(false);
     const r = run(guards({ spearman: 3 }), 30);
     expect(soldiers(r)).toBe(3);
