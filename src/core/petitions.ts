@@ -32,6 +32,7 @@ import {
 } from './model.ts';
 import {
   BAKERY_COVERS,
+  BREWERY_COVERS,
   CHAPEL,
   chapelShare,
   MILL_COVERS,
@@ -98,6 +99,17 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
       realm.jobs.smith >= places(realm, 'smith'),
     gives: () => `Smiths make tools from ore and wood (${PLACES.blacksmith} smith place)`,
   },
+  brewery: {
+    // Hops pile up unbrewed while no ale is in store and the Breweries don't keep every Tavern in ale: someone must brew them.
+    // No Brewery place may sit empty (§8), so a realm too small to staff one isn't asked for more.
+    shortage: (realm) =>
+      realm.jobs.brewer >= places(realm, 'brewer') &&
+      realm.stores.hops >= BREWERY_PETITION.hops &&
+      realm.stores.ale < BREWERY_PETITION.aleUnder &&
+      realm.buildings.tavern - BREWERY_COVERS * realm.buildings.brewery >= 1,
+    gives: () =>
+      `Brewers turn hops into ale, which Taverns serve for more mood, for ${BREWERY_COVERS} Taverns (${PLACES.brewery} brewer place)`,
+  },
   tavern: {
     // Mood has sat under 50 for a year and some people are not served by a supplied Tavern (§8).
     shortage: (realm) => realm.lowMood >= YEAR_SECONDS && tavernShare(realm) < 1,
@@ -125,6 +137,9 @@ const MILL_PETITION = { people: 20, uncovered: 10 } as const;
 
 /** The Bakery petition's thresholds (§8): flour in store at least `flour`, bread under `breadUnder` and at least `uncovered` people not covered by the Bakeries. */
 const BAKERY_PETITION = { flour: 30, breadUnder: 1, people: 40, uncovered: 10 } as const;
+
+/** The Brewery petition's thresholds (§8): hops in store at least `hops` and ale under `aleUnder`, with a Tavern the Breweries don't keep in ale and every brewer place filled. */
+const BREWERY_PETITION = { hops: 30, aleUnder: 1 } as const;
 
 /**
  * The Mine petition's thresholds (§8): population at least `people` (or wood at its cap for a year) and ore under

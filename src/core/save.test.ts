@@ -41,6 +41,7 @@ function played(): Realm {
       ore: 50,
       stone: 0,
       hops: 0,
+      ale: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -73,6 +74,7 @@ function played(): Realm {
       blacksmith: 0,
       quarry: 0,
       hopFarm: 0,
+      brewery: 0,
       tavern: 0,
       chapel: 0,
       market: 0,
@@ -90,6 +92,7 @@ function played(): Realm {
       miner: 0,
       quarryman: 0,
       hopper: 0,
+      brewer: 0,
       smith: 0,
       keeper: 0,
       builder: 0,
@@ -144,6 +147,7 @@ describe('save round trip', () => {
       blacksmith: 0,
       quarry: 0,
       hopFarm: 0,
+      brewery: 0,
     });
     expect(realm.queue.map((o) => o.building)).toEqual(['house', 'wheatFarm', 'camp']);
     expect(realm.queue[0]).toMatchObject({
@@ -193,7 +197,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(26);
+    expect(SAVE_VERSION).toBe(27);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -289,6 +293,7 @@ describe('save round trip', () => {
       'bakery',
       'barracks',
       'blacksmith',
+      'brewery',
       'camp',
       'chapel',
       'fletcher',
@@ -454,6 +459,7 @@ describe('parse rejects bad saves', () => {
         blacksmith: 0,
         quarry: 0,
         hopFarm: 0,
+        brewery: 0,
         tavern: 0,
         chapel: 0,
         market: 0,
@@ -813,6 +819,7 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
       blacksmith: 3,
       quarry: 0,
       hopFarm: 0,
+      brewery: 0,
       tavern: 0,
       chapel: 0,
       market: 0,
@@ -859,7 +866,7 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
   it('rejects an unknown key beside the new buildings and jobs', () => {
     for (const field of ['buildings', 'jobs']) {
       const save = saved();
-      (save.realm[field] as Record<string, unknown>).brewery = 1;
+      (save.realm[field] as Record<string, unknown>).distillery = 1;
       expect(parse(JSON.stringify(save))).toBeNull();
     }
   });
@@ -1128,6 +1135,7 @@ describe('construction queue in a save', () => {
         miner: 0,
         quarryman: 0,
         hopper: 0,
+        brewer: 0,
         smith: 0,
         keeper: 0,
         builder: SAVE_LIMITS.count,
@@ -1158,6 +1166,7 @@ describe('levels and build counts in a save', () => {
         blacksmith: 0,
         quarry: 0,
         hopFarm: 0,
+        brewery: 0,
         tavern: 0,
         chapel: 0,
         market: 0,
@@ -1407,6 +1416,7 @@ describe('a loaded realm runs', () => {
       ore: 0,
       stone: 0,
       hops: 0,
+      ale: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -1850,26 +1860,42 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
   };
 
   it('loads a Tavern supply within the Taverns, even past the keepers who are left', () => {
-    const loaded = parse(withSupply(3, 3, { flour: 2, grain: 1 }))!;
-    expect(loaded.tavernSupply).toEqual({ flour: 2, grain: 1 });
+    const loaded = parse(withSupply(3, 3, { flour: 2, grain: 1, ale: 2 }))!;
+    expect(loaded.tavernSupply).toEqual({ flour: 2, grain: 1, ale: 2 });
     expect(parse(serialize(loaded))).toEqual(loaded);
-    expect(parse(withSupply(3, 2, { flour: 1, grain: 1 }))).not.toBeNull();
+    expect(parse(withSupply(3, 2, { flour: 1, grain: 1, ale: 0 }))).not.toBeNull();
   });
 
   it.each([
-    ['more than the Taverns', 2, 2, { flour: 2, grain: 1 }],
-    ['with no Taverns', 0, 0, { flour: 1, grain: 0 }],
-    ['negative', 2, 2, { flour: -1, grain: 0 }],
-    ['fractional', 2, 2, { flour: 0.5, grain: 0 }],
-    ['a string', 2, 2, { flour: '1', grain: 0 }],
-    ['null', 2, 2, { flour: null, grain: 0 }],
-    ['huge', 2, 2, { flour: 1e300, grain: 0 }],
-    ['missing grain', 2, 2, { flour: 1 }],
-    ['an unknown key', 2, 2, { flour: 1, grain: 0, wine: 1 }],
-    ['__proto__', 2, 2, JSON.parse('{"__proto__":{"polluted":true},"flour":1,"grain":0}')],
+    ['more than the Taverns', 2, 2, { flour: 2, grain: 1, ale: 0 }],
+    ['with no Taverns', 0, 0, { flour: 1, grain: 0, ale: 0 }],
+    ['negative', 2, 2, { flour: -1, grain: 0, ale: 0 }],
+    ['fractional', 2, 2, { flour: 0.5, grain: 0, ale: 0 }],
+    ['a string', 2, 2, { flour: '1', grain: 0, ale: 0 }],
+    ['null', 2, 2, { flour: null, grain: 0, ale: 0 }],
+    ['huge', 2, 2, { flour: 1e300, grain: 0, ale: 0 }],
+    ['missing grain', 2, 2, { flour: 1, ale: 0 }],
+    ['missing ale', 2, 2, { flour: 1, grain: 0 }],
+    ['negative ale', 2, 2, { flour: 1, grain: 0, ale: -1 }],
+    ['fractional ale', 2, 2, { flour: 1, grain: 0, ale: 0.5 }],
+    ['ale as a string', 2, 2, { flour: 1, grain: 0, ale: '1' }],
+    ['ale as null', 2, 2, { flour: 1, grain: 0, ale: null }],
+    ['ale as NaN', 2, 2, { flour: 1, grain: 0, ale: NaN }],
+    ['ale as Infinity', 2, 2, { flour: 1, grain: 0, ale: Infinity }],
+    ['huge ale', 2, 2, { flour: 1, grain: 0, ale: 1e300 }],
+    ['ale past the supplied Taverns', 3, 3, { flour: 1, grain: 1, ale: 3 }],
+    ['ale with no supplied Tavern', 2, 2, { flour: 0, grain: 0, ale: 1 }],
+    ['an unknown key', 2, 2, { flour: 1, grain: 0, ale: 0, wine: 1 }],
+    ['__proto__', 2, 2, JSON.parse('{"__proto__":{"polluted":true},"flour":1,"grain":0,"ale":0}')],
+    [
+      'ale beside __proto__',
+      2,
+      2,
+      JSON.parse('{"flour":1,"grain":0,"ale":1,"__proto__":{"polluted":true}}'),
+    ],
     ['not an object', 2, 2, 1],
     ['null itself', 2, 2, null],
-    ['an array', 2, 2, [1, 0]],
+    ['an array', 2, 2, [1, 0, 0]],
   ])('rejects a Tavern supply that is %s', (_, taverns, keepers, supply) => {
     expect(parse(withSupply(taverns, keepers, supply))).toBeNull();
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -1890,6 +1916,7 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
         ore: 0,
         stone: 0,
         hops: 0,
+        ale: 0,
         tools: 0,
         gold: 0,
         spears: 0,
@@ -1903,7 +1930,7 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
       mood: 5,
     };
     let r = everySecond(start);
-    expect(r.tavernSupply).toEqual({ flour: 0, grain: 1 });
+    expect(r.tavernSupply).toEqual({ flour: 0, grain: 1, ale: 0 });
     for (let i = 0; i < 200 && !isFallen(r); i++) r = tick(r, 0.25);
     expect(isFallen(r)).toBe(true);
     expect(r.tavernSupply.flour + r.tavernSupply.grain).toBeGreaterThan(r.jobs.keeper);
@@ -1919,7 +1946,7 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
       ...r,
       buildings: { ...r.buildings, tavern: 2 },
       jobs: { ...r.jobs, keeper: 1 },
-      tavernSupply: { flour: 0, grain: 2 },
+      tavernSupply: { flour: 0, grain: 2, ale: 0 },
     };
     expect(parse(serialize(fed))).toEqual(fed);
   });
@@ -1968,10 +1995,10 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 26: a save from before the Hop farm starts a new game', () => {
-    expect(SAVE_VERSION).toBe(26);
+  it('is version 27: a save from before the Brewery starts a new game', () => {
+    expect(SAVE_VERSION).toBe(27);
     const old = saved(garrisoned());
-    old.version = 25;
+    old.version = 26;
     expect(parse(JSON.stringify(old))).toBeNull();
   });
 
@@ -3147,7 +3174,7 @@ describe('the Hop farm and hops in a save (design §3, §5)', () => {
 
   it('writes the first-Hop-farm Chronicle line as plain text that loads back', () => {
     const r = played();
-    const text = 'The first Hop farm opens: hoppers grow hops, which the Brewery will brew.';
+    const text = 'The first Hop farm opens: hoppers grow hops, which the Brewery brews into ale.';
     const next: Realm = {
       ...r,
       chronicle: [...r.chronicle, { year: r.year, kind: 'buildings' as const, text }],
@@ -3181,5 +3208,161 @@ describe('the Hop farm and hops in a save (design §3, §5)', () => {
     const over = parse(corrupt(['stores', 'hops'], 1e9));
     expect(over).not.toBeNull();
     expect(tick(over!, 1).stores.hops).toBe(storeCaps(over!).hops);
+  });
+});
+
+describe('the Brewery and ale in a save (design §3, §5, §7)', () => {
+  /** A played realm with `n` Breweries standing and `jobs` changed, as a save string. */
+  const withBrewery = (n: number, jobs: Partial<Realm['jobs']>) => {
+    const r = played();
+    return JSON.stringify(
+      saved({ ...r, buildings: { ...r.buildings, brewery: n }, jobs: { ...r.jobs, ...jobs } }),
+    );
+  };
+
+  it('round-trips ale, brewers and a Brewery, and a new game starts with none', () => {
+    const r = played();
+    const brewing: Realm = {
+      ...r,
+      buildings: { ...r.buildings, brewery: 2 },
+      jobs: { ...r.jobs, brewer: 2 },
+      stores: { ...r.stores, ale: 41.5 },
+    };
+    expect(parse(serialize(brewing))).toEqual(brewing);
+    expect(createRealm(1).stores.ale).toBe(0);
+    expect(createRealm(1).jobs.brewer).toBe(0);
+    expect(createRealm(1).buildings.brewery).toBe(0);
+    expect(createRealm(1).tavernSupply.ale).toBe(0);
+  });
+
+  it('needs every new key: the ale store, the brewer job, the Brewery, its cool-off, its cap count and the ale supply', () => {
+    expect(parse(without(['stores', 'ale']))).toBeNull();
+    expect(parse(without(['jobs', 'brewer']))).toBeNull();
+    expect(parse(without(['buildings', 'brewery']))).toBeNull();
+    expect(parse(without(['refusedUntil', 'brewery']))).toBeNull();
+    expect(parse(without(['atCap', 'ale']))).toBeNull();
+    expect(parse(without(['tavernSupply', 'ale']))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['NaN or Infinity (saved as null)', null],
+    ['a string', '5'],
+    ['past the limit', 1e301],
+    ['an array', [3]],
+    ['an object with a prototype key', JSON.parse('{"__proto__":{"polluted":true}}')],
+  ])('rejects an ale store that is %s', (_, ale) => {
+    expect(parse(corrupt(['stores', 'ale'], ale))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 1.5],
+    ['past a year', 9],
+    ['a string', '1'],
+  ])('rejects an ale cap count that is %s', (_, n) => {
+    expect(parse(corrupt(['atCap', 'ale'], n))).toBeNull();
+  });
+
+  it('keeps brewers within their places: one per Brewery', () => {
+    expect(parse(withBrewery(1, { brewer: 1 }))).not.toBeNull();
+    expect(parse(withBrewery(2, { brewer: 2 }))).not.toBeNull();
+    expect(parse(withBrewery(1, { brewer: 2 }))).toBeNull();
+    expect(parse(withBrewery(0, { brewer: 1 }))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 0.5],
+    ['NaN (saved as null)', null],
+    ['a string', '1'],
+    ['past the limit', 1e301],
+  ])('rejects a brewer or Brewery count that is %s', (_, n) => {
+    expect(parse(corrupt(['jobs', 'brewer'], n))).toBeNull();
+    expect(parse(corrupt(['buildings', 'brewery'], n))).toBeNull();
+  });
+
+  it.each([
+    ['text with a bidi override', 'brewery' + String.fromCodePoint(0x202e) + 'evil'],
+    ['text with a zero-width space', 'brew' + String.fromCodePoint(0x200b) + 'ery'],
+    ['an oversized key', 'b'.repeat(100_000)],
+    ['a prototype key', '__proto__'],
+    ['a constructor key', 'constructor'],
+    ['the plural', 'breweries'],
+    ['the job as a building', 'brewer'],
+  ])('rejects an unknown building key that is %s', (_, key) => {
+    const save = saved();
+    const part = save.realm.buildings as Record<string, unknown>;
+    save.realm.buildings = JSON.parse(
+      JSON.stringify(part).replace('{', `{${JSON.stringify(key)}:{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['jobs', 'brewers'],
+    ['jobs', '__proto__'],
+    ['stores', 'beer'],
+    ['stores', 'constructor'],
+    ['tavernSupply', 'beer'],
+    ['atCap', 'beer'],
+  ] as const)('rejects an unknown key %s.%s', (field, key) => {
+    const save = saved();
+    const part = save.realm[field] as Record<string, unknown>;
+    save.realm[field] = JSON.parse(
+      JSON.stringify(part).replace('{', `{"${key}":{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('writes the first-Brewery Chronicle line as plain text that loads back', () => {
+    const r = played();
+    const text = 'The first Brewery opens: brewers turn hops into ale, and the Taverns serve it.';
+    const next: Realm = {
+      ...r,
+      chronicle: [...r.chronicle, { year: r.year, kind: 'buildings' as const, text }],
+    };
+    expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
+  });
+
+  it('rejects a Chronicle line that hides text with bidi or zero-width characters', () => {
+    for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
+      const r = played();
+      const text =
+        'The first Brewery opens: brewers turn hops into ale' + String.fromCodePoint(code) + '.';
+      const line = { year: r.year, kind: 'buildings' as const, text };
+      expect(parse(serialize({ ...r, chronicle: [...r.chronicle, line] }))).not.toEqual(
+        expect.objectContaining({ chronicle: expect.arrayContaining([line]) }),
+      );
+    }
+  });
+
+  it('plays on from a load exactly as without one', () => {
+    const r = played();
+    const brewing: Realm = {
+      ...r,
+      buildings: { ...r.buildings, brewery: 1, hopFarm: 1 },
+      jobs: { ...r.jobs, brewer: 1, hopper: 2 },
+      stores: { ...r.stores, hops: 20, ale: 5 },
+    };
+    expect(advance(parse(serialize(brewing))!, 300).realm).toEqual(advance(brewing, 300).realm);
+  });
+
+  it('keeps the ale a hostile save holds to the cap once it plays', () => {
+    const over = parse(corrupt(['stores', 'ale'], 1e9));
+    expect(over).not.toBeNull();
+    expect(tick(over!, 1).stores.ale).toBe(storeCaps(over!).ale);
+  });
+
+  it('keeps a huge Brewery and brewer count from breaking the first step', () => {
+    const big = SAVE_LIMITS.count;
+    const loaded = parse(withBrewery(big, { brewer: big }))!;
+    expect(loaded).not.toBeNull();
+    const next = tick(loaded, 0.25);
+    for (const k of Object.keys(next.stores) as (keyof typeof next.stores)[])
+      expect(Number.isFinite(next.stores[k])).toBe(true);
   });
 });

@@ -35,6 +35,7 @@ const NOBODY = {
   miner: 0,
   quarryman: 0,
   hopper: 0,
+  brewer: 0,
   smith: 0,
   keeper: 0,
   builder: 0,

@@ -37,6 +37,7 @@ const NOBODY = {
   miner: 0,
   quarryman: 0,
   hopper: 0,
+  brewer: 0,
   smith: 0,
   keeper: 0,
   builder: 0,
@@ -134,7 +135,7 @@ describe('the Hop farm (§5)', () => {
     expect(r.buildings.hopFarm).toBe(1);
     const lines = r.chronicle.map((c) => c.text);
     expect(lines).toContain(
-      'The first Hop farm opens: hoppers grow hops, which the Brewery will brew.',
+      'The first Hop farm opens: hoppers grow hops, which the Brewery brews into ale.',
     );
     expect(lines).not.toContain('Built a Hop farm.');
     r = order({ ...r, stores: goods({ wood: 200 }) }, 'hopFarm', 1);
@@ -300,7 +301,8 @@ describe('a realm with Hop farms (§16 Hop balance)', () => {
       const withFarms = play(seed, 2);
       expect(without.most).toBe(0);
       expect(withFarms.r.buildings.hopFarm).toBe(2);
-      expect(withFarms.most).toBeGreaterThan(100);
+      // Hops pile up to the 30 that open the Brewery petition (§8), which `grant-affordable` grants and brews from.
+      expect(withFarms.most).toBeGreaterThanOrEqual(30);
       // The hoppers are people who would otherwise be idle, so the realm still grows as before.
       expect(population(withFarms.r)).toBeGreaterThanOrEqual(0.9 * population(without.r));
     },

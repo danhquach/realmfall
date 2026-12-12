@@ -102,6 +102,7 @@ describe('sprite set (design §15)', () => {
         'camp',
         'mill',
         'bakery',
+        'brewery',
         'mine',
         'blacksmith',
         'quarry',

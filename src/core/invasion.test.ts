@@ -621,6 +621,20 @@ describe('loot (design §22)', () => {
     expect(armyLines(after, r)[0]!.text).toMatch(/they took 10 grain, 3 wood, 1 ore, 1 hop;/);
   });
 
+  it('takes 25% of the ale too, after the hops, and says "1 ale" for one', () => {
+    const r = late({ grain: 40, flour: 0, wood: 12, ore: 4, stone: 0, hops: 8, ale: 24, gold: 0 });
+    const after = lose(r, units({ spearman: 10 }));
+    expect(after.stores.ale).toBe(18);
+    expect(after.stores.hops).toBe(6);
+    expect(armyLines(after, r)[0]!.text).toMatch(
+      /they took 10 grain, 3 wood, 1 ore, 2 hops, 6 ale;/,
+    );
+    const one = late({ grain: 40, flour: 0, wood: 12, ore: 4, stone: 0, hops: 0, ale: 4, gold: 0 });
+    const less = lose(one, units({ spearman: 10 }));
+    expect(less.stores.ale).toBe(3);
+    expect(armyLines(less, one)[0]!.text).toMatch(/they took 10 grain, 3 wood, 1 ore, 1 ale;/);
+  });
+
   it('takes 25% of the bread too, the best food', () => {
     const r = late({ grain: 40, flour: 20, bread: 8, wood: 12, ore: 4, gold: 5 });
     const after = lose(r, units({ spearman: 10 }));

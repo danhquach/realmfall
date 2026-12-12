@@ -13,11 +13,12 @@ interface StorehouseLevel {
   cost: Cost;
 }
 
-/** Gold, hops and each weapon good have the same cap as ore at every level (docs/design.md §5). */
-function arms(cap: number): Pick<Record<Resource, number>, 'gold' | 'hops' | Arms> {
+/** Gold, hops, ale and each weapon good have the same cap as ore at every level (docs/design.md §5). */
+function arms(cap: number): Pick<Record<Resource, number>, 'gold' | 'hops' | 'ale' | Arms> {
   return {
     gold: cap,
     hops: cap,
+    ale: cap,
     spears: cap,
     bows: cap,
     crossbows: cap,

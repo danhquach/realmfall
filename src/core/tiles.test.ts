@@ -19,6 +19,7 @@ describe('the People tile (§14)', () => {
       { name: 'Miners', count: 0 },
       { name: 'Quarrymen', count: 0 },
       { name: 'Hoppers', count: 0 },
+      { name: 'Brewers', count: 0 },
       { name: 'Smiths', count: 0 },
       { name: 'Tavern keepers', count: 0 },
       { name: 'Builders', count: 0 },

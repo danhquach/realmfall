@@ -46,6 +46,7 @@ const NOBODY = {
   miner: 0,
   quarryman: 0,
   hopper: 0,
+  brewer: 0,
   smith: 0,
   keeper: 0,
   builder: 0,
@@ -77,6 +78,7 @@ function village(
       ore: 0,
       stone: 0,
       hops: 0,
+      ale: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -98,6 +100,7 @@ function village(
       blacksmith: 0,
       quarry: 0,
       hopFarm: 0,
+      brewery: 0,
       tavern: 0,
       chapel: 0,
       market: 0,
@@ -172,6 +175,7 @@ describe('keepers in the sort and when people leave (§4 Jobs)', () => {
         miner: 1,
         quarryman: 0,
         hopper: 0,
+        brewer: 0,
         smith: 1,
         keeper: 2,
         woodcutter: 1,
@@ -229,14 +233,26 @@ describe('what a Tavern uses (§7)', () => {
   it('takes 0.2 flour a second from the flour left after eating', () => {
     const r = village(10, { tavern: 1 }, { flour: 50 });
     expect(r.jobs.keeper).toBe(1);
-    expect(taverns(r)).toEqual({ flour: TAVERN.flour, grain: 0, supplied: 1 });
+    expect(taverns(r)).toEqual({
+      flour: TAVERN.flour,
+      grain: 0,
+      ale: 0,
+      supplied: 1,
+      alesServed: 0,
+    });
     // People eat no flour: the Tavern's is all that leaves the store.
     expect(rates(r).flour).toBeCloseTo(-0.2, 9);
   });
 
   it('takes 0.6 grain a second when there is no flour', () => {
     const r = village(10, { tavern: 1 }, { flour: 0, grain: 100 });
-    expect(taverns(r)).toEqual({ flour: 0, grain: TAVERN.grain, supplied: 1 });
+    expect(taverns(r)).toEqual({
+      flour: 0,
+      grain: TAVERN.grain,
+      ale: 0,
+      supplied: 1,
+      alesServed: 0,
+    });
     // Moving the keeper to idle leaves everything else as it was: the difference is the Tavern's grain.
     expect(
       rates(r).grain - rates({ ...r, jobs: { ...r.jobs, keeper: 0 }, idle: r.idle + 1 }).grain,
@@ -252,14 +268,20 @@ describe('what a Tavern uses (§7)', () => {
     // A baker bakes the 0.5 flour in store within the second, so none is left for the Tavern.
     const base = village(10, { tavern: 1, bakery: 1 }, { flour: 0.5, grain: 100 });
     const r = decideTaverns({ ...base, jobs: { ...NOBODY, baker: 1, keeper: 1 }, idle: 8 });
-    expect(taverns(r)).toEqual({ flour: 0, grain: TAVERN.grain, supplied: 1 });
+    expect(taverns(r)).toEqual({
+      flour: 0,
+      grain: TAVERN.grain,
+      ale: 0,
+      supplied: 1,
+      alesServed: 0,
+    });
   });
 
   it('serves no one without a keeper or without food', () => {
     const unstaffed = { ...village(10, { tavern: 1 }, { flour: 50 }), jobs: NOBODY, idle: 10 };
     expect(taverns(unstaffed).supplied).toBe(0);
     const dry = village(10, { tavern: 1, wheatFarm: 0 }, { flour: 0, grain: 0 });
-    expect(taverns(dry)).toEqual({ flour: 0, grain: 0, supplied: 0 });
+    expect(taverns(dry)).toEqual({ flour: 0, grain: 0, ale: 0, supplied: 0, alesServed: 0 });
     expect(rates(dry).grain).toBeLessThanOrEqual(
       rates({ ...dry, buildings: { ...dry.buildings, tavern: 0 } }).grain + 1e-9,
     );
@@ -308,7 +330,7 @@ describe('what a Tavern uses (§7)', () => {
     // 2 people, 2 Taverns, 2 keepers, no flour, 2.78 grain, nothing grown: the second's grain
     // (2.78 − 1 eaten) feeds both (1.2), and every split of the second agrees.
     const r = village(2, { tavern: 2, wheatFarm: 0 }, { flour: 0, grain: 2.78 });
-    expect(r.tavernSupply).toEqual({ flour: 0, grain: 2 });
+    expect(r.tavernSupply).toEqual({ flour: 0, grain: 2, ale: 0 });
     const run = (n: number) => {
       let x = r;
       for (let i = 0; i < n; i++) x = tick(x, 1 / n);

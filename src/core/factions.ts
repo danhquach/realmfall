@@ -48,6 +48,7 @@ export const PETITION_SIDE: Partial<
 > = {
   mill: { faction: 'farmers', claims: ['builders'] },
   bakery: { faction: 'farmers', claims: ['wood'] },
+  brewery: { faction: 'farmers', claims: ['wood'] },
   tavern: { faction: 'farmers', claims: ['wood'] },
   chapel: { faction: 'faithful', claims: ['builders'] },
   mine: { faction: 'craftsmen', claims: ['builders'] },

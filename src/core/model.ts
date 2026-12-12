@@ -2,7 +2,7 @@
 /** The goods (docs/design.md §3). */
 export const CORE_GOODS = ['grain', 'flour', 'bread', 'wood', 'ore', 'stone', 'tools'] as const;
 
-/** Gold, hops and the weapon goods made by fletchers and armourers (docs/design.md §3, §21). */
+/** Gold, hops, ale and the weapon goods made by fletchers and armourers (docs/design.md §3, §21). */
 export const ARMS = [
   'spears',
   'bows',
@@ -13,7 +13,7 @@ export const ARMS = [
   'armour',
 ] as const;
 
-export const RESOURCES = [...CORE_GOODS, 'gold', 'hops', ...ARMS] as const;
+export const RESOURCES = [...CORE_GOODS, 'gold', 'hops', 'ale', ...ARMS] as const;
 
 export type Resource = (typeof RESOURCES)[number];
 
@@ -44,6 +44,7 @@ export const JOBS = [
   'miner',
   'quarryman',
   'hopper',
+  'brewer',
   'smith',
   'keeper',
   'builder',
@@ -55,7 +56,7 @@ export type Job = (typeof JOBS)[number];
 
 /**
  * Buildings and how many of each stand (docs/design.md §5): House, Wheat farm, Hop farm, Woodcutter's camp, Mill, Bakery, Mine,
- * Blacksmith, Quarry, Tavern, Chapel, Market, Well, Barracks, Fletcher and Armory.
+ * Blacksmith, Quarry, Brewery, Tavern, Chapel, Market, Well, Barracks, Fletcher and Armory.
  */
 export const BUILDINGS = [
   'house',
@@ -67,6 +68,7 @@ export const BUILDINGS = [
   'mine',
   'blacksmith',
   'quarry',
+  'brewery',
   'tavern',
   'chapel',
   'market',
@@ -326,8 +328,8 @@ export interface Realm {
   refusedUntil: Record<Construction, number>;
   /** Whole seconds each store has sat at its cap, up to a year, 0 below it (§8). */
   atCap: Record<Resource, number>;
-  /** Taverns supplied with flour and with grain for this second, decided once a second (§7); at most the Taverns with a keeper. */
-  tavernSupply: { flour: number; grain: number };
+  /** Taverns supplied with flour and with grain for this second, and the supplied Taverns that also serve ale, decided once a second (§7); at most the Taverns with a keeper. */
+  tavernSupply: { flour: number; grain: number; ale: number };
   /** Whole seconds mood has been under 50, up to a year, 0 at 50 or more; it waits while away (§8, §11). */
   lowMood: number;
   /** Each faction's demand and strike (§8). */
