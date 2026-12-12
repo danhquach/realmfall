@@ -1,6 +1,6 @@
 /** People, jobs, food and the per-second rates of every store (docs/design.md §3, §4). */
 import { ARMS, type Arms, type Job, JOBS, type Realm, type Resource, RESOURCES } from './model.ts';
-import { BAND_INFO, workSpeed } from './mood.ts';
+import { BAND_INFO, heldBand, workSpeed } from './mood.ts';
 import { addStore, storeCaps } from './stores.ts';
 import { crewFor, equip, equippedFor, strength, TOOLS } from './tools.ts';
 import { droughtPercent, sickCount } from './timed.ts';
@@ -453,12 +453,16 @@ export function sortJobs(realm: Realm, building: boolean): Realm {
     const b = bakersFor(steady, k);
     orchards = Math.min(picking(k, b), Math.max(0, people - k - b));
   }
+  // The millers, bakers and farmers are sized from the work speed of the sort's band, which falls with the mood at once and
+  // rises only once the mood is 1 point past an edge, so a mood sitting on one can't change them from one second to the next.
+  const sortBand = heldBand(realm.sortBand, realm.mood);
+  const sized = { ...realm, mood: BAND_INFO[sortBand].from };
   const miller = take(
-    millersFor(realm, people, (k, b) => Math.min(orchards, Math.max(0, people - k - b))),
+    millersFor(sized, people, (k, b) => Math.min(orchards, Math.max(0, people - k - b))),
   );
-  const baker = take(bakersFor(realm, miller));
+  const baker = take(bakersFor(sized, miller));
   const orchardist = take(orchards);
-  let farmer = take(Math.min(farmersFor(realm, miller, baker, orchardist), farmPlaces));
+  let farmer = take(Math.min(farmersFor(sized, miller, baker, orchardist), farmPlaces));
   const builder = building ? take(places(realm, 'builder')) : 0;
   const woodcutter = take(places(realm, 'woodcutter'));
   const keeper = take(places(realm, 'keeper'));
@@ -478,6 +482,7 @@ export function sortJobs(realm: Realm, building: boolean): Realm {
   farmer = Math.min(farmPlaces, farmer + take(farmPlaces - farmer));
   return {
     ...realm,
+    sortBand,
     idle: left,
     jobs: {
       farmer,

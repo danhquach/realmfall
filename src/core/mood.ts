@@ -41,6 +41,21 @@ export function bandLine(was: MoodBand, now: MoodBand): string {
   return `Mood ${verb} to ${BAND_INFO[now].name}.`;
 }
 
+/** Points past a band's edge the mood must rise before the job sort follows it up into the next band (§4 Jobs). */
+export const SORT_HOLD = 1;
+
+/**
+ * The band the job sort sizes its work from (§4): `held`, the band it used a second ago, until the mood leaves it. A
+ * mood that falls under the band's edge moves the sort down at once, so the crews are never sized for a faster
+ * speed than the real one and food is never short; a mood that rises moves it up only SORT_HOLD points past the edge,
+ * so a mood sitting on an edge can't flip the sort back and forth.
+ */
+export function heldBand(held: MoodBand, mood: number): MoodBand {
+  const above = MOOD_BANDS[MOOD_BANDS.indexOf(held) - 1];
+  const ceiling = above === undefined ? Infinity : BAND_INFO[above].from + SORT_HOLD;
+  return mood >= BAND_INFO[held].from && mood < ceiling ? held : moodBand(mood);
+}
+
 /** The work speed of `realm`'s band (§7), slowed by any strike (§8): it multiplies every job's output and builder work, farming included. */
 export function workSpeed(realm: Realm): number {
   return BAND_INFO[moodBand(realm.mood)].work * strikeFactor(realm);
