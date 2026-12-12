@@ -119,6 +119,36 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     levelled: false,
     needs: [],
   },
+  barracks: {
+    name: 'Barracks',
+    cost: { wood: 80, ore: 20 },
+    costGrowth: 1,
+    work: 60,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [{ building: 'mine', level: 1 }],
+  },
+  fletcher: {
+    name: 'Fletcher',
+    cost: { wood: 60 },
+    costGrowth: 1,
+    work: 40,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [],
+  },
+  armory: {
+    name: 'Armory',
+    cost: { wood: 80, ore: 30 },
+    costGrowth: 1,
+    work: 60,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [{ building: 'blacksmith', level: 1 }],
+  },
   storehouse: {
     name: 'Storehouse',
     cost: {},
@@ -613,6 +643,8 @@ const WORKPLACE_JOB: Partial<Record<Construction, Job>> = {
   mine: 'miner',
   blacksmith: 'smith',
   tavern: 'keeper',
+  fletcher: 'fletcher',
+  armory: 'armourer',
 };
 
 /**
@@ -622,6 +654,11 @@ const WORKPLACE_JOB: Partial<Record<Construction, Job>> = {
 export function buildingDetail(realm: Realm, c: Construction): string {
   if (c === 'house') return `Room for ${housingCap(realm)} people`;
   if (c === 'storehouse') return "Raises every store's cap";
+  // Each Barracks trains one recruit at a time (§21).
+  if (c === 'barracks') {
+    const n = realm.buildings.barracks;
+    return `${Math.min(n, realm.training.length)} of ${n} training`;
+  }
   const job = WORKPLACE_JOB[c]!;
   const n = places(realm, job);
   return `${realm.jobs[job]} of ${n} ${JOB_WORDS[job][n === 1 ? 0 : 1]}`;

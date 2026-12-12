@@ -27,7 +27,24 @@ import { SAVE_LIMITS, SAVE_VERSION, parse, parseSave, serialize } from './save.t
  */
 function played(): Realm {
   let realm = createRealm(12345);
-  realm = { ...realm, stores: { grain: 200, flour: 0, wood: 200, ore: 50, tools: 0 } };
+  realm = {
+    ...realm,
+    stores: {
+      grain: 200,
+      flour: 0,
+      wood: 200,
+      ore: 50,
+      tools: 0,
+      gold: 0,
+      spears: 0,
+      bows: 0,
+      crossbows: 0,
+      halberds: 0,
+      swords: 0,
+      shields: 0,
+      armour: 0,
+    },
+  };
   realm = order(order(realm, 'house'), 'storehouse');
   // Builders take their places at the next second: the House (20 work) and the
   // Storehouse (30) are done well within a minute.
@@ -39,9 +56,30 @@ function played(): Realm {
   // smaller village so places stay known: 2 Farms hold 6 farmers, 1 camp 2.
   realm = {
     ...realm,
-    buildings: { house: 40, farm: 2, camp: 1, mill: 0, mine: 0, blacksmith: 0, tavern: 0 },
+    buildings: {
+      house: 40,
+      farm: 2,
+      camp: 1,
+      mill: 0,
+      mine: 0,
+      blacksmith: 0,
+      tavern: 0,
+      barracks: 0,
+      fletcher: 0,
+      armory: 0,
+    },
     idle: 20,
-    jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 },
+    jobs: {
+      farmer: 0,
+      miller: 0,
+      woodcutter: 0,
+      miner: 0,
+      smith: 0,
+      keeper: 0,
+      builder: 0,
+      fletcher: 0,
+      armourer: 0,
+    },
     stores: { ...realm.stores, grain: 3000, wood: 2000, ore: 200 },
   };
   // Fed, so the first order is part-way done at save time. Each command goes to the front (§9),
@@ -137,7 +175,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(14);
+    expect(SAVE_VERSION).toBe(15);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -193,7 +231,7 @@ describe('save round trip', () => {
     expect(Object.keys(loaded.stores)).toEqual([...RESOURCES]);
   });
 
-  it.each([{ gold: 40 }, { food: 10 }, { weapons: 2 }])(
+  it.each([{ iron: 40 }, { food: 10 }, { weapons: 2 }])(
     'rejects a save with an extra store %j (§3)',
     (extra) => {
       const save = saved(played());
@@ -227,11 +265,14 @@ describe('save round trip', () => {
     const { realm } = saved(createRealm(1));
     for (const key of ['soldiers', 'rivals', 'traits', 'slots', 'offers', 'trader'])
       expect(Object.keys(realm)).not.toContain(key);
-    expect(Object.keys(realm.stores as object)).toEqual(['grain', 'flour', 'wood', 'ore', 'tools']);
+    expect(Object.keys(realm.stores as object)).toEqual([...RESOURCES]);
     expect(Object.keys(realm.buildings as object).sort()).toEqual([
+      'armory',
+      'barracks',
       'blacksmith',
       'camp',
       'farm',
+      'fletcher',
       'house',
       'mill',
       'mine',
@@ -378,7 +419,20 @@ describe('parse rejects bad saves', () => {
     [['buildings', 'house'], 2.5],
     ['buildings', { house: 3 }], // no Farm or camp
     ['buildings', { house: 3, farm: 2, mill: 0 }], // no camp
-    ['buildings', { farm: 2, camp: 1, mill: 0, mine: 0, blacksmith: 0, tavern: 0 }], // no House
+    [
+      'buildings',
+      {
+        farm: 2,
+        camp: 1,
+        mill: 0,
+        mine: 0,
+        blacksmith: 0,
+        tavern: 0,
+        barracks: 0,
+        fletcher: 0,
+        armory: 0,
+      },
+    ], // no House
     ['buildings', { house: 3, farm: 2, camp: 1, mill: 0, hut: 0 }], // a removed building
     // More workers than a workplace has places (§4): 2 Farms hold 6, 1 camp 2, no Mine.
     [['jobs', 'farmer'], 7], // 6 is the most that loads
@@ -724,7 +778,14 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
 
   it('loads miners up to 3 per Mine and smiths up to 1 per Blacksmith', () => {
     const loaded = parse(withWorks(2, 6, 3, 3))!;
-    expect(loaded.buildings).toMatchObject({ mine: 2, blacksmith: 3, tavern: 0 });
+    expect(loaded.buildings).toMatchObject({
+      mine: 2,
+      blacksmith: 3,
+      tavern: 0,
+      barracks: 0,
+      fletcher: 0,
+      armory: 0,
+    });
     expect(loaded.jobs).toMatchObject({ miner: 6, smith: 3 });
     expect(parse(serialize(loaded))).toEqual(loaded);
   });
@@ -1000,6 +1061,8 @@ describe('construction queue in a save', () => {
         smith: 0,
         keeper: 0,
         builder: SAVE_LIMITS.count,
+        fletcher: 0,
+        armourer: 0,
       },
     });
     const realm = parse(JSON.stringify(save))!;
@@ -1023,6 +1086,9 @@ describe('levels and build counts in a save', () => {
         mine: 0,
         blacksmith: 0,
         tavern: 0,
+        barracks: 0,
+        fletcher: 0,
+        armory: 0,
       }),
     )!;
     expect(loaded).not.toBeNull();
@@ -1154,7 +1220,7 @@ describe('parse against prototype pollution', () => {
     expect(Object.getPrototypeOf(loaded)).toBe(Object.prototype);
     expect(Object.getPrototypeOf(loaded.stores)).toBe(Object.prototype);
     expect(Object.keys(loaded)).not.toContain('extra');
-    expect(Object.keys(loaded.stores)).toEqual(['grain', 'flour', 'wood', 'ore', 'tools']);
+    expect(Object.keys(loaded.stores)).toEqual([...RESOURCES]);
     // A key the stores don't have, __proto__ included, rejects the whole save.
     const stores = save.replace('"stores":{', '"stores":{"__proto__":{"polluted":true},');
     expect(stores).not.toBe(save);
@@ -1257,7 +1323,21 @@ describe('a loaded realm runs', () => {
   }
 
   it('works off a starving backlog at the limit quickly', () => {
-    const fed = { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 };
+    const fed = {
+      grain: 0,
+      flour: 0,
+      wood: 0,
+      ore: 0,
+      tools: 0,
+      gold: 0,
+      spears: 0,
+      bows: 0,
+      crossbows: 0,
+      halberds: 0,
+      swords: 0,
+      shields: 0,
+      armour: 0,
+    };
     const { idle } = tickLoaded({
       stores: fed,
       idle: SAVE_LIMITS.count,
@@ -1495,7 +1575,7 @@ describe('petitions in a save (§8)', () => {
   it('accepts an at-cap count of 0 and of a whole year, and rejects a key that is not a store', () => {
     expect(parse(counted('wood', 0))!.atCap.wood).toBe(0);
     expect(parse(counted('wood', YEAR_SECONDS))!.atCap.wood).toBe(YEAR_SECONDS);
-    expect(parse(counted('gold', 1))).toBeNull();
+    expect(parse(counted('iron', 1))).toBeNull();
     const raw = serialize(petitioned()).replace(
       '"atCap":{',
       '"atCap":{"__proto__":{"polluted":true},',
@@ -1708,7 +1788,21 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
       idle: 1,
       jobs: { ...createRealm(1).jobs, farmer: 0, woodcutter: 0 },
       buildings: { ...createRealm(1).buildings, farm: 0, camp: 0, tavern: 1 },
-      stores: { grain: 300, flour: 0, wood: 0, ore: 0, tools: 0 },
+      stores: {
+        grain: 300,
+        flour: 0,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
       mood: 5,
     };
     let r = everySecond(start);
@@ -1747,5 +1841,174 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
     const save = saved();
     save.version = SAVE_VERSION - 1;
     expect(parse(JSON.stringify(save))).toBeNull();
+  });
+});
+
+describe('the army in a save (design §21)', () => {
+  /** A realm with soldiers, a recruit in training and some unpaid upkeep. */
+  function garrisoned(): Realm {
+    const r = played();
+    return {
+      ...r,
+      buildings: { ...r.buildings, barracks: 1, fletcher: 1, armory: 1 },
+      army: { spearman: 4, archer: 2, crossbowman: 0, halberdier: 1, swordsman: 0, cavalry: 1 },
+      training: [
+        { unit: 'swordsman', left: 3.25 },
+        { unit: 'archer', left: 5 },
+      ],
+      unpaid: 1.5,
+    };
+  }
+  const withArmy = (r: Realm, fields: Record<string, unknown>) => {
+    const save = saved(r);
+    Object.assign(save.realm, fields);
+    return JSON.stringify(save);
+  };
+
+  it('comes back as it went, soldiers, recruits and unpaid time too', () => {
+    const r = garrisoned();
+    expect(parse(serialize(r))).toEqual(r);
+    expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
+  });
+
+  it('is version 15: a save from before the army starts a new game', () => {
+    expect(SAVE_VERSION).toBe(15);
+    const old = saved(garrisoned());
+    old.version = 14;
+    expect(parse(JSON.stringify(old))).toBeNull();
+  });
+
+  it.each(['army', 'training', 'unpaid'])('rejects a save with no %s', (key) => {
+    expect(parse(without([key]))).toBeNull();
+  });
+
+  it.each([
+    ['a negative count', -1],
+    ['a fractional count', 2.5],
+    ['NaN (saved as null)', null],
+    ['a string count', '3'],
+    ['a count past the limit', 1e301],
+    ['a boolean', true],
+  ])('rejects an army with %s', (_, value) => {
+    expect(parse(corrupt(['army', 'spearman'], value))).toBeNull();
+  });
+
+  it('accepts a huge count within the limit', () => {
+    const loaded = parse(corrupt(['army', 'spearman'], SAVE_LIMITS.count));
+    expect(loaded?.army.spearman).toBe(SAVE_LIMITS.count);
+  });
+
+  it.each([
+    [
+      'an unknown unit',
+      {
+        spearman: 0,
+        archer: 0,
+        crossbowman: 0,
+        halberdier: 0,
+        swordsman: 0,
+        cavalry: 0,
+        wizard: 1,
+      },
+    ],
+    ['a missing unit', { spearman: 0, archer: 0, crossbowman: 0, halberdier: 0, swordsman: 0 }],
+    ['an array', []],
+    ['null', null],
+    ['a number', 7],
+  ])('rejects an army that is %s', (_, army) => {
+    expect(parse(corrupt(['army'], army))).toBeNull();
+  });
+
+  it('rejects an army with a prototype key, and never reads an inherited one', () => {
+    const raw = serialize(garrisoned()).replace(
+      '"army":{',
+      '"army":{"__proto__":{"spearman":9},"constructor":{"archer":9},',
+    );
+    expect(raw).toContain('"__proto__"');
+    expect(parse(raw)).toBeNull();
+    // A polluted prototype can't fill a missing key either.
+    const proto = Object.prototype as unknown as Record<string, unknown>;
+    proto.spearman = 5;
+    try {
+      expect(parse(without(['army', 'spearman']))).toBeNull();
+    } finally {
+      delete proto.spearman;
+    }
+  });
+
+  it('rejects a training queue of more than 10 recruits, and accepts exactly 10', () => {
+    const recruit = { unit: 'spearman', left: 5 };
+    expect(parse(corrupt(['training'], Array(11).fill(recruit)))?.training).toBeUndefined();
+    expect(parse(corrupt(['training'], Array(10).fill(recruit)))?.training).toHaveLength(10);
+    expect(parse(corrupt(['training'], Array(1e5).fill(recruit)))).toBeNull();
+  });
+
+  it.each([
+    ['not an array', {}],
+    ['a string', 'spearman'],
+    ['null', null],
+    ['an unknown unit', [{ unit: 'wizard', left: 2 }]],
+    ['a prototype unit name', [{ unit: '__proto__', left: 2 }]],
+    ['a constructor unit name', [{ unit: 'constructor', left: 2 }]],
+    ['a numeric unit', [{ unit: 0, left: 2 }]],
+    ['no unit', [{ left: 2 }]],
+    ['no time', [{ unit: 'archer' }]],
+    ['negative time', [{ unit: 'archer', left: -1 }]],
+    ['more than a full training', [{ unit: 'archer', left: 5.01 }]],
+    ['NaN time (saved as null)', [{ unit: 'archer', left: null }]],
+    ['string time', [{ unit: 'archer', left: '2' }]],
+    ['infinite time', [{ unit: 'archer', left: Infinity }]],
+    ['a recruit that is not an object', ['archer']],
+    ['a null recruit', [null]],
+  ])('rejects a training queue that is %s', (_, training) => {
+    expect(parse(corrupt(['training'], training))).toBeNull();
+  });
+
+  it("copies only a recruit's allowed fields, so a hostile key never loads", () => {
+    const raw = JSON.stringify(
+      JSON.parse(corrupt(['training'], [{ unit: 'archer', left: 2, extra: 1 }])),
+    ).replace('"extra":1', '"__proto__":{"polluted":true}');
+    const loaded = parse(raw)!;
+    expect(loaded.training).toEqual([{ unit: 'archer', left: 2 }]);
+    expect(Object.keys(loaded.training[0]!)).toEqual(['unit', 'left']);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['negative', -0.5],
+    ['two seconds, a whole desertion', 2],
+    ['past two seconds', 7],
+    ['NaN (saved as null)', null],
+    ['a string', '1'],
+  ])('rejects unpaid time that is %s', (_, unpaid) => {
+    expect(parse(corrupt(['unpaid'], unpaid))).toBeNull();
+  });
+
+  it('accepts unpaid time from 0 up to just under 2 s', () => {
+    expect(parse(corrupt(['unpaid'], 0))?.unpaid).toBe(0);
+    expect(parse(corrupt(['unpaid'], 1.75))?.unpaid).toBe(1.75);
+    expect(parse(corrupt(['unpaid'], 1.9999999999999998))?.unpaid).toBe(1.9999999999999998);
+  });
+
+  it('keeps fletchers and armourers within their places, and needs the new building keys', () => {
+    const r = garrisoned();
+    const ok = (jobs: Partial<Realm['jobs']>) =>
+      parse(withArmy(r, { jobs: { ...r.jobs, ...jobs } })) !== null;
+    expect(ok({ fletcher: 1, armourer: 2 })).toBe(true);
+    expect(ok({ fletcher: 2 })).toBe(false);
+    expect(ok({ armourer: 3 })).toBe(false);
+    expect(parse(without(['buildings', 'barracks']))).toBeNull();
+    expect(parse(without(['buildings', 'fletcher']))).toBeNull();
+    expect(parse(without(['buildings', 'armory']))).toBeNull();
+    expect(parse(without(['jobs', 'fletcher']))).toBeNull();
+    expect(parse(without(['refusedUntil', 'barracks']))).toBeNull();
+    expect(parse(corrupt(['stores', 'spears'], -1))).toBeNull();
+    expect(parse(without(['stores', 'gold']))).toBeNull();
+  });
+
+  it('plays on from a load exactly as without one', () => {
+    const r = garrisoned();
+    const loaded = parse(serialize(r))!;
+    expect(advance(loaded, 600).realm).toEqual(advance(r, 600).realm);
   });
 });

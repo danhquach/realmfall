@@ -15,6 +15,8 @@ export interface Layout {
   people: HTMLElement;
   /** The Goals tile. */
   goals: HTMLElement;
+  /** The Army tile (§21). */
+  army: HTMLElement;
   /** The build queue tile. */
   queue: HTMLElement;
   /** The Chronicle. */
@@ -35,7 +37,7 @@ type Tab = (typeof TABS)[number]['id'];
 /**
  * Builds the screen (docs/design.md §14) inside `root`: the stores bar,
  * notices, the lord's decisions (Petitions, Buildings), the village (People,
- * Goals, the build queue) and the Chronicle. CSS lays them out to fit the
+ * Goals, the Army, the build queue) and the Chronicle. CSS lays them out to fit the
  * window: a dashboard of tiles on wide screens, columns on medium ones, and on
  * a phone a tab bar under the stores bar picks the part shown, each with the
  * full height. The page itself doesn't scroll; long lists scroll inside their
@@ -64,8 +66,9 @@ export function mountLayout(root: HTMLElement): Layout {
   const buildTab = tabButtons[0]!;
   buildTab.append(badge);
 
-  // Three areas: the lord's decisions (Petitions, Buildings); the village (People, Goals and the
-  // build queue); and the Chronicle. On a wide screen each tile takes its own place (§14).
+  // Three areas: the lord's decisions (Petitions, Buildings); the village (People, Goals, the Army
+  // and the build queue); and the Chronicle. On a wide screen People and Goals scroll as one
+  // column, the Army sits over the Chronicle and the queue under the decisions and the village (§14).
   const actions = el('div', 'actions');
   const petitions = el('div', 'petitions-area');
   const buildings = el('div', 'buildings-area');
@@ -73,8 +76,11 @@ export function mountLayout(root: HTMLElement): Layout {
   const village = el('div', 'village-area');
   const people = el('div', 'people-area');
   const goals = el('div', 'goals-area');
+  const army = el('div', 'army-area');
   const queue = el('div', 'queue-area');
-  village.append(people, goals, queue);
+  const tiles = el('div', 'village-tiles');
+  tiles.append(people, goals);
+  village.append(tiles, army, queue);
   const chronicle = el('div', 'chronicle-area');
   root.append(header, notices, tabBar, actions, village, chronicle);
 
@@ -120,6 +126,7 @@ export function mountLayout(root: HTMLElement): Layout {
     buildings,
     people,
     goals,
+    army,
     queue,
     chronicle,
     setWaiting,

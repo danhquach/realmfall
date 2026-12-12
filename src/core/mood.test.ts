@@ -31,9 +31,44 @@ const untimed = (realm: Realm, seconds: number): Realm => {
 const village = (people: number, houses: number, mood: number = MOOD.start): Realm => ({
   ...createRealm(1),
   idle: people,
-  jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 },
-  buildings: { house: houses, farm: 2, camp: 1, mill: 0, mine: 0, blacksmith: 0, tavern: 0 },
-  stores: { grain: 300, flour: 0, wood: 0, ore: 0, tools: 0 },
+  jobs: {
+    farmer: 0,
+    miller: 0,
+    woodcutter: 0,
+    miner: 0,
+    smith: 0,
+    keeper: 0,
+    builder: 0,
+    fletcher: 0,
+    armourer: 0,
+  },
+  buildings: {
+    house: houses,
+    farm: 2,
+    camp: 1,
+    mill: 0,
+    mine: 0,
+    blacksmith: 0,
+    tavern: 0,
+    barracks: 0,
+    fletcher: 0,
+    armory: 0,
+  },
+  stores: {
+    grain: 300,
+    flour: 0,
+    wood: 0,
+    ore: 0,
+    tools: 0,
+    gold: 0,
+    spears: 0,
+    bows: 0,
+    crossbows: 0,
+    halberds: 0,
+    swords: 0,
+    shields: 0,
+    armour: 0,
+  },
   mood,
 });
 
@@ -115,8 +150,32 @@ describe('mood target (design §7)', () => {
     // Crowded (−10) and 130 people (−10), then hungry at a small shortfall.
     const realm: Realm = {
       ...village(120, 26),
-      jobs: { farmer: 10, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 },
-      stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
+      jobs: {
+        farmer: 10,
+        miller: 0,
+        woodcutter: 0,
+        miner: 0,
+        smith: 0,
+        keeper: 0,
+        builder: 0,
+        fletcher: 0,
+        armourer: 0,
+      },
+      stores: {
+        grain: 0,
+        flour: 0,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
     };
     const terms = moodTerms(realm);
     expect(terms.map((t) => t.reason)).toEqual(['hungry', 'crowded', 'a large realm']);
@@ -145,7 +204,21 @@ describe('mood over time (design §7)', () => {
 
   it('scales growth by the band (Joyful × 1.5, Unhappy × 0.5)', () => {
     // Held in band by the flour term (Joyful) and a large realm (Unhappy).
-    const flour = { grain: 300, flour: 150, wood: 0, ore: 0, tools: 0 };
+    const flour = {
+      grain: 300,
+      flour: 150,
+      wood: 0,
+      ore: 0,
+      tools: 0,
+      gold: 0,
+      spears: 0,
+      bows: 0,
+      crossbows: 0,
+      halberds: 0,
+      swords: 0,
+      shields: 0,
+      armour: 0,
+    };
     const joyful = { ...village(10, 20, 90), stores: flour };
     expect(population(untimed(joyful, 2.75))).toBe(11);
     const content = village(10, 20, 60);
@@ -159,7 +232,17 @@ describe('mood over time (design §7)', () => {
   it('scales every job and builder work by the work speed, farming included', () => {
     const working: Realm = {
       ...village(0, 3),
-      jobs: { farmer: 4, miller: 0, woodcutter: 2, miner: 0, smith: 0, keeper: 0, builder: 2 },
+      jobs: {
+        farmer: 4,
+        miller: 0,
+        woodcutter: 2,
+        miner: 0,
+        smith: 0,
+        keeper: 0,
+        builder: 2,
+        fletcher: 0,
+        armourer: 0,
+      },
     };
     const at = (mood: number) => ({ ...working, mood });
     // 4 farmers grow 6 grain/s at × 1; 8 people eat 4.
@@ -174,7 +257,17 @@ describe('mood over time (design §7)', () => {
   it('while Angry, sends one person away every 8 s, idle first, and stops growth', () => {
     const angry: Realm = {
       ...village(3, 20, 0),
-      jobs: { farmer: 2, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 },
+      jobs: {
+        farmer: 2,
+        miller: 0,
+        woodcutter: 0,
+        miner: 0,
+        smith: 0,
+        keeper: 0,
+        builder: 0,
+        fletcher: 0,
+        armourer: 0,
+      },
     };
     expect(population(untimed(angry, 7.75))).toBe(5);
     const later = untimed(angry, 8);
@@ -187,7 +280,21 @@ describe('mood over time (design §7)', () => {
     // Starving and Angry, so the target holds it there.
     const angry: Realm = {
       ...village(3, 20, 0),
-      stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
+      stores: {
+        grain: 0,
+        flour: 0,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
     };
     const fallen = untimed(angry, 30);
     expect(isFallen(fallen)).toBe(true);
@@ -199,7 +306,17 @@ describe('mood over time (design §7)', () => {
     // Fed by 4 farmers, so only mood could move people.
     const angry: Realm = {
       ...village(6, 20, 10),
-      jobs: { farmer: 4, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 },
+      jobs: {
+        farmer: 4,
+        miller: 0,
+        woodcutter: 0,
+        miner: 0,
+        smith: 0,
+        keeper: 0,
+        builder: 0,
+        fletcher: 0,
+        armourer: 0,
+      },
       unrest: 7,
     };
     const away = catchUp(angry, 3600);
@@ -222,7 +339,21 @@ describe('mood over time (design §7)', () => {
   it('banks nothing once Angry departures and hunger empty the realm', () => {
     const last: Realm = {
       ...village(1, 20, 0),
-      stores: { grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 },
+      stores: {
+        grain: 0,
+        flour: 0,
+        wood: 0,
+        ore: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+      },
       hunger: 3.9,
       unrest: 7.9,
     };

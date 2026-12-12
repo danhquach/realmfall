@@ -2,8 +2,17 @@ import {
   BUILD_MAX,
   CONSTRUCTION_INFO,
   CONSTRUCTIONS,
+  CORE_GOODS,
   QUEUE_MAX,
   RESOURCES,
+  TRAIN,
+  armyLine,
+  cancelTraining,
+  shownArms,
+  train,
+  trainingView,
+  unitRows,
+  UNITS,
   atMax,
   buildingDetail,
   built,
@@ -113,7 +122,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   const subtitle = el('p', 'subtitle');
   const storeList = el('dl', 'stores');
   storeList.setAttribute('aria-label', 'Stores');
-  const storeRows = RESOURCES.map((k) => {
+  const storeRows = CORE_GOODS.map((k) => {
     const amount = el('span', 'amount');
     const rate = el('span', 'rate');
     const value = el('dd');
@@ -132,7 +141,21 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   realmRow.append(title, subtitle, census, mood);
   const storesRow = el('div', 'status-row');
   storesRow.append(storeList);
-  layout.status.append(realmRow, storesRow);
+  // Gold and the weapon goods (§14, §21) sit on a third row of their own, each its amount and cap,
+  // only while they matter. The row is always there, every good laid out, and one that doesn't
+  // matter yet is only invisible, so the bar never changes height.
+  const armsList = el('dl', 'stores arms');
+  armsList.setAttribute('aria-label', 'Gold and weapons');
+  const armsRows = RESOURCES.slice(CORE_GOODS.length).map((k) => {
+    const value = el('dd');
+    const item = el('div');
+    item.append(el('dt', undefined, k), value);
+    armsList.append(item);
+    return { k, item, value };
+  });
+  const armsRow = el('div', 'status-row');
+  armsRow.append(armsList);
+  layout.status.append(realmRow, storesRow, armsRow);
 
   // The tiles (§14): Petitions and Buildings are the lord's decisions; People and the build queue
   // show the village at work, which needs no answer.
@@ -206,6 +229,42 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     return { li, label, progress, cancel };
   });
 
+  // The Army (§14, §21): a row per unit type, always the same six, then the training list, one
+  // row per queue place made once so a focused Cancel keeps focus.
+  const armyPanel = panel('Army');
+  const armyText = el('p', 'army-line');
+  const unitList = el('ul', 'rows units');
+  unitList.setAttribute('role', 'list');
+  const unitUi = UNITS.map((unit) => {
+    const label = el('span', 'label');
+    const detail = el('span', 'detail');
+    const info = el('span', 'info');
+    info.append(label, detail);
+    const btn = button('Train', () => act((r) => train(r, unit)));
+    btn.classList.add('order');
+    const li = el('li');
+    li.append(info, btn);
+    unitList.append(li);
+    return { label, detail, btn };
+  });
+  const trainStatus = el('p', 'note');
+  // Focus lands here when the recruit whose Cancel had it leaves the list.
+  trainStatus.tabIndex = -1;
+  const trainList = el('ul', 'rows training');
+  trainList.setAttribute('role', 'list');
+  const recruitUi = Array.from({ length: TRAIN.queueMax }, (_, i) => {
+    const label = el('span', 'label');
+    const cancel = button('Cancel', () => act((r) => cancelTraining(r, i)));
+    const li = el('li');
+    li.append(label, cancel);
+    li.hidden = true;
+    trainList.append(li);
+    return { li, label, cancel };
+  });
+  withStatus(armyPanel, trainStatus);
+  armyPanel.append(armyText, unitList, trainList);
+  layout.army.append(armyPanel);
+
   // Open petitions, highest backers first (§8, §14): a card each. One card per building that can
   // be petitioned for, made once and reused, so a focused Grant or Refuse button keeps focus; a
   // card answers for the petition it shows.
@@ -276,6 +335,12 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
       rate.classList.toggle('negative', shown < 0);
     }
 
+    const shown = new Set(shownArms(realm));
+    for (const { k, item, value } of armsRows) {
+      item.style.visibility = shown.has(k) ? 'visible' : 'hidden';
+      setText(value, `${Math.floor(realm.stores[k])}/${caps[k]}`);
+    }
+
     const pad = (n: number) => String(n).padStart(4);
     setText(
       census,
@@ -287,6 +352,33 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     jobRows(realm).forEach(({ count }, i) => setText(jobItems[i]!, String(count).padStart(4)));
     setText(toolsText, toolsLine(realm));
     fullText(toolsText);
+
+    setText(armyText, armyLine(realm));
+    fullText(armyText);
+    unitRows(realm).forEach(({ name, count, stock, block }, i) => {
+      const { label, detail, btn } = unitUi[i]!;
+      setText(label, `${name}  ${count}`);
+      setText(detail, stock);
+      fullText(detail);
+      setText(btn, block ?? 'Train');
+      // Cut short on screen, its full text a tooltip (§14).
+      fullText(btn);
+      setLabel(btn, `${name}: ${btn.textContent}`);
+      setEnabled(btn, block === null);
+    });
+    const recruits = trainingView(realm);
+    setText(trainStatus, `${recruits.length} / ${TRAIN.queueMax} training`);
+    recruitUi.forEach(({ li, label, cancel }, i) => {
+      const r = recruits[i];
+      if (!r) keepFocus(li, trainStatus);
+      li.hidden = !r;
+      if (!r) return;
+      setText(
+        label,
+        `${r.name}: ${r.secondsLeft === null ? 'waits for a free Barracks' : `${r.secondsLeft} s left`}`,
+      );
+      setLabel(cancel, `Cancel ${r.name}`);
+    });
 
     const asked = petitionView(realm);
     layout.setWaiting(asked.length);

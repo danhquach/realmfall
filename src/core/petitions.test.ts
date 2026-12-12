@@ -26,7 +26,17 @@ import {
   type Realm,
 } from './realm.ts';
 
-const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 };
+const NOBODY = {
+  farmer: 0,
+  miller: 0,
+  woodcutter: 0,
+  miner: 0,
+  smith: 0,
+  keeper: 0,
+  builder: 0,
+  fletcher: 0,
+  armourer: 0,
+};
 const WOOD_CAP = STOREHOUSE[0]!.caps.wood;
 const storeCapsOf = (r: Realm) => STOREHOUSE[r.storehouse]!.caps;
 
@@ -133,7 +143,18 @@ describe('when a petition opens (§8)', () => {
   it('opens through tick() once wood has sat at its cap for a year', () => {
     // A full queue of unaffordable sites keeps people from planning, so no wood is spent.
     const steady = town({
-      buildings: { house: 10, farm: 2, camp: 1, mill: 1, mine: 0, blacksmith: 0, tavern: 0 },
+      buildings: {
+        house: 10,
+        farm: 2,
+        camp: 1,
+        mill: 1,
+        mine: 0,
+        blacksmith: 0,
+        tavern: 0,
+        barracks: 0,
+        fletcher: 0,
+        armory: 0,
+      },
     });
     let r = { ...steady, stores: { ...steady.stores, wood: WOOD_CAP }, queue: stuck(steady) };
     r = { ...r, time: 100, year: 13 };
@@ -265,7 +286,17 @@ describe('the petition as shown (§8)', () => {
     // No people left: no share, never NaN.
     const empty = {
       idle: 0,
-      jobs: { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 },
+      jobs: {
+        farmer: 0,
+        miller: 0,
+        woodcutter: 0,
+        miner: 0,
+        smith: 0,
+        keeper: 0,
+        builder: 0,
+        fletcher: 0,
+        armourer: 0,
+      },
     };
     expect(share(3, empty)).toBe(0);
   });
@@ -385,7 +416,21 @@ describe('the lord answers (§8)', () => {
 describe('where a granted petition goes in the queue (§6)', () => {
   const rich = (): Realm => ({
     ...capped({ petitions: [asked(3)] }),
-    stores: { grain: 100, flour: 0, wood: WOOD_CAP, ore: 0, tools: 0 },
+    stores: {
+      grain: 100,
+      flour: 0,
+      wood: WOOD_CAP,
+      ore: 0,
+      tools: 0,
+      gold: 0,
+      spears: 0,
+      bows: 0,
+      crossbows: 0,
+      halberds: 0,
+      swords: 0,
+      shields: 0,
+      armour: 0,
+    },
   });
   const site = (r: Realm, building: 'house' | 'farm' | 'camp', by: 'command' | 'people') => ({
     ...order(r, building).queue.at(-1)!,

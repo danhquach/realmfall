@@ -1,5 +1,5 @@
 /** Stores, their caps and the Storehouse levels that set them (docs/design.md §3, §5). */
-import { type Cost, type Realm, type Resource, RESOURCES } from './model.ts';
+import { type Arms, type Cost, type Realm, type Resource, RESOURCES } from './model.ts';
 
 /** Store `k` after adding `amount`, stopped at its cap but never lowering a store already over it. */
 export function addStore(realm: Realm, k: Resource, amount: number): number {
@@ -13,22 +13,36 @@ interface StorehouseLevel {
   cost: Cost;
 }
 
+/** Gold and each weapon good have the same cap as ore at every level (docs/design.md §5). */
+function arms(cap: number): Pick<Record<Resource, number>, 'gold' | Arms> {
+  return {
+    gold: cap,
+    spears: cap,
+    bows: cap,
+    crossbows: cap,
+    halberds: cap,
+    swords: cap,
+    shields: cap,
+    armour: cap,
+  };
+}
+
 /** Storehouse levels 0–3 (docs/design.md §5). */
 export const STOREHOUSE: readonly StorehouseLevel[] = [
   {
-    caps: { grain: 300, flour: 150, wood: 200, ore: 100, tools: 30 },
+    caps: { grain: 300, flour: 150, wood: 200, ore: 100, tools: 30, ...arms(100) },
     cost: {},
   },
   {
-    caps: { grain: 800, flour: 400, wood: 500, ore: 250, tools: 75 },
+    caps: { grain: 800, flour: 400, wood: 500, ore: 250, tools: 75, ...arms(250) },
     cost: { wood: 120 },
   },
   {
-    caps: { grain: 2000, flour: 1000, wood: 1500, ore: 600, tools: 180 },
+    caps: { grain: 2000, flour: 1000, wood: 1500, ore: 600, tools: 180, ...arms(600) },
     cost: { wood: 360, ore: 40 },
   },
   {
-    caps: { grain: 5000, flour: 2500, wood: 4000, ore: 1500, tools: 450 },
+    caps: { grain: 5000, flour: 2500, wood: 4000, ore: 1500, tools: 450, ...arms(1500) },
     cost: { wood: 1080, ore: 120 },
   },
 ];

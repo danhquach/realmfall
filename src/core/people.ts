@@ -1,8 +1,9 @@
 /** People, jobs, food and the per-second rates of every store (docs/design.md §3, §4). */
-import { type Job, JOBS, type Realm, type Resource } from './model.ts';
+import { ARMS, type Arms, type Job, JOBS, type Realm, type Resource, RESOURCES } from './model.ts';
 import { workSpeed } from './mood.ts';
-import { storeCaps } from './stores.ts';
+import { addStore, storeCaps } from './stores.ts';
 import { crewFor, equip, strength, TOOLS } from './tools.ts';
+import { leavingUnit, MAKES, RECIPES, UNIT_INFO } from './units.ts';
 
 /** Per-second values from docs/design.md §3. Starting points for balancing. */
 export const RATES = {
@@ -32,8 +33,24 @@ export function workers(realm: Realm): number {
   return JOBS.reduce((sum, job) => sum + realm.jobs[job], 0);
 }
 
-export function population(realm: Realm): number {
+/** Everyone but soldiers and recruits: the people the job sort places (§4). */
+export function civilians(realm: Realm): number {
   return realm.idle + workers(realm);
+}
+
+/** Soldiers standing, of every unit type (§21). */
+export function soldiers(realm: Realm): number {
+  return Object.values(realm.army).reduce((sum, n) => sum + n, 0);
+}
+
+/** Recruits in training (§21). */
+export function recruits(realm: Realm): number {
+  return realm.training.length;
+}
+
+/** Everyone in the realm: civilians, soldiers and recruits (§4). */
+export function population(realm: Realm): number {
+  return civilians(realm) + soldiers(realm) + recruits(realm);
 }
 
 /** Worker places per workplace (§5), and the builder places of §4. */
@@ -44,6 +61,8 @@ export const PLACES = {
   mine: 3,
   blacksmith: 1,
   tavern: 1,
+  fletcher: 1,
+  armory: 2,
   buildersBase: 2,
   /** One more builder place per this many people. */
   buildersPer: 10,
@@ -82,6 +101,10 @@ export function places(realm: Realm, job: Job): number {
       return realm.buildings.blacksmith * PLACES.blacksmith;
     case 'keeper':
       return realm.buildings.tavern * PLACES.tavern;
+    case 'fletcher':
+      return realm.buildings.fletcher * PLACES.fletcher;
+    case 'armourer':
+      return realm.buildings.armory * PLACES.armory;
     case 'builder':
       return PLACES.buildersBase + Math.floor(population(realm) / PLACES.buildersPer);
   }
@@ -220,12 +243,13 @@ export function farmersNeeded(realm: Realm): number {
  * 2. farmers, enough for 1.1 × the grain needed (eaten and ground), up to the farm places;
  * 3. builders, every builder place, while `building` (a site can be worked);
  * 4. woodcutters, every camp place; 5. Tavern keepers, every Tavern place, then smiths, every
- *    smithy place, then miners, every mine place;
+ *    smithy place, then miners, every mine place, then fletchers and armourers, every place;
  * 6. farmers again, any farm places still empty; 7. the rest idle.
  * The same realm always gives the same assignment.
  */
 export function sortJobs(realm: Realm, building: boolean): Realm {
-  const people = population(realm);
+  // Soldiers and recruits keep out of the jobs (§4, §21): only civilians are sorted.
+  const people = civilians(realm);
   let left = people;
   const take = (n: number) => {
     const got = Math.max(0, Math.min(left, n));
@@ -250,11 +274,13 @@ export function sortJobs(realm: Realm, building: boolean): Realm {
   const keeper = take(places(realm, 'keeper'));
   const smith = take(places(realm, 'smith'));
   const miner = take(places(realm, 'miner'));
+  const fletcher = take(places(realm, 'fletcher'));
+  const armourer = take(places(realm, 'armourer'));
   farmer = Math.min(farmPlaces, farmer + take(farmPlaces - farmer));
   return {
     ...realm,
     idle: left,
-    jobs: { farmer, miller, woodcutter, miner, smith, keeper, builder },
+    jobs: { farmer, miller, woodcutter, miner, smith, keeper, builder, fletcher, armourer },
   };
 }
 
@@ -267,6 +293,8 @@ export const JOB_WORDS: Record<Job, [string, string]> = {
   smith: ['smith', 'smiths'],
   keeper: ['Tavern keeper', 'Tavern keepers'],
   builder: ['builder', 'builders'],
+  fletcher: ['fletcher', 'fletchers'],
+  armourer: ['armourer', 'armourers'],
 };
 
 /** The People line (§4): who does what, "6 farmers, 2 woodcutters, 2 idle"; jobs no one has are left out. */
@@ -283,15 +311,15 @@ export function peopleLine(realm: Realm): string {
  * each row keeps its place as people change jobs.
  */
 export function jobRows(realm: Realm): { name: string; count: number }[] {
-  return JOB_ROW_NAMES.map((name, i) => ({
-    name,
-    count: i < JOBS.length ? realm.jobs[JOBS[i]!] : realm.idle,
-  }));
+  const counts = [...JOBS.map((j) => realm.jobs[j]), soldiers(realm), recruits(realm), realm.idle];
+  return JOB_ROW_NAMES.map((name, i) => ({ name, count: counts[i]! }));
 }
 
-/** The People tile's row names, in jobRows() order: "Farmers" … "Tavern keepers", "Builders", "Idle". */
+/** The People tile's row names, in jobRows() order: "Farmers" … "Armourers", "Soldiers", "Recruits", "Idle". */
 export const JOB_ROW_NAMES: readonly string[] = [
   ...JOBS.map((j) => JOB_WORDS[j][1].charAt(0).toUpperCase() + JOB_WORDS[j][1].slice(1)),
+  'Soldiers',
+  'Recruits',
   'Idle',
 ];
 
@@ -397,6 +425,15 @@ export function shortfall(realm: Realm): number {
   return needed > made ? (needed - made) / needed : 0;
 }
 
+/** Ore and wood per second that exist over a step of `dt` seconds: the store plus what is dug and cut (§5). */
+function existing(realm: Realm, dt: number): { ore: number; wood: number } {
+  const fed = (1 - shortfall(realm)) * workSpeed(realm);
+  return {
+    ore: realm.stores.ore / secs(dt) + power(realm, 'miner') * RATES.minerOre * fed,
+    wood: realm.stores.wood / secs(dt) + power(realm, 'woodcutter') * RATES.woodcutterWood * fed,
+  };
+}
+
 /**
  * Tools per second the smiths make over a step of `dt` seconds (§3, §5): one per 5 s each,
  * 50% faster with a tool, × (1 − s) while starving and the mood work speed. They can't use more
@@ -405,22 +442,77 @@ export function shortfall(realm: Realm): number {
  */
 export function smithing(realm: Realm, dt = 1): number {
   const fed = (1 - shortfall(realm)) * workSpeed(realm);
-  const ore = realm.stores.ore / secs(dt) + power(realm, 'miner') * RATES.minerOre * fed;
-  const wood =
-    realm.stores.wood / secs(dt) + power(realm, 'woodcutter') * RATES.woodcutterWood * fed;
+  const { ore, wood } = existing(realm, dt);
   const wear = toolsInUse(realm) / TOOLS.wearSeconds;
   const room = Math.max(0, (storeCaps(realm).tools - realm.stores.tools) / secs(dt)) + wear;
   const made = (power(realm, 'smith') / TOOLS.smithSeconds) * fed;
   return Math.max(0, Math.min(made, ore / TOOLS.smithOre, wood / TOOLS.smithWood, room));
 }
 
+/** What the fletchers and armourers make per second, and the wood and ore they use (§21 Making). */
+export interface Made {
+  goods: Record<Arms, number>;
+  wood: number;
+  ore: number;
+}
+
 /**
- * Net change per second of every store over a step of `dt` seconds (§3, §4, §5):
+ * What fletchers and armourers make per second over a step of `dt` seconds (§21 Making), after the
+ * smiths took `smithed` tools' worth of ore and wood. At each step all the makers of a building work
+ * on the one good of theirs with the smallest stock (a tie goes to the first in the table), skipping
+ * a good whose store is full or whose inputs are out. Like the smith they use only ore and wood that
+ * exist (the store plus what is dug and cut that second, less the smiths' share, then the
+ * fletchers' for the armourers) and stop at the cap, so no store goes below 0 or loses goods.
+ */
+export function making(realm: Realm, dt = 1, smithed = smithing(realm, dt)): Made {
+  const fed = (1 - shortfall(realm)) * workSpeed(realm);
+  const have = existing(realm, dt);
+  let wood = have.wood - smithed * TOOLS.smithWood;
+  let ore = have.ore - smithed * TOOLS.smithOre;
+  const caps = storeCaps(realm);
+  const goods = Object.fromEntries(ARMS.map((g) => [g, 0])) as Record<Arms, number>;
+  let usedWood = 0;
+  let usedOre = 0;
+  for (const job of ['fletcher', 'armourer'] as const) {
+    const crew = power(realm, job);
+    if (!(crew > 0)) continue;
+    // The open good with the smallest stock: the first of a tie wins.
+    let pick: Arms | null = null;
+    for (const g of MAKES[job] as readonly Arms[]) {
+      const r = RECIPES[g];
+      const open =
+        realm.stores[g] < caps[g] && (r.wood === 0 || wood > 0) && (r.ore === 0 || ore > 0);
+      if (open && (pick === null || realm.stores[g] < realm.stores[pick])) pick = g;
+    }
+    if (pick === null) continue;
+    const r = RECIPES[pick];
+    const room = (caps[pick] - realm.stores[pick]) / secs(dt);
+    const rate = Math.max(
+      0,
+      Math.min(
+        (crew / r.seconds) * fed,
+        r.wood > 0 ? wood / r.wood : Infinity,
+        r.ore > 0 ? ore / r.ore : Infinity,
+        room,
+      ),
+    );
+    goods[pick] += rate;
+    wood -= rate * r.wood;
+    ore -= rate * r.ore;
+    usedWood += rate * r.wood;
+    usedOre += rate * r.ore;
+  }
+  return { goods, wood: usedWood, ore: usedOre };
+}
+
+/**
+ * Net change per second of every store over a step of `dt` seconds (§3, §4, §5, §21):
  * people eat flour first, then grain; every job works at the mood work speed
  * (§7), 50% faster with a tool; wood, ore, tools and the millers' grinding also
  * shrink by (1 − s) while starving, farming does not. Millers turn grain into
- * flour grain for grain; smiths turn 1 ore and 1 wood into a tool; tools in use wear. The
- * Taverns at work take their flour or grain after the people have eaten (§7).
+ * flour grain for grain; smiths turn 1 ore and 1 wood into a tool; fletchers and armourers
+ * make weapons from wood and ore (making()); tools in use wear. The
+ * Taverns at work take their flour or grain after the people have eaten (§7). Gold has no income yet (§21).
  */
 export function rates(realm: Realm, dt = 1): Record<Resource, number> {
   const work = workSpeed(realm);
@@ -429,32 +521,72 @@ export function rates(realm: Realm, dt = 1): Record<Resource, number> {
   const eaten = eatenWith(realm, dt, ground);
   const tavern = taverns(realm);
   const smithed = smithing(realm, dt);
+  const made = making(realm, dt, smithed);
   return {
     grain: farmed(realm) - eaten.grain - ground - tavern.grain,
     flour: ground - eaten.flour - tavern.flour,
-    wood: power(realm, 'woodcutter') * RATES.woodcutterWood * fed - smithed * TOOLS.smithWood,
-    ore: power(realm, 'miner') * RATES.minerOre * fed - smithed * TOOLS.smithOre,
+    wood:
+      power(realm, 'woodcutter') * RATES.woodcutterWood * fed -
+      smithed * TOOLS.smithWood -
+      made.wood,
+    ore: power(realm, 'miner') * RATES.minerOre * fed - smithed * TOOLS.smithOre - made.ore,
     tools: smithed - toolsInUse(realm) / TOOLS.wearSeconds,
+    gold: 0,
+    ...made.goods,
   };
 }
 
+/** Jobs that leave before the soldiers do (§4 Who leaves first), in that order. */
+const LEAVE_BEFORE_SOLDIERS = [
+  'fletcher',
+  'armourer',
+  'miner',
+  'smith',
+  'keeper',
+  'woodcutter',
+  'builder',
+  'miller',
+] as const satisfies readonly Job[];
+
 /**
- * Removes one person who leaves (§4 Starvation): idle people first, then
- * miners, smiths, Tavern keepers, woodcutters, builders, millers and farmers, so farmers stay longest.
+ * Takes one civilian for a recruit (§21): an idle person, or else one from the job that leaves
+ * first (§4). Null when no civilian is left.
+ */
+export function takeCivilian(realm: Realm): Realm | null {
+  if (realm.idle > 0) return { ...realm, idle: realm.idle - 1 };
+  const job = [...LEAVE_BEFORE_SOLDIERS, 'farmer' as const].find((j) => realm.jobs[j] > 0);
+  return job ? { ...realm, jobs: { ...realm.jobs, [job]: realm.jobs[job] - 1 } } : null;
+}
+
+/**
+ * Removes recruit `index` from the training queue and puts the weapons ordered for it back in the
+ * store, up to the caps (§21). The person is not placed: the caller sends them idle or away.
+ */
+export function dropRecruit(realm: Realm, index: number): Realm {
+  const recruit = realm.training[index];
+  if (!recruit) return realm;
+  const stores = { ...realm.stores };
+  const needs = UNIT_INFO[recruit.unit].needs;
+  for (const k of RESOURCES) if (needs[k]) stores[k] = addStore(realm, k, needs[k]);
+  return { ...realm, stores, training: realm.training.filter((_, i) => i !== index) };
+}
+
+/**
+ * Removes one person who leaves (§4 Starvation): idle people first, then recruits (the newest first,
+ * their weapons back in the store), fletchers, armourers, miners, smiths, Tavern keepers,
+ * woodcutters, builders, millers, soldiers (the type a desertion would pick, §21) and farmers, so
+ * farmers stay longest.
  */
 export function loseOne(realm: Realm): Realm {
   if (realm.idle > 0) return { ...realm, idle: realm.idle - 1 };
-  for (const job of [
-    'miner',
-    'smith',
-    'keeper',
-    'woodcutter',
-    'builder',
-    'miller',
-    'farmer',
-  ] as const) {
+  if (realm.training.length > 0) return dropRecruit(realm, realm.training.length - 1);
+  for (const job of LEAVE_BEFORE_SOLDIERS) {
     if (realm.jobs[job] > 0)
       return { ...realm, jobs: { ...realm.jobs, [job]: realm.jobs[job] - 1 } };
   }
+  const unit = leavingUnit(realm.army);
+  if (unit) return { ...realm, army: { ...realm.army, [unit]: realm.army[unit] - 1 } };
+  if (realm.jobs.farmer > 0)
+    return { ...realm, jobs: { ...realm.jobs, farmer: realm.jobs.farmer - 1 } };
   return realm;
 }

@@ -37,7 +37,17 @@ import {
 } from './realm.ts';
 import { advance } from './loop.ts';
 
-const NOBODY = { farmer: 0, miller: 0, woodcutter: 0, miner: 0, smith: 0, keeper: 0, builder: 0 };
+const NOBODY = {
+  farmer: 0,
+  miller: 0,
+  woodcutter: 0,
+  miner: 0,
+  smith: 0,
+  keeper: 0,
+  builder: 0,
+  fletcher: 0,
+  armourer: 0,
+};
 
 /**
  * A village of `people` with the given buildings and stores, sorted into places: 8 Farms, a
@@ -55,7 +65,22 @@ function village(
     idle: people,
     jobs: NOBODY,
     mood: 60,
-    stores: { grain: 100, flour: 0, wood: 0, ore: 0, tools: 0, ...stores },
+    stores: {
+      grain: 100,
+      flour: 0,
+      wood: 0,
+      ore: 0,
+      tools: 0,
+      gold: 0,
+      spears: 0,
+      bows: 0,
+      crossbows: 0,
+      halberds: 0,
+      swords: 0,
+      shields: 0,
+      armour: 0,
+      ...stores,
+    },
     buildings: {
       house: Math.floor(people / 5),
       farm: 8,
@@ -64,6 +89,9 @@ function village(
       mine: 0,
       blacksmith: 0,
       tavern: 0,
+      barracks: 0,
+      fletcher: 0,
+      armory: 0,
       ...built,
     },
     ...fields,
