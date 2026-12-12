@@ -46,6 +46,7 @@ describe('storeBoxes: a box for every good (§14)', () => {
       'bread',
       'wood',
       'ore',
+      'stone',
       'tools',
     ]);
     const realm = createRealm(1);

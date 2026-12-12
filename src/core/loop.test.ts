@@ -124,6 +124,7 @@ function busy(seed: number): Realm {
     baker: 0,
     woodcutter: 0,
     miner: 0,
+    quarryman: 0,
     smith: 0,
     keeper: 0,
     builder: 0,
@@ -136,6 +137,7 @@ function busy(seed: number): Realm {
     bread: 0,
     wood: 190,
     ore: 20,
+    stone: 0,
     tools: 0,
     gold: 0,
     spears: 0,
@@ -154,6 +156,7 @@ function busy(seed: number): Realm {
     bakery: 0,
     mine: 0,
     blacksmith: 0,
+    quarry: 0,
     tavern: 0,
     chapel: 0,
     market: 0,
@@ -420,6 +423,7 @@ describe('awaySummary', () => {
         bread: 0,
         wood: 250.6,
         ore: 25.4,
+        stone: 0,
         tools: 0,
         gold: 0,
         spears: 0,
@@ -433,7 +437,7 @@ describe('awaySummary', () => {
       idle: before.idle + 2,
     };
     expect(awaySummary(after, before, 2 * 3600 + 5 * 60 + 59).chronicle.at(-1)!.text).toBe(
-      'Away 2h 5m: grain -50, flour +0, bread +0, wood +61, ore +5, tools +0; people 10 to 12; 0 events.',
+      'Away 2h 5m: grain -50, flour +0, bread +0, wood +61, ore +5, stone +0, tools +0; people 10 to 12; 0 events.',
     );
   });
 
@@ -509,6 +513,7 @@ describe('awaySummary', () => {
         bread: 0,
         wood: 0,
         ore: 0,
+        stone: 0,
         tools: 0,
         gold: 0,
         spears: 0,

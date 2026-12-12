@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_CATCHUP, STEP, advance, catchUp, play } from './loop.ts';
 import {
+  canAfford,
   CONSTRUCTIONS,
   PETITIONABLE,
   UNITS,
@@ -599,6 +600,13 @@ describe('loot (design §22)', () => {
     );
   });
 
+  it('takes 25% of the stone too, after the ore', () => {
+    const r = late({ grain: 40, flour: 0, wood: 12, ore: 4, stone: 24, gold: 0 });
+    const after = lose(r, units({ spearman: 10 }));
+    expect(after.stores.stone).toBe(18);
+    expect(armyLines(after, r)[0]!.text).toMatch(/they took 10 grain, 3 wood, 1 ore, 6 stone;/);
+  });
+
   it('takes 25% of the bread too, the best food', () => {
     const r = late({ grain: 40, flour: 20, bread: 8, wood: 12, ore: 4, gold: 5 });
     const after = lose(r, units({ spearman: 10 }));
@@ -863,13 +871,17 @@ describe('away (design §11, §22)', () => {
 
 describe('the Wall (design §5, §22)', () => {
   const ready = (wall = 0): Realm =>
-    built(late({ wood: 5000, ore: 5000 }, { wall, storehouse: 3 }), { barracks: 1, mine: 1 });
+    built(late({ wood: 5000, ore: 5000, stone: 5000 }, { wall, storehouse: 3 }), {
+      barracks: 1,
+      mine: 1,
+      quarry: 1,
+    });
 
-  it('costs 100 × 2^(n−1) wood and 30 × 2^(n−1) ore, with 50 × 2^(n−1) work, to level 5', () => {
+  it('costs 50 × 2^(n−1) wood and 30 × 2^(n−1) stone, with 50 × 2^(n−1) work, to level 5', () => {
     for (let n = 1; n <= WALL.max; n++) {
       expect(orderCost(ready(n - 1), 'wall')).toEqual({
-        wood: 100 * 2 ** (n - 1),
-        ore: 30 * 2 ** (n - 1),
+        wood: 50 * 2 ** (n - 1),
+        stone: 30 * 2 ** (n - 1),
       });
       expect(orderWork(ready(n - 1), 'wall')).toBe(50 * 2 ** (n - 1));
     }
@@ -877,11 +889,26 @@ describe('the Wall (design §5, §22)', () => {
     expect(WALL.max).toBe(5);
   });
 
-  it('needs a Barracks', () => {
+  it('needs a Barracks and a Quarry', () => {
     const r = built(ready(), { barracks: 0 });
     expect(unmetNeeds(r, 'wall')).toEqual([{ building: 'barracks', level: 1 }]);
     expect(orderBlock(r, 'wall')).toBe('Needs: Barracks');
+    const dry = built(ready(), { quarry: 0 });
+    expect(unmetNeeds(dry, 'wall')).toEqual([{ building: 'quarry', level: 1 }]);
+    expect(orderBlock(dry, 'wall')).toBe('Needs: Quarry');
     expect(orderBlock(ready(), 'wall')).toBeNull();
+  });
+
+  it('is paid in stone, not ore: ore and the other stores are left alone', () => {
+    const r = ready();
+    const after = order(r, 'wall');
+    const started = construct(after, 1000);
+    expect(started.stores.stone).toBe(5000 - 30);
+    expect(started.stores.ore).toBe(5000);
+    // Without the stone the Wall's site waits, whatever ore and wood the realm holds.
+    const bare: Realm = { ...r, stores: { ...r.stores, stone: 29 } };
+    expect(canAfford(bare, orderCost(bare, 'wall'))).toBe(false);
+    expect(canAfford(r, orderCost(r, 'wall'))).toBe(true);
   });
 
   it('is built level by level by command, and written to the Chronicle', () => {
@@ -894,8 +921,8 @@ describe('the Wall (design §5, §22)', () => {
       kind: 'buildings',
       text: 'Raised the Wall to level 1.',
     });
-    expect(r.stores.wood).toBe(5000 - 100);
-    expect(r.stores.ore).toBe(5000 - 30);
+    expect(r.stores.wood).toBe(5000 - 50);
+    expect(r.stores.stone).toBe(5000 - 30);
     r = construct(order(r, 'wall'), 1000);
     expect(r.wall).toBe(2);
     expect(buildingDetail(r, 'wall')).toBe('+40% defence');
@@ -919,14 +946,14 @@ describe('the Wall (design §5, §22)', () => {
   });
 
   it('matches the cost table in the design doc', () => {
-    const row = design.split('\n').find((l) => l.startsWith('| Cost | 100 wood, 30 ore'))!;
+    const row = design.split('\n').find((l) => l.startsWith('| Cost | 50 wood, 30 stone'))!;
     const cells = row
       .split('|')
       .map((c) => c.trim())
       .slice(2, -1);
     const levels = Array.from({ length: WALL.max }, (_, i) => {
       const c = orderCost(ready(i), 'wall');
-      return `${c.wood!.toLocaleString('en-US')} wood, ${c.ore} ore`;
+      return `${c.wood!.toLocaleString('en-US')} wood, ${c.stone} stone`;
     });
     expect(cells).toEqual(levels);
   });
@@ -1105,8 +1132,19 @@ describe('the defend policy (design §18)', () => {
   });
 
   it('raises the Wall a level at a time when it is paid for', () => {
-    const r = decide(built(ready(), { barracks: 1 }), 'defend');
+    const r = decide(built(ready({}, { stone: 200 }), { barracks: 1, quarry: 1 }), 'defend');
     expect(r.queue.filter((o) => o.building === 'wall')).toHaveLength(1);
     expect(decide(r, 'defend').queue.filter((o) => o.building === 'wall')).toHaveLength(1);
+  });
+
+  it('orders a Quarry once the Barracks stands, and the Wall only once stone is in store', () => {
+    const none = decide(ready(), 'defend');
+    expect(none.queue.map((o) => o.building)).not.toContain('quarry');
+    const r = decide(built(ready(), { barracks: 1 }), 'defend');
+    expect(r.queue.map((o) => o.building)).toContain('quarry');
+    // No Quarry yet, so no Wall.
+    expect(r.queue.map((o) => o.building)).not.toContain('wall');
+    const stocked = decide(built(ready({}, { stone: 200 }), { barracks: 1, quarry: 1 }), 'defend');
+    expect(stocked.queue.map((o) => o.building)).toContain('wall');
   });
 });
