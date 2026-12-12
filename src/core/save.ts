@@ -24,6 +24,7 @@ import {
   type TimedEffect,
   DISASTER,
   MOOD,
+  MOOD_BANDS,
   PETITION,
   PETITIONABLE,
   QUEUE_MAX,
@@ -51,7 +52,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 30;
+export const SAVE_VERSION = 31;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -438,6 +439,7 @@ function realm(v: unknown): Realm {
     mood: num(own(o, 'mood'), MOOD.min, MOOD.max),
     // Play never banks a whole departure: each 8 s sends one person away (§7).
     unrest: num(own(o, 'unrest'), 0, MOOD.angryLeaveEvery),
+    sortBand: oneOf(own(o, 'sortBand'), MOOD_BANDS),
     buildings,
     storehouse,
     wall,

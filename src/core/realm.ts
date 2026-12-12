@@ -52,7 +52,7 @@ import { invasionSlots } from './invasion.ts';
 import { growRivals, startingRivals } from './rivals.ts';
 import { reachGoals } from './goals.ts';
 import { type Realm, RESOURCES, YEAR_SECONDS } from './model.ts';
-import { growthSpeed, MOOD } from './mood.ts';
+import { growthSpeed, MOOD, moodBand } from './mood.ts';
 import { updateMood } from './moodTerms.ts';
 import {
   decideTaverns,
@@ -115,6 +115,7 @@ export function createRealm(seed: number): Realm {
     hunger: 0,
     mood: MOOD.start,
     unrest: 0,
+    sortBand: moodBand(MOOD.start),
     buildings: {
       house: 3,
       wheatFarm: 2,

@@ -208,7 +208,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(30);
+    expect(SAVE_VERSION).toBe(31);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -370,6 +370,7 @@ describe('parse rejects bad saves', () => {
     'hunger',
     'mood',
     'unrest',
+    'sortBand',
     'buildings',
     'storehouse',
     'queue',
@@ -457,6 +458,19 @@ describe('parse rejects bad saves', () => {
     ['unrest', 9], // more than one departure banked
     ['unrest', '8'],
     ['unrest', null],
+    // The band the job sort holds (§4) is one of the four, nothing else.
+    ['sortBand', 'radiant'],
+    ['sortBand', '__proto__'],
+    ['sortBand', 'constructor'],
+    ['sortBand', 'toString'],
+    ['sortBand', 'Joyful'],
+    ['sortBand', 'content\u{202e}'],
+    ['sortBand', 'con\u{200b}tent'],
+    ['sortBand', 'x'.repeat(100_000)],
+    ['sortBand', 1],
+    ['sortBand', null],
+    ['sortBand', ['content']],
+    ['sortBand', { content: true }],
     [['jobs', 'builder'], -1],
     [['jobs', 'builder'], '1'],
     [['buildings', 'house'], 2.5],
@@ -2026,10 +2040,10 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 30: a save from before the Stable starts a new game', () => {
-    expect(SAVE_VERSION).toBe(30);
+  it('is version 31: a save from before the job sort held its band starts a new game', () => {
+    expect(SAVE_VERSION).toBe(31);
     const old = saved(garrisoned());
-    old.version = 29;
+    old.version = 30;
     expect(parse(JSON.stringify(old))).toBeNull();
   });
 

@@ -1,3 +1,5 @@
+import type { MoodBand } from './mood.ts';
+
 /** The realm's shape: its stores, jobs, buildings and Chronicle, as plain data (docs/design.md). */
 /** The goods (docs/design.md §3). */
 export const CORE_GOODS = ['grain', 'flour', 'bread', 'wood', 'ore', 'stone', 'tools'] as const;
@@ -359,6 +361,8 @@ export interface Realm {
   mood: number;
   /** Seconds banked toward the next person leaving while Angry (§7); 0 in any other band. */
   unrest: number;
+  /** The band the job sort sizes its work from (§4): it follows the mood's band down at once and up only once the mood is 1 point past an edge. */
+  sortBand: MoodBand;
   /** Grain plus bread at the last once-a-second check, to tell whether food fell (§6). */
   foodBefore: number;
   /** Open petitions, in the order opened (§8). */
