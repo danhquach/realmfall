@@ -66,6 +66,7 @@ function fallen(seed = 7): Realm {
     jobs: {
       farmer: 0,
       miller: 0,
+      baker: 0,
       woodcutter: 0,
       miner: 0,
       smith: 0,
@@ -287,6 +288,7 @@ describe('a fallen realm', () => {
     const jobs = {
       farmer: 0,
       miller: 0,
+      baker: 0,
       woodcutter: 2,
       miner: 0,
       smith: 0,

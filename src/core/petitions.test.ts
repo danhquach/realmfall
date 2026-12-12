@@ -29,6 +29,7 @@ import {
 const NOBODY = {
   farmer: 0,
   miller: 0,
+  baker: 0,
   woodcutter: 0,
   miner: 0,
   smith: 0,
@@ -148,6 +149,7 @@ describe('when a petition opens (§8)', () => {
         wheatFarm: 2,
         camp: 1,
         mill: 1,
+        bakery: 0,
         mine: 0,
         blacksmith: 0,
         tavern: 0,
@@ -165,10 +167,11 @@ describe('when a petition opens (§8)', () => {
     expect(r.petitions[0]).toMatchObject({ building: 'storehouse' });
   });
 
-  it('has a rule for every building that can be petitioned for: the Mill, Mine, Blacksmith, Tavern and Storehouse today', () => {
-    expect(PETITIONABLE).toEqual(['mill', 'mine', 'blacksmith', 'tavern', 'storehouse']);
+  it('has a rule for every building that can be petitioned for: the Mill, Bakery, Mine, Blacksmith, Tavern and Storehouse today', () => {
+    expect(PETITIONABLE).toEqual(['mill', 'bakery', 'mine', 'blacksmith', 'tavern', 'storehouse']);
     expect(Object.keys(PETITION_RULES)).toEqual([
       'mill',
+      'bakery',
       'mine',
       'blacksmith',
       'tavern',
@@ -289,6 +292,7 @@ describe('the petition as shown (§8)', () => {
       jobs: {
         farmer: 0,
         miller: 0,
+        baker: 0,
         woodcutter: 0,
         miner: 0,
         smith: 0,
@@ -419,6 +423,7 @@ describe('where a granted petition goes in the queue (§6)', () => {
     stores: {
       grain: 100,
       flour: 0,
+      bread: 0,
       wood: WOOD_CAP,
       ore: 0,
       tools: 0,

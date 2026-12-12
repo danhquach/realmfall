@@ -12,6 +12,7 @@ import {
   everySecond,
   farmersNeeded,
   grant,
+  decideTaverns,
   grinding,
   loseOne,
   millersNeeded,
@@ -40,6 +41,7 @@ import { advance } from './loop.ts';
 const NOBODY = {
   farmer: 0,
   miller: 0,
+  baker: 0,
   woodcutter: 0,
   miner: 0,
   smith: 0,
@@ -68,6 +70,7 @@ function village(
     stores: {
       grain: 100,
       flour: 0,
+      bread: 0,
       wood: 0,
       ore: 0,
       tools: 0,
@@ -86,6 +89,7 @@ function village(
       wheatFarm: 8,
       camp: 0,
       mill: 0,
+      bakery: 0,
       mine: 0,
       blacksmith: 0,
       tavern: 0,
@@ -215,8 +219,8 @@ describe('what a Tavern uses (§7)', () => {
     const r = village(10, { tavern: 1 }, { flour: 50 });
     expect(r.jobs.keeper).toBe(1);
     expect(taverns(r)).toEqual({ flour: TAVERN.flour, grain: 0, supplied: 1 });
-    // 10 people eat 5 food a second, all as flour: 5 ÷ 3 flour.
-    expect(rates(r).flour).toBeCloseTo(-5 / 3 - 0.2, 9);
+    // People eat no flour: the Tavern's is all that leaves the store.
+    expect(rates(r).flour).toBeCloseTo(-0.2, 9);
   });
 
   it('takes 0.6 grain a second when there is no flour', () => {
@@ -233,9 +237,10 @@ describe('what a Tavern uses (§7)', () => {
     expect(taverns(r)).toMatchObject({ flour: TAVERN.flour, grain: 0 });
   });
 
-  it('takes only what eating leaves: flour that eating uses up falls back to grain', () => {
-    // 10 people eat 5/3 flour a second; 1 flour in store is all eaten in the step.
-    const r = village(10, { tavern: 1 }, { flour: 1, grain: 100 });
+  it('takes only what the bakers leave: flour that baking uses up falls back to grain', () => {
+    // A baker bakes the 0.5 flour in store within the second, so none is left for the Tavern.
+    const base = village(10, { tavern: 1, bakery: 1 }, { flour: 0.5, grain: 100 });
+    const r = decideTaverns({ ...base, jobs: { ...NOBODY, baker: 1, keeper: 1 }, idle: 8 });
     expect(taverns(r)).toEqual({ flour: 0, grain: TAVERN.grain, supplied: 1 });
   });
 
@@ -251,7 +256,7 @@ describe('what a Tavern uses (§7)', () => {
 
   it('supplies Taverns one whole Tavern at a time, flour first, the rest by grain', () => {
     // Flour for exactly 2 Taverns after eating, grain for the third.
-    const r = village(10, { tavern: 3 }, { flour: 1.667 + 0.4, grain: 100 });
+    const r = village(10, { tavern: 3 }, { flour: 0.4, grain: 100 });
     const t = taverns(r);
     expect(t.supplied).toBe(3);
     expect(t.flour).toBeCloseTo(0.4, 9);
@@ -267,7 +272,7 @@ describe('what a Tavern uses (§7)', () => {
   });
 
   it.each([
-    ['0.45 flour', { flour: 0.45, grain: 0 }],
+    ['0.85 flour', { flour: 0.85, grain: 0 }],
     ['1.5 grain', { flour: 0, grain: 1.5 }],
   ])('supplies the same near-empty store whatever the step: %s', (_, stores) => {
     // 2 keepers, 2 Taverns, nothing made: a whole second's food or nothing.
@@ -370,9 +375,10 @@ describe('what a Tavern uses (§7)', () => {
 });
 
 describe('Taverns in the Mill and farm sort (§4 Jobs)', () => {
-  it('count their flour among the millers needed: ⌈(population ÷ 6 + 0.2 × Taverns) ÷ 1.5⌉', () => {
-    expect(millersNeeded(village(9, { mill: 1 }))).toBe(1);
-    expect(millersNeeded(village(9, { mill: 1, tavern: 1 }))).toBe(2);
+  it('count their flour among the millers needed: ⌈(bread ÷ 1 + 0.2 × Taverns) ÷ 1.5⌉', () => {
+    // 14 people need 1.4 bread a second: 1 miller; the Tavern's 0.2 tips it to 2.
+    expect(millersNeeded(village(14, { mill: 1, bakery: 2 }))).toBe(1);
+    expect(millersNeeded(village(14, { mill: 1, bakery: 2, tavern: 1 }))).toBe(2);
   });
 
   it('count the grain they use among the farmers needed', () => {
@@ -383,16 +389,17 @@ describe('Taverns in the Mill and farm sort (§4 Jobs)', () => {
   });
 
   it('count a Tavern whose flour the Mills cover as flour, not grain', () => {
-    const r = village(12, { mill: 1, tavern: 1 });
-    // 12 people need 2 flour a second and the Tavern 0.2: 2 millers; their grain (3) is grown too.
-    expect(r.jobs.miller).toBe(2);
-    expect(farmersNeeded(r)).toBe(Math.ceil((3 * 1.1) / 1.5));
+    const r = village(12, { mill: 1, bakery: 2, tavern: 1 });
+    // 12 people need 1.2 bread a second and the Tavern 0.2 flour: 1 miller grinds 1.5; their grain is grown too.
+    expect(r.jobs.miller).toBe(1);
+    expect(r.jobs.baker).toBe(2);
+    expect(farmersNeeded(r)).toBe(Math.ceil((1.4 * 1.1) / 1.5));
   });
 
   it('do not change the sort of a realm with no Tavern', () => {
-    const r = village(12, { mill: 1 });
-    expect(r.jobs).toMatchObject({ miller: 2 });
-    expect(millersNeeded(r)).toBe(2);
+    const r = village(12, { mill: 1, bakery: 2 });
+    expect(r.jobs).toMatchObject({ miller: 1 });
+    expect(millersNeeded(r)).toBe(1);
   });
 });
 
@@ -569,6 +576,6 @@ describe('time away (§11)', () => {
   it('still runs the Tavern supply while away: the economy is replayed in full', () => {
     const r = village(10, { tavern: 1 }, { flour: 50, grain: 100 });
     const away = advance(r, 20, awayFrom(r)).realm;
-    expect(away.stores.flour).toBeLessThan(50 - 20 * TAVERN.flour);
+    expect(away.stores.flour).toBeCloseTo(50 - 20 * TAVERN.flour, 6);
   });
 });

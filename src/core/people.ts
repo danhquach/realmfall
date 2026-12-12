@@ -2,7 +2,7 @@
 import { ARMS, type Arms, type Job, JOBS, type Realm, type Resource, RESOURCES } from './model.ts';
 import { workSpeed } from './mood.ts';
 import { addStore, storeCaps } from './stores.ts';
-import { crewFor, equip, strength, TOOLS } from './tools.ts';
+import { crewFor, equip, equippedFor, strength, TOOLS } from './tools.ts';
 import { leavingUnit, MAKES, RECIPES, UNIT_INFO } from './units.ts';
 
 /** Per-second values from docs/design.md §3. Starting points for balancing. */
@@ -12,12 +12,14 @@ export const RATES = {
   minerOre: 0.4,
   /** Grain one miller grinds into the same flour per second (§3). */
   millerGrain: 1.5,
+  /** Flour one baker bakes into the same bread per second (§3). */
+  bakerFlour: 1,
   /** Food each person eats, in food units (§3). */
   eats: 0.5,
 } as const;
 
-/** Food units in one grain and one flour (§3). */
-export const FOOD_VALUE = { grain: 1, flour: 3 } as const;
+/** Food units in one grain and one bread (§3). Flour is not eaten raw. */
+export const FOOD_VALUE = { grain: 1, bread: 5 } as const;
 
 /** docs/design.md §3 and §4. */
 export const PEOPLE = {
@@ -25,7 +27,7 @@ export const PEOPLE = {
   /** Housing each rival conquered adds (§23). */
   landHousing: 10,
   growthEvery: 4,
-  /** Growth needs grain plus flour over this (§4). */
+  /** Growth needs grain plus bread over this (§4). */
   growthMinFood: 5,
   hungerPerLeaver: 4,
 } as const;
@@ -60,6 +62,7 @@ export const PLACES = {
   wheatFarm: 3,
   camp: 2,
   mill: 2,
+  bakery: 1,
   mine: 3,
   blacksmith: 1,
   tavern: 1,
@@ -78,15 +81,27 @@ export const TAVERN = {
   serves: 30,
   /** Flour a supplied Tavern uses per second. */
   flour: 0.2,
-  /** Grain it uses per second when there is no flour: flour is worth 3 food. */
+  /** Grain it uses per second when there is no flour: 0.6 grain stands in for 0.2 flour. */
   grain: 0.6,
 } as const;
 
-/** People one Mill makes flour for: its miller places × grain ground × 3 food ÷ food eaten per person (§5): 18. */
-export const MILL_COVERS = (PLACES.mill * RATES.millerGrain * FOOD_VALUE.flour) / RATES.eats;
+/** People one Mill makes flour for, once bakers turn it into bread: its miller places × grain ground × 5 food ÷ food eaten per person (§5): 30. */
+export const MILL_COVERS = (PLACES.mill * RATES.millerGrain * FOOD_VALUE.bread) / RATES.eats;
+
+/** People one Bakery feeds: its baker places × flour baked × 5 food ÷ food eaten per person (§5): 10. */
+export const BAKERY_COVERS = (PLACES.bakery * RATES.bakerFlour * FOOD_VALUE.bread) / RATES.eats;
 
 /**
- * Worker places for `job` (§4, §5): 3 per Wheat farm, 2 per Woodcutter's camp, 2 per Mill, 3 per Mine,
+ * Flour the Mill grinds ahead of the first Bakery (§3 Milling): with no Bakery standing it stops here, and only
+ * from surplus grain, so the flour a Bakery petition waits for (§8) exists without costing the people any food.
+ */
+export const FLOUR_STOCK = 30;
+
+/** With no Bakery standing, millers grind only the grain above this share of the grain cap (§3 Milling). */
+export const FLOUR_SURPLUS = 0.5;
+
+/**
+ * Worker places for `job` (§4, §5): 3 per Wheat farm, 2 per Woodcutter's camp, 2 per Mill, 1 per Bakery, 3 per Mine,
  * 1 per Blacksmith, 1 per Tavern, and 2 + ⌊population / 10⌋ builders. Output only ever comes from filled places.
  */
 export function places(realm: Realm, job: Job): number {
@@ -95,6 +110,8 @@ export function places(realm: Realm, job: Job): number {
       return realm.buildings.wheatFarm * PLACES.wheatFarm;
     case 'miller':
       return realm.buildings.mill * PLACES.mill;
+    case 'baker':
+      return realm.buildings.bakery * PLACES.bakery;
     case 'woodcutter':
       return realm.buildings.camp * PLACES.camp;
     case 'miner':
@@ -140,7 +157,7 @@ export function toolsLine(realm: Realm): string {
 
 /** What `job`'s workers do in worker-equivalents: each one, plus 50% for each with a tool (§5 Tools). */
 function power(realm: Realm, job: Job): number {
-  return strength(realm.jobs[job], toolsHeld(realm)[job]);
+  return strength(realm.jobs[job], equippedFor(realm.stores.tools, realm.jobs, job));
 }
 
 /** Grain one farmer without a tool grows per second: 1.5 × the mood work speed (§4, §7). */
@@ -158,17 +175,32 @@ export function millerOutput(realm: Realm): number {
   return RATES.millerGrain * workSpeed(realm);
 }
 
+/** Bread one baker without a tool bakes from flour per second: 1 × the mood work speed (§3, §7). */
+export function bakerOutput(realm: Realm): number {
+  return RATES.bakerFlour * workSpeed(realm);
+}
+
+/** Bread per second that would feed everyone: the food needed ÷ 5 (§3). */
+function breadNeeded(realm: Realm): number {
+  return foodNeeded(realm) / FOOD_VALUE.bread;
+}
+
 /**
- * Millers needed to make flour for everyone (§4 Jobs step 1): ⌈(population ÷ 6 +
- * Tavern flour) ÷ miller output⌉, before the mill places limit it. The tools in store
- * go to millers first (§5), so the first ones work 50% faster. Every Tavern standing counts, 0.2/s
- * each (§7), whether or not its keeper's place is filled yet: keepers are sorted after the millers,
- * so the sort can't depend on its own result.
+ * Millers needed to make the flour the bakers and Taverns use (§4 Jobs step 1): ⌈(the bread
+ * everyone needs, up to what the Bakery places can bake, + Tavern flour) ÷ miller output⌉, before the
+ * mill places limit it. The tools in store go to millers first (§5), so the first ones work 50% faster.
+ * Every Tavern standing counts, 0.2/s each (§7), whether or not its keeper's place is filled yet: keepers
+ * are sorted after the millers, so the sort can't depend on its own result.
  */
 export function millersNeeded(realm: Realm): number {
-  const flour = foodNeeded(realm) / FOOD_VALUE.flour + realm.buildings.tavern * TAVERN.flour;
-  // The epsilon keeps float noise (18 ÷ 6 ÷ 1.5) from asking for one more miller.
-  return crewFor(flour, millerOutput(realm), wholeTools(realm));
+  const tools = wholeTools(realm);
+  const baked = Math.min(
+    breadNeeded(realm),
+    strength(places(realm, 'baker'), tools) * bakerOutput(realm),
+  );
+  const flour = baked + realm.buildings.tavern * TAVERN.flour;
+  const crew = crewFor(flour, millerOutput(realm), tools);
+  return crew;
 }
 
 /** Seconds as a divisor: a zero step still reads the stores as per-second amounts. */
@@ -182,15 +214,29 @@ function secs(dt: number): number {
  * work at full output unless something limits them:
  * - the grain: they can't grind more than there is (`grain`);
  * - the flour cap: flour that would be lost over the cap is not made, so at the cap
- *   they grind only what people eat and the Taverns at work use, flour for 100% of the people (§3 Caps).
+ *   they grind only what the bakers bake and the Taverns at work use (§3 Caps). With no Bakery
+ *   standing the cap is FLOUR_STOCK instead, and only grain above FLOUR_SURPLUS of the grain cap goes into it.
  * Their flour is made grain for grain, so this is also the flour made.
  */
 function grindLimit(realm: Realm, dt: number, grain: number, fed: number): number {
-  const room = Math.max(0, (storeCaps(realm).flour - realm.stores.flour) / secs(dt));
-  const eaten = foodNeeded(realm) / FOOD_VALUE.flour + tavernsAtWork(realm) * TAVERN.flour;
+  const cap = storeCaps(realm).flour;
+  const stock = realm.buildings.bakery > 0 ? cap : Math.min(cap, FLOUR_STOCK);
+  const room = Math.max(0, (stock - realm.stores.flour) / secs(dt));
+  // With no Bakery, only the grain above half the grain cap is ground into the stock: a realm that
+  // needs its grain for people grinds none.
+  const surplus =
+    realm.buildings.bakery > 0
+      ? Infinity
+      : Math.max(0, (realm.stores.grain - storeCaps(realm).grain * FLOUR_SURPLUS) / secs(dt));
+  const baked = Math.min(breadNeeded(realm), power(realm, 'baker') * bakerOutput(realm));
+  const used = baked + tavernsAtWork(realm) * TAVERN.flour;
   return Math.max(
     0,
-    Math.min(power(realm, 'miller') * millerOutput(realm) * fed, grain, room + eaten),
+    Math.min(
+      power(realm, 'miller') * millerOutput(realm) * fed,
+      grain,
+      Math.min(room, surplus) + used,
+    ),
   );
 }
 
@@ -198,7 +244,7 @@ function grindLimit(realm: Realm, dt: number, grain: number, fed: number): numbe
  * Grain per second the millers grind over a step of `dt` seconds (§3, §4): at full
  * output while fed, × (1 − s) while starving like every job but farming, never more
  * than the grain in store plus what the farmers grow, nor more flour than fits under the cap.
- * Millers take their grain before people do: flour is worth 3 food.
+ * Millers take their grain before people do: baked into bread, it is worth 5 food.
  */
 export function grinding(realm: Realm, dt = 1): number {
   const grain = realm.stores.grain / secs(dt) + farmed(realm);
@@ -206,31 +252,54 @@ export function grinding(realm: Realm, dt = 1): number {
 }
 
 /**
- * Farmers needed to grow 1.1 × the grain needed each second when `millers` millers
- * grind at full output (§4 Jobs step 2): the grain eaten once the flour they make is
- * eaten, plus the grain they grind, before the farm places limit it. It reads no store
- * of food, so the same people always sort the same way. Output includes tools (§4, §5):
- * the whole tools in store go to the millers first, then the farmers, so the millers grind
- * and the farmers grow faster by the same 50% on the tools each holds. The grain the Taverns
- * use counts too: each Tavern's flour the millers don't make is 0.6 grain (§7).
+ * Bakers the sort takes when `millers` millers grind at full output (§4 Jobs step 1): enough to
+ * bake the bread everyone needs, or all the flour the millers make if that is less, up to the Bakery
+ * places. The tools in store go to the millers, then the bakers (§5).
  */
-function farmersFor(realm: Realm, millers: number): number {
+function bakersFor(realm: Realm, millers: number): number {
+  const tools = wholeTools(realm);
+  const flour = strength(millers, tools) * millerOutput(realm);
+  const crew = crewFor(
+    Math.min(breadNeeded(realm), flour),
+    bakerOutput(realm),
+    tools - Math.min(millers, tools),
+  );
+  return Math.min(places(realm, 'baker'), crew);
+}
+
+/**
+ * Farmers needed to grow 1.1 × the grain needed each second when `millers` millers
+ * grind and `bakers` bakers bake at full output (§4 Jobs step 2): the grain eaten once the
+ * bread they bake is eaten, plus the grain ground into the flour that is used, before the farm places
+ * limit it. It reads no store of food, so the same people always sort the same way. Output includes
+ * tools (§4, §5): the whole tools in store go to the millers first, then the bakers, then the farmers, so
+ * each grinds, bakes and grows faster by the same 50% on the tools it holds. The grain the Taverns use
+ * counts too: each Tavern's flour the millers don't make is 0.6 grain (§7), and flour the bakers
+ * take comes before the Taverns'.
+ */
+function farmersFor(realm: Realm, millers: number, bakers: number): number {
   const need = foodNeeded(realm);
   const tools = wholeTools(realm);
   const ground = strength(millers, tools) * millerOutput(realm);
-  const flour = Math.min(need / FOOD_VALUE.flour, ground);
+  const bakeTools = tools - Math.min(millers, tools);
+  const baked = Math.min(
+    breadNeeded(realm),
+    ground,
+    strength(bakers, bakeTools) * bakerOutput(realm),
+  );
   const tavernFlour = realm.buildings.tavern * TAVERN.flour;
-  const tavernMade = Math.min(tavernFlour, ground - flour);
+  const tavernMade = Math.min(tavernFlour, ground - baked);
   const tavernGrain = ((tavernFlour - tavernMade) / TAVERN.flour) * TAVERN.grain;
   const grain =
-    ((need - flour * FOOD_VALUE.flour) / FOOD_VALUE.grain + tavernGrain + ground) *
+    ((need - baked * FOOD_VALUE.bread) / FOOD_VALUE.grain + tavernGrain + baked + tavernMade) *
     PLACES.grainMargin;
-  return crewFor(grain, farmerOutput(realm), tools - Math.min(millers, tools));
+  const left = bakeTools - Math.min(bakers, bakeTools);
+  return crewFor(grain, farmerOutput(realm), left);
 }
 
-/** Farmers needed for the millers the realm has now (see farmersFor()). */
+/** Farmers needed for the millers and bakers the realm has now (see farmersFor()). */
 export function farmersNeeded(realm: Realm): number {
-  return farmersFor(realm, realm.jobs.miller);
+  return farmersFor(realm, realm.jobs.miller, realm.jobs.baker);
 }
 
 /**
@@ -238,15 +307,17 @@ export function farmersNeeded(realm: Realm): number {
  * people the earlier steps left over:
  * 1. millers: the largest number m, up to the mill places and the number needed, whose
  *    grain the farmers can grow: m × miller grain ≤ min(farmers needed for m millers, farm
- *    places, population − m) × farmer output, both with the tools they hold (§5). Flour is
- *    worth 3 food, so millers are always worth it while farmers can feed them, and a mill
- *    never takes the people who would grow its grain. No food store is read, so the sort
- *    can't flap as grain and flour change;
- * 2. farmers, enough for 1.1 × the grain needed (eaten and ground), up to the farm places;
- * 3. builders, every builder place, while `building` (a site can be worked);
- * 4. woodcutters, every camp place; 5. Tavern keepers, every Tavern place, then smiths, every
+ *    places, population − m − bakers) × farmer output, both with the tools they hold (§5). Flour baked
+ *    into bread is worth 5 food, so millers are always worth it while farmers can feed them, and a mill
+ *    never takes the people who would grow its grain. With no Bakery the flour is no food, so then the
+ *    farmers needed for everyone's grain must fit as well. No food store is read, so the sort
+ *    can't flap as grain, flour and bread change;
+ * 2. bakers: enough to bake the bread everyone needs from the flour those millers make, up to the Bakery places;
+ * 3. farmers, enough for 1.1 × the grain needed (eaten and ground), up to the farm places;
+ * 4. builders, every builder place, while `building` (a site can be worked);
+ * 5. woodcutters, every camp place; 6. Tavern keepers, every Tavern place, then smiths, every
  *    smithy place, then miners, every mine place, then fletchers and armourers, every place;
- * 6. farmers again, any farm places still empty; 7. the rest idle.
+ * 7. farmers again, any farm places still empty; 8. the rest idle.
  * The same realm always gives the same assignment.
  */
 export function sortJobs(realm: Realm, building: boolean): Realm {
@@ -263,14 +334,22 @@ export function sortJobs(realm: Realm, building: boolean): Realm {
   let m = Math.min(wanted, people);
   // The epsilon keeps float noise from refusing a miller the farmers feed exactly.
   const tools = wholeTools(realm);
-  const fed = (k: number) =>
-    strength(k, tools) * millerOutput(realm) <=
-    strength(Math.min(farmersFor(realm, k), farmPlaces, people - k), tools - Math.min(k, tools)) *
-      farmerOutput(realm) +
-      1e-9;
+  const fed = (k: number) => {
+    const bakers = bakersFor(realm, k);
+    const room = Math.min(farmPlaces, people - k - bakers);
+    const needed = farmersFor(realm, k, bakers);
+    // Until a Bakery stands the flour is no food, so the farmers must grow the people's grain as well.
+    if (realm.buildings.bakery === 0) return needed <= room;
+    const left = tools - Math.min(k, tools);
+    return (
+      strength(k, tools) * millerOutput(realm) <=
+      strength(Math.min(needed, room), left - Math.min(bakers, left)) * farmerOutput(realm) + 1e-9
+    );
+  };
   while (m > 0 && !fed(m)) m--;
   const miller = take(m);
-  let farmer = take(Math.min(farmersFor(realm, miller), farmPlaces));
+  const baker = take(bakersFor(realm, miller));
+  let farmer = take(Math.min(farmersFor(realm, miller, baker), farmPlaces));
   const builder = building ? take(places(realm, 'builder')) : 0;
   const woodcutter = take(places(realm, 'woodcutter'));
   const keeper = take(places(realm, 'keeper'));
@@ -278,11 +357,27 @@ export function sortJobs(realm: Realm, building: boolean): Realm {
   const miner = take(places(realm, 'miner'));
   const fletcher = take(places(realm, 'fletcher'));
   const armourer = take(places(realm, 'armourer'));
+  // With a Mill but no Bakery and no miller yet, one spare person grinds the surplus grain into the first
+  // flour stock (§3 Milling), so a Bakery petition can open (§8). He takes no one off food: he comes
+  // before only the spare farmers, whose grain is surplus anyway.
+  const seed = realm.buildings.bakery === 0 && miller === 0 && places(realm, 'miller') > 0;
+  const seedMiller = seed ? take(1) : 0;
   farmer = Math.min(farmPlaces, farmer + take(farmPlaces - farmer));
   return {
     ...realm,
     idle: left,
-    jobs: { farmer, miller, woodcutter, miner, smith, keeper, builder, fletcher, armourer },
+    jobs: {
+      farmer,
+      miller: miller + seedMiller,
+      baker,
+      woodcutter,
+      miner,
+      smith,
+      keeper,
+      builder,
+      fletcher,
+      armourer,
+    },
   };
 }
 
@@ -290,6 +385,7 @@ export function sortJobs(realm: Realm, building: boolean): Realm {
 export const JOB_WORDS: Record<Job, [string, string]> = {
   farmer: ['farmer', 'farmers'],
   miller: ['miller', 'millers'],
+  baker: ['baker', 'bakers'],
   woodcutter: ['woodcutter', 'woodcutters'],
   miner: ['miner', 'miners'],
   smith: ['smith', 'smiths'],
@@ -331,15 +427,39 @@ export function foodNeeded(realm: Realm): number {
 }
 
 /**
- * Grain and flour eaten per second over a step of `dt` seconds when the millers
- * make `ground` flour a second: flour first, as far as the flour in store plus
- * what is made lasts the step, and the rest from grain.
+ * Bread per second the bakers bake over a step of `dt` seconds out of `flour` per second of it
+ * (§3), with their output scaled by `fed`: at full output unless the flour that exists
+ * (`flour`) or the bread cap limits them. At the cap they bake only what people eat, so no
+ * bread is lost over it. Bread is made flour for flour.
  */
-function eatenWith(realm: Realm, dt: number, ground: number): { grain: number; flour: number } {
+function bakeLimit(realm: Realm, dt: number, flour: number, fed: number): number {
+  const room = Math.max(0, (storeCaps(realm).bread - realm.stores.bread) / secs(dt));
+  return Math.max(
+    0,
+    Math.min(power(realm, 'baker') * bakerOutput(realm) * fed, flour, room + breadNeeded(realm)),
+  );
+}
+
+/**
+ * Flour per second the bakers bake into bread over a step of `dt` seconds (§3, §4): at full
+ * output while fed, × (1 − s) while starving, never more than the flour in store plus what the millers
+ * grind that second, nor more bread than fits under the cap. They take their flour before the Taverns.
+ */
+export function baking(realm: Realm, dt = 1): number {
+  const flour = realm.stores.flour / secs(dt) + grinding(realm, dt);
+  return bakeLimit(realm, dt, flour, 1 - shortfall(realm));
+}
+
+/**
+ * Grain and bread eaten per second over a step of `dt` seconds when the bakers
+ * bake `baked` bread a second: bread first, as far as the bread in store plus
+ * what is baked lasts the step, and the rest from grain.
+ */
+function eatenWith(realm: Realm, dt: number, baked: number): { grain: number; bread: number } {
   const need = foodNeeded(realm);
-  // A zero step still eats from a non-empty flour store first.
-  const flour = Math.min(need / FOOD_VALUE.flour, realm.stores.flour / secs(dt) + ground);
-  return { flour, grain: (need - flour * FOOD_VALUE.flour) / FOOD_VALUE.grain };
+  // A zero step still eats from a non-empty bread store first.
+  const bread = Math.min(need / FOOD_VALUE.bread, realm.stores.bread / secs(dt) + baked);
+  return { bread, grain: (need - bread * FOOD_VALUE.bread) / FOOD_VALUE.grain };
 }
 
 /** Taverns whose keeper's place is filled (§7): the only ones that serve anyone. */
@@ -358,16 +478,21 @@ export interface TavernUse {
 /**
  * How many Taverns at work get flour and how many get grain (§7), decided from the stores at the
  * start of a second: each takes 0.2 flour from the flour left, else 0.6 grain from the grain
- * left, in whole Taverns, after eating and after the millers' grain. "Left" is that second's
- * worth: the store plus what is made (`ground`, the farmers' grain), less what the people eat.
+ * left, in whole Taverns, after eating, after the bakers' flour and after the millers' grain. "Left" is
+ * that second's worth: the store plus what is made (`ground` flour, the farmers' grain), less what the
+ * bakers bake (`baked`) and the people eat.
  */
-function tavernSupplyFor(realm: Realm, ground: number): { flour: number; grain: number } {
+function tavernSupplyFor(
+  realm: Realm,
+  ground: number,
+  baked: number,
+): { flour: number; grain: number } {
   const open = tavernsAtWork(realm);
   const need = foodNeeded(realm);
-  const eatFlour = Math.min(need / FOOD_VALUE.flour, realm.stores.flour + ground);
-  const eatGrain = (need - eatFlour * FOOD_VALUE.flour) / FOOD_VALUE.grain;
+  const eatBread = Math.min(need / FOOD_VALUE.bread, realm.stores.bread + baked);
+  const eatGrain = (need - eatBread * FOOD_VALUE.bread) / FOOD_VALUE.grain;
   // The epsilon keeps float noise from leaving a Tavern one hair short of its food.
-  const flourLeft = Math.max(0, realm.stores.flour + ground - eatFlour);
+  const flourLeft = Math.max(0, realm.stores.flour + ground - baked);
   const flour = Math.min(open, Math.floor(flourLeft / TAVERN.flour + 1e-9));
   const grainLeft = Math.max(0, realm.stores.grain + farmed(realm) - ground - eatGrain);
   const grain = Math.min(open - flour, Math.floor(grainLeft / TAVERN.grain + 1e-9));
@@ -381,7 +506,7 @@ function tavernSupplyFor(realm: Realm, ground: number): { flour: number; grain: 
  * on how the second is split into steps.
  */
 export function decideTaverns(realm: Realm): Realm {
-  return { ...realm, tavernSupply: tavernSupplyFor(realm, grinding(realm, 1)) };
+  return { ...realm, tavernSupply: tavernSupplyFor(realm, grinding(realm, 1), baking(realm, 1)) };
 }
 
 /**
@@ -402,28 +527,29 @@ export function tavernShare(realm: Realm): number {
 }
 
 /**
- * Grain and flour eaten per second over a step of `dt` seconds (§3): flour
- * first, as far as the flour in store and the flour the millers make lasts the
- * step, and the rest from grain.
+ * Grain and bread eaten per second over a step of `dt` seconds (§3): bread
+ * first, as far as the bread in store and the bread the bakers make lasts the
+ * step, and the rest from grain. Flour is not eaten.
  */
-export function eating(realm: Realm, dt = 1): { grain: number; flour: number } {
-  return eatenWith(realm, dt, grinding(realm, dt));
+export function eating(realm: Realm, dt = 1): { grain: number; bread: number } {
+  return eatenWith(realm, dt, baking(realm, dt));
 }
 
 /**
- * Starvation shortfall s (§4): while grain and flour are both at 0, the share
+ * Starvation shortfall s (§4): while grain and bread are both at 0, the share
  * of food needed (in food units) that production doesn't cover, from 0 (fed)
- * to 1 (nothing made). 0 while any grain or flour is left. The food made is
- * what the farmers grow, with the grain the millers can grind of it worth 3
- * instead of 1 as flour. The millers count at full output: their (1 − s) penalty
- * applies to the flour they actually make, so s never depends on itself.
+ * to 1 (nothing made). 0 while any grain or bread is left. The food made is
+ * what the farmers grow, with the grain the millers grind and the bakers bake (from the
+ * flour in store too) worth 5 instead of 1 as bread. The millers and bakers count at full output:
+ * their (1 − s) penalty applies to what they actually make, so s never depends on itself.
  */
 export function shortfall(realm: Realm): number {
-  if (realm.stores.grain > 0 || realm.stores.flour > 0) return 0;
+  if (realm.stores.grain > 0 || realm.stores.bread > 0) return 0;
   const needed = foodNeeded(realm);
   const grain = farmed(realm);
   const ground = grindLimit(realm, 1, grain, 1);
-  const made = (grain - ground) * FOOD_VALUE.grain + ground * FOOD_VALUE.flour;
+  const baked = bakeLimit(realm, 1, realm.stores.flour + ground, 1);
+  const made = (grain - ground) * FOOD_VALUE.grain + baked * FOOD_VALUE.bread;
   return needed > made ? (needed - made) / needed : 0;
 }
 
@@ -509,10 +635,10 @@ export function making(realm: Realm, dt = 1, smithed = smithing(realm, dt)): Mad
 
 /**
  * Net change per second of every store over a step of `dt` seconds (§3, §4, §5, §21):
- * people eat flour first, then grain; every job works at the mood work speed
- * (§7), 50% faster with a tool; wood, ore, tools and the millers' grinding also
+ * people eat bread first, then grain; every job works at the mood work speed
+ * (§7), 50% faster with a tool; wood, ore, tools and the millers' and bakers' work also
  * shrink by (1 − s) while starving, farming does not. Millers turn grain into
- * flour grain for grain; smiths turn 1 ore and 1 wood into a tool; fletchers and armourers
+ * flour grain for grain and bakers turn flour into bread flour for flour; smiths turn 1 ore and 1 wood into a tool; fletchers and armourers
  * make weapons from wood and ore (making()); tools in use wear. The
  * Taverns at work take their flour or grain after the people have eaten (§7). Gold has no income yet (§21).
  */
@@ -520,13 +646,15 @@ export function rates(realm: Realm, dt = 1): Record<Resource, number> {
   const work = workSpeed(realm);
   const fed = (1 - shortfall(realm)) * work;
   const ground = grinding(realm, dt);
-  const eaten = eatenWith(realm, dt, ground);
+  const baked = baking(realm, dt);
+  const eaten = eatenWith(realm, dt, baked);
   const tavern = taverns(realm);
   const smithed = smithing(realm, dt);
   const made = making(realm, dt, smithed);
   return {
     grain: farmed(realm) - eaten.grain - ground - tavern.grain,
-    flour: ground - eaten.flour - tavern.flour,
+    flour: ground - baked - tavern.flour,
+    bread: baked - eaten.bread,
     wood:
       power(realm, 'woodcutter') * RATES.woodcutterWood * fed -
       smithed * TOOLS.smithWood -
@@ -547,6 +675,7 @@ const LEAVE_BEFORE_SOLDIERS = [
   'keeper',
   'woodcutter',
   'builder',
+  'baker',
   'miller',
 ] as const satisfies readonly Job[];
 
@@ -576,7 +705,7 @@ export function dropRecruit(realm: Realm, index: number): Realm {
 /**
  * Removes one person who leaves (§4 Starvation): idle people first, then recruits (the newest first,
  * their weapons back in the store), fletchers, armourers, miners, smiths, Tavern keepers,
- * woodcutters, builders, millers, soldiers (the type a desertion would pick, §21) and farmers, so
+ * woodcutters, builders, bakers, millers, soldiers (the type a desertion would pick, §21) and farmers, so
  * farmers stay longest.
  */
 export function loseOne(realm: Realm): Realm {

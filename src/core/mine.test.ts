@@ -50,6 +50,7 @@ import {
 const NOBODY = {
   farmer: 0,
   miller: 0,
+  baker: 0,
   woodcutter: 0,
   miner: 0,
   smith: 0,
@@ -89,6 +90,7 @@ function works(
     stores: {
       grain: 300,
       flour: 0,
+      bread: 0,
       wood: 0,
       ore: 0,
       tools: 0,
@@ -107,6 +109,7 @@ function works(
       wheatFarm: 8,
       camp: 0,
       mill: 0,
+      bakery: 0,
       mine: 0,
       blacksmith: 0,
       tavern: 0,
@@ -165,6 +168,7 @@ describe('the Mine and the Blacksmith (§5)', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 200,
         ore: 50,
         tools: 0,
@@ -198,6 +202,7 @@ describe('the Mine and the Blacksmith (§5)', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 500,
         ore: 100,
         tools: 0,
@@ -535,6 +540,7 @@ describe('tools (§5)', () => {
     const jobs = {
       farmer: 4,
       miller: 2,
+      baker: 0,
       woodcutter: 2,
       miner: 3,
       smith: 1,
@@ -622,7 +628,7 @@ describe('tools (§5)', () => {
   });
 
   it('make a miller grind 50% more grain', () => {
-    const none = staffed(works(10, { mill: 1 }, { grain: 100 }), { miller: 2 });
+    const none = staffed(works(10, { mill: 1, bakery: 1 }, { grain: 100 }), { miller: 2 });
     expect(grinding(none)).toBeCloseTo(3, 12);
     expect(grinding({ ...none, stores: { ...none.stores, tools: 2 } })).toBeCloseTo(4.5, 12);
     expect(grinding({ ...none, stores: { ...none.stores, tools: 1 } })).toBeCloseTo(3.75, 12);
@@ -678,16 +684,18 @@ describe('tools (§5)', () => {
 
 describe('the job sort with tools (§4, §5)', () => {
   const town = (tools: number, fields: Partial<Realm> = {}): Realm =>
-    works(36, { mill: 2, wheatFarm: 8 }, { grain: 100, tools }, fields);
+    works(36, { mill: 2, bakery: 4, wheatFarm: 8 }, { grain: 100, tools }, fields);
 
   it('needs fewer millers and farmers when tools make them faster', () => {
-    const bare = staffed(town(0), { miller: 2 });
-    expect(millersNeeded(bare)).toBe(4);
-    // 2 tools go to the millers: 2 × 1.5 × 1.5 grain ground, 4.5 of the 6 flour needed.
-    expect(farmersNeeded(bare)).toBe(9);
-    expect(farmersNeeded({ ...bare, stores: { ...bare.stores, tools: 2 } })).toBe(7);
-    expect(farmersNeeded({ ...bare, stores: { ...bare.stores, tools: 100 } })).toBe(5);
-    expect(millersNeeded({ ...bare, stores: { ...bare.stores, tools: 100 } })).toBe(3);
+    const bare = staffed(town(0), { miller: 2, baker: 4 });
+    // 36 people need 3.6 bread a second, so 3.6 flour: 3 millers.
+    expect(millersNeeded(bare)).toBe(3);
+    // 2 millers grind 3 flour: 3 bread (15 food), the other 3 food is grain; (3 + 3) × 1.1 ÷ 1.5.
+    expect(farmersNeeded(bare)).toBe(5);
+    // 2 tools go to the millers: 4.5 flour ground, all the 3.6 bread baked.
+    expect(farmersNeeded({ ...bare, stores: { ...bare.stores, tools: 2 } })).toBe(3);
+    expect(farmersNeeded({ ...bare, stores: { ...bare.stores, tools: 100 } })).toBe(2);
+    expect(millersNeeded({ ...bare, stores: { ...bare.stores, tools: 100 } })).toBe(2);
   });
 
   it('crewFor: the fewest workers when the first ones hold tools', () => {

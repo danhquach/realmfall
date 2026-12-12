@@ -14,6 +14,7 @@ describe('the People tile (§14)', () => {
     expect(jobRows(realm)).toEqual([
       { name: 'Farmers', count: 6 },
       { name: 'Millers', count: 0 },
+      { name: 'Bakers', count: 0 },
       { name: 'Woodcutters', count: 2 },
       { name: 'Miners', count: 0 },
       { name: 'Smiths', count: 0 },

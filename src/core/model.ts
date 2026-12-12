@@ -1,6 +1,6 @@
 /** The realm's shape: its stores, jobs, buildings and Chronicle, as plain data (docs/design.md). */
 /** The goods (docs/design.md §3). */
-export const CORE_GOODS = ['grain', 'flour', 'wood', 'ore', 'tools'] as const;
+export const CORE_GOODS = ['grain', 'flour', 'bread', 'wood', 'ore', 'tools'] as const;
 
 /** Gold and the weapon goods made by fletchers and armourers (docs/design.md §3, §21). */
 export const ARMS = [
@@ -39,6 +39,7 @@ export type Unit = (typeof UNITS)[number];
 export const JOBS = [
   'farmer',
   'miller',
+  'baker',
   'woodcutter',
   'miner',
   'smith',
@@ -51,7 +52,7 @@ export const JOBS = [
 export type Job = (typeof JOBS)[number];
 
 /**
- * Buildings and how many of each stand (docs/design.md §5): House, Wheat farm, Woodcutter's camp, Mill, Mine,
+ * Buildings and how many of each stand (docs/design.md §5): House, Wheat farm, Woodcutter's camp, Mill, Bakery, Mine,
  * Blacksmith, Tavern, Barracks, Fletcher and Armory.
  */
 export const BUILDINGS = [
@@ -59,6 +60,7 @@ export const BUILDINGS = [
   'wheatFarm',
   'camp',
   'mill',
+  'bakery',
   'mine',
   'blacksmith',
   'tavern',
@@ -240,7 +242,7 @@ export interface Realm {
   jobs: Record<Job, number>;
   /** Seconds banked toward the next peasant (docs/design.md §4). */
   growth: number;
-  /** Hunger built up while grain and flour are at 0; each 4 points, one person leaves (docs/design.md §4). */
+  /** Hunger built up while grain and bread are at 0; each 4 points, one person leaves (docs/design.md §4). */
   hunger: number;
   buildings: Record<Building, number>;
   /** Storehouse level, from 0 (docs/design.md §5). */
@@ -253,7 +255,7 @@ export interface Realm {
   mood: number;
   /** Seconds banked toward the next person leaving while Angry (§7); 0 in any other band. */
   unrest: number;
-  /** Grain plus flour at the last once-a-second check, to tell whether food fell (§6). */
+  /** Grain plus bread at the last once-a-second check, to tell whether food fell (§6). */
   foodBefore: number;
   /** Open petitions, in the order opened (§8). */
   petitions: Petition[];

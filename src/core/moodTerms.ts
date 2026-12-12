@@ -17,8 +17,8 @@ import { petitionTerms } from './petitions.ts';
 /** The target's base and term weights (§7). */
 export const MOOD_TERMS = {
   base: 50,
-  /** × the share of food eaten as flour, by food units. */
-  flour: 20,
+  /** × the share of food eaten as bread, by food units. */
+  bread: 20,
   /** × the share of people served by supplied Taverns. */
   taverns: 20,
   /** × the starvation shortfall s (§4). */
@@ -50,13 +50,13 @@ export interface MoodTerm {
 export function moodTerms(realm: Realm): MoodTerm[] {
   const people = population(realm);
   const need = foodNeeded(realm);
-  const flourShare = need > 0 ? (eating(realm).flour * FOOD_VALUE.flour) / need : 0;
+  const breadShare = need > 0 ? (eating(realm).bread * FOOD_VALUE.bread) / need : 0;
   const size = Math.min(
     MOOD_TERMS.sizeMax,
     Math.floor(Math.max(0, people - MOOD_TERMS.sizeFree) / MOOD_TERMS.sizePer),
   );
   const terms: MoodTerm[] = [
-    { reason: 'eating flour', value: MOOD_TERMS.flour * flourShare },
+    { reason: 'eating bread', value: MOOD_TERMS.bread * breadShare },
     { reason: 'hungry', value: -MOOD_TERMS.hunger * shortfall(realm) },
     { reason: 'crowded', value: people >= housingCap(realm) ? -MOOD_TERMS.crowded : 0 },
     { reason: 'a large realm', value: -size },

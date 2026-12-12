@@ -19,12 +19,13 @@ export const TOOLS = {
 } as const;
 
 /**
- * The order tools are handed out in (§5): the sort order of §4 Jobs, millers and farmers first;
+ * The order tools are handed out in (§5): the sort order of §4 Jobs, millers, bakers and farmers first;
  * idle people get none. Builders come after farmers, then woodcutters, then smiths, miners, fletchers and armourers.
  * Tavern keepers are not among the jobs a tool speeds up (§5), so they hold none and are left out.
  */
 export const EQUIP_ORDER: readonly Job[] = [
   'miller',
+  'baker',
   'farmer',
   'builder',
   'woodcutter',
@@ -44,6 +45,16 @@ export function equip(tools: number, jobs: Record<Job, number>): Record<Job, num
     left -= got;
   }
   return out;
+}
+
+/** How many workers of `job` hold a tool: what equip() gives it, without building the whole record (the hot path of every step). */
+export function equippedFor(tools: number, jobs: Record<Job, number>, job: Job): number {
+  let left = Math.max(0, Math.floor(tools));
+  for (const j of EQUIP_ORDER) {
+    if (j === job) return Math.min(left, jobs[j]);
+    left -= Math.min(left, jobs[j]);
+  }
+  return 0;
 }
 
 /** Work done by `workers` of whom `equipped` hold a tool, in worker-equivalents: each tool adds 50%. */

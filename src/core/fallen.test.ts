@@ -16,6 +16,7 @@ import { parse, serialize } from './save.ts';
 const NO_JOBS = {
   farmer: 0,
   miller: 0,
+  baker: 0,
   woodcutter: 0,
   miner: 0,
   smith: 0,
@@ -32,6 +33,7 @@ function empty(seed = 1): Realm {
     wheatFarm: 0,
     camp: 0,
     mill: 0,
+    bakery: 0,
     mine: 0,
     blacksmith: 0,
     tavern: 0,
@@ -67,6 +69,7 @@ describe('isFallen (design §4)', () => {
       stores: {
         grain: 200,
         flour: 0,
+        bread: 0,
         wood: 200,
         ore: 50,
         tools: 0,
@@ -167,6 +170,7 @@ describe('tick on a fallen realm', () => {
       stores: {
         grain: 200,
         flour: 0,
+        bread: 0,
         wood: 0,
         ore: 0,
         tools: 0,
@@ -240,7 +244,7 @@ describe('hunger while away (design §4, §11)', () => {
   const hungry = (): Realm => {
     const r = createRealm(1);
     const buildings = { ...r.buildings, wheatFarm: 0, camp: 0 };
-    const stores = { ...r.stores, grain: 0, flour: 0, wood: 0 };
+    const stores = { ...r.stores, grain: 0, flour: 0, bread: 0, wood: 0 };
     return { ...r, buildings, stores, idle: 10, jobs: { ...NO_JOBS } };
   };
 
@@ -302,7 +306,7 @@ describe('hunger while away (design §4, §11)', () => {
 
   it('food that comes back while away still resets hunger', () => {
     const r = { ...hungry(), hunger: 3 };
-    const fed = { ...r, stores: { ...r.stores, flour: 10 } };
+    const fed = { ...r, stores: { ...r.stores, bread: 10 } };
     expect(tick(fed, STEP, { since: fed.time }).hunger).toBe(0);
   });
 

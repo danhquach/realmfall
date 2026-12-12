@@ -208,7 +208,7 @@ describe('the grace period (design §22)', () => {
 /** A standing realm in year 41 with an army that holds off the bandits, so a run of invasions doesn't end it. */
 function defended(): Realm {
   const r = late(
-    { grain: 1500, flour: 400, wood: 400 },
+    { grain: 1500, flour: 400, bread: 0, wood: 400 },
     { storehouse: 2, army: units({ spearman: 60, archer: 40 }) },
   );
   return everySecond({
@@ -586,8 +586,8 @@ describe('loot (design §22)', () => {
   /** A lost battle: no army, so none of the roll matters. */
   const lose = (r: Realm, inv: Units, away = false) => fight(r, 1, inv, away);
 
-  it('takes 25% of grain, flour, wood, ore and gold, rounded down', () => {
-    const r = late({ grain: 40, flour: 20, wood: 12, ore: 4, gold: 5 });
+  it('takes 25% of grain, flour, wood, ore and gold, rounded down (bread has its own test)', () => {
+    const r = late({ grain: 40, flour: 20, bread: 0, wood: 12, ore: 4, gold: 5 });
     const after = lose(r, units({ spearman: 10 }));
     expect(after.stores.grain).toBe(30);
     expect(after.stores.flour).toBe(15);
@@ -596,6 +596,15 @@ describe('loot (design §22)', () => {
     expect(after.stores.gold).toBe(4);
     expect(armyLines(after, r)[0]!.text).toMatch(
       /they took 10 grain, 5 flour, 3 wood, 1 ore, 1 gold;/,
+    );
+  });
+
+  it('takes 25% of the bread too, the best food', () => {
+    const r = late({ grain: 40, flour: 20, bread: 8, wood: 12, ore: 4, gold: 5 });
+    const after = lose(r, units({ spearman: 10 }));
+    expect(after.stores.bread).toBe(6);
+    expect(armyLines(after, r)[0]!.text).toMatch(
+      /they took 10 grain, 5 flour, 2 bread, 3 wood, 1 ore, 1 gold;/,
     );
   });
 
@@ -616,7 +625,7 @@ describe('loot (design §22)', () => {
 
   it('never takes tools or weapons, and says so when there is nothing to take', () => {
     const r = late(
-      { grain: 0, flour: 0, wood: 0, ore: 0, gold: 0, tools: 30, spears: 10, armour: 4 },
+      { grain: 0, flour: 0, bread: 0, wood: 0, ore: 0, gold: 0, tools: 30, spears: 10, armour: 4 },
       {},
     );
     const after = lose(r, units({ spearman: 10 }));
@@ -642,7 +651,7 @@ describe('burning (design §22)', () => {
     const after = fight(r, 1, units({ spearman: 30 }), false);
     return { r, after, text: armyLines(after, r)[0]!.text };
   };
-  const zero = { wheatFarm: 0, camp: 0, mill: 0, mine: 0, tavern: 0, blacksmith: 0 };
+  const zero = { wheatFarm: 0, camp: 0, mill: 0, bakery: 0, mine: 0, tavern: 0, blacksmith: 0 };
 
   it('burns the most numerous of the burnable buildings when E is over 2 × D', () => {
     const { r, after, text } = burned({ ...zero, camp: 2, mine: 1 });

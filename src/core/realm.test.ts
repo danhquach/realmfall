@@ -115,8 +115,8 @@ describe('rates', () => {
 });
 
 describe('goods and eating (design §3)', () => {
-  /** `people` idle people with `grain` and `flour` in store and no one working. */
-  const mouths = (people: number, grain: number, flour: number): Realm => {
+  /** `people` idle people with `grain` and `bread` in store and no one working. */
+  const mouths = (people: number, grain: number, bread: number): Realm => {
     const realm = createRealm(1);
     return {
       ...realm,
@@ -124,6 +124,7 @@ describe('goods and eating (design §3)', () => {
       jobs: {
         farmer: 0,
         miller: 0,
+        baker: 0,
         woodcutter: 0,
         miner: 0,
         smith: 0,
@@ -132,13 +133,13 @@ describe('goods and eating (design §3)', () => {
         fletcher: 0,
         armourer: 0,
       },
-      stores: { ...realm.stores, grain, flour },
+      stores: { ...realm.stores, grain, bread },
     };
   };
 
-  it('has the five goods, flour worth 3 food and grain 1', () => {
-    expect(RESOURCES.slice(0, 5)).toEqual(['grain', 'flour', 'wood', 'ore', 'tools']);
-    expect(RESOURCES.slice(5)).toEqual([
+  it('has the six goods, bread worth 5 food and grain 1', () => {
+    expect(RESOURCES.slice(0, 6)).toEqual(['grain', 'flour', 'bread', 'wood', 'ore', 'tools']);
+    expect(RESOURCES.slice(6)).toEqual([
       'gold',
       'spears',
       'bows',
@@ -148,42 +149,49 @@ describe('goods and eating (design §3)', () => {
       'shields',
       'armour',
     ]);
-    expect(FOOD_VALUE).toEqual({ grain: 1, flour: 3 });
+    expect(FOOD_VALUE).toEqual({ grain: 1, bread: 5 });
   });
 
-  it('eats flour first: 6 people eat 1 flour/s and no grain', () => {
-    expect(eating(mouths(6, 100, 50))).toEqual({ flour: 1, grain: 0 });
+  it('eats bread first: 6 people eat 0.6 bread/s and no grain', () => {
+    expect(eating(mouths(6, 100, 50))).toEqual({ bread: 0.6, grain: 0 });
     const r = rates(mouths(6, 100, 50));
-    expect(r.flour).toBeCloseTo(-1);
+    expect(r.bread).toBeCloseTo(-0.6);
     expect(r.grain).toBeCloseTo(0);
   });
 
-  it('eats grain once flour runs out: 6 people eat 3 grain/s', () => {
-    expect(eating(mouths(6, 100, 0))).toEqual({ flour: 0, grain: 3 });
+  it('eats grain once bread runs out: 6 people eat 3 grain/s', () => {
+    expect(eating(mouths(6, 100, 0))).toEqual({ bread: 0, grain: 3 });
   });
 
-  it('takes the rest from grain in a second where flour covers part of the need', () => {
-    // 6 people need 3 food/s; 0.5 flour gives 1.5 of it and grain the other 1.5.
-    const e = eating(mouths(6, 100, 0.5));
-    expect(e.flour).toBeCloseTo(0.5);
+  it('does not eat flour: it is no food without a baker', () => {
+    const r = { ...mouths(6, 100, 0), stores: { ...mouths(6, 100, 0).stores, flour: 100 } };
+    expect(eating(r)).toEqual({ bread: 0, grain: 3 });
+    expect(rates(r).flour).toBeCloseTo(0);
+  });
+
+  it('takes the rest from grain in a second where bread covers part of the need', () => {
+    // 6 people need 3 food/s; 0.3 bread gives 1.5 of it and grain the other 1.5.
+    const e = eating(mouths(6, 100, 0.3));
+    expect(e.bread).toBeCloseTo(0.3);
     expect(e.grain).toBeCloseTo(1.5);
-    // In a 0.25 s step 0.5 flour covers the whole step (0.25 flour at 1 flour/s).
-    const step = eating(mouths(6, 100, 0.5), 0.25);
-    expect(step.flour).toBeCloseTo(1);
+    // In a 0.25 s step 0.3 bread covers the whole step (0.15 bread at 0.6 bread/s).
+    const step = eating(mouths(6, 100, 0.3), 0.25);
+    expect(step.bread).toBeCloseTo(0.6);
     expect(step.grain).toBeCloseTo(0);
-    // 0.1 flour gives 0.3 of the step's 0.75 food; grain gives the other 0.45.
-    const after = tick(mouths(6, 100, 0.1), 0.25);
-    expect(after.stores.flour).toBe(0);
+    // 0.06 bread gives 0.3 of the step's 0.75 food; grain gives the other 0.45.
+    const after = tick(mouths(6, 100, 0.06), 0.25);
+    expect(after.stores.bread).toBe(0);
     expect(after.stores.grain).toBeCloseTo(100 - (0.75 - 0.3));
   });
 
-  it('eats exactly the food needed when flour runs out mid-step', () => {
-    // 6 people need 0.75 food in a 0.25 s step; 0.05 flour (0.15 food) covers part, grain the rest.
+  it('eats exactly the food needed when bread runs out mid-step', () => {
+    // 4 people and 2 farmers need 3 food/s: 0.75 in a 0.25 s step; 0.03 bread (0.15 food) covers part, grain the rest.
     const realm = {
-      ...mouths(4, 10, 0.05),
+      ...mouths(4, 10, 0.03),
       jobs: {
         farmer: 2,
         miller: 0,
+        baker: 0,
         woodcutter: 0,
         miner: 0,
         smith: 0,
@@ -195,34 +203,41 @@ describe('goods and eating (design §3)', () => {
     };
     const after = tick(realm, 0.25);
     const eaten =
-      (realm.stores.flour - after.stores.flour) * FOOD_VALUE.flour +
+      (realm.stores.bread - after.stores.bread) * FOOD_VALUE.bread +
       (realm.stores.grain + 2 * 1.5 * 0.25 - after.stores.grain) * FOOD_VALUE.grain;
-    expect(after.stores.flour).toBe(0);
+    expect(after.stores.bread).toBe(0);
     expect(eaten).toBeCloseTo(6 * 0.5 * 0.25);
   });
 
   it('a zero step does not poison the stores', () => {
-    expect(eating(mouths(6, 100, 0), 0)).toEqual({ flour: 0, grain: 3 });
+    expect(eating(mouths(6, 100, 0), 0)).toEqual({ bread: 0, grain: 3 });
     expect(tick(mouths(6, 100, 0), 0).stores).toEqual(mouths(6, 100, 0).stores);
   });
 
-  it('is not starving while either grain or flour is left', () => {
+  it('is not starving while either grain or bread is left', () => {
     expect(shortfall(mouths(6, 0, 1))).toBe(0);
     expect(shortfall(mouths(6, 1, 0))).toBe(0);
     expect(shortfall(mouths(6, 0, 0))).toBe(1);
   });
 
-  it('grows on grain plus flour over 5', () => {
-    // 3 grain + 3 flour = 6 > 5: one person arrives after 4 s.
+  it('grows on grain plus bread over 5', () => {
+    // 3 grain + 3 bread = 6 > 5: one person arrives after 4 s.
     const realm = { ...mouths(6, 3, 3), growth: 3.9 };
     expect(population(tick(realm, 0.25))).toBe(7);
     const short = { ...mouths(6, 2.5, 2.5), growth: 3.9 };
     expect(population(tick(short, 0.25))).toBe(6);
+    // Flour does not count as food.
+    const floury = {
+      ...mouths(6, 0, 0),
+      stores: { ...mouths(6, 0, 0).stores, flour: 100 },
+      growth: 3.9,
+    };
+    expect(population(tick(floury, 0.25))).toBe(6);
   });
 
-  it('resets hunger on flour alone', () => {
+  it('resets hunger on bread alone', () => {
     const hungry = { ...mouths(6, 0, 0), hunger: 3 };
-    expect(tick({ ...hungry, stores: { ...hungry.stores, flour: 10 } }, 0.25).hunger).toBe(0);
+    expect(tick({ ...hungry, stores: { ...hungry.stores, bread: 10 } }, 0.25).hunger).toBe(0);
   });
 
   it('caps every good at the Storehouse level, losing the rest', () => {
@@ -233,6 +248,7 @@ describe('goods and eating (design §3)', () => {
       stores: {
         grain: 1e6,
         flour: 1e6,
+        bread: 1e6,
         wood: 1e6,
         ore: 1e6,
         tools: 1e6,
@@ -250,6 +266,7 @@ describe('goods and eating (design §3)', () => {
     expect(storeCaps(full)).toEqual({
       grain: 300,
       flour: 150,
+      bread: 150,
       wood: 200,
       ore: 100,
       tools: 30,
@@ -284,6 +301,7 @@ describe('tick', () => {
         wheatFarm: 0,
         camp: 1,
         mill: 0,
+        bakery: 0,
         mine: 0,
         blacksmith: 0,
         tavern: 0,
@@ -316,6 +334,7 @@ describe('createRealm', () => {
       wheatFarm: 2,
       camp: 1,
       mill: 0,
+      bakery: 0,
       mine: 0,
       blacksmith: 0,
       tavern: 0,
@@ -328,6 +347,7 @@ describe('createRealm', () => {
     expect(realm.stores).toEqual({
       grain: 100,
       flour: 0,
+      bread: 0,
       wood: 60,
       ore: 0,
       tools: 0,
@@ -350,6 +370,7 @@ describe('createRealm', () => {
     expect(realm.jobs).toEqual({
       farmer: 6,
       miller: 0,
+      baker: 0,
       woodcutter: 2,
       miner: 0,
       smith: 0,
@@ -438,6 +459,7 @@ describe('tick purity and time', () => {
       jobs: {
         farmer: 9,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 0,
         smith: 0,
@@ -468,6 +490,7 @@ describe('jobs and places (design §4)', () => {
         jobs: {
           farmer: 0,
           miller: 0,
+          baker: 0,
           woodcutter: 0,
           miner: 0,
           smith: 0,
@@ -481,6 +504,7 @@ describe('jobs and places (design §4)', () => {
           wheatFarm: farms,
           camp: camps,
           mill: 0,
+          bakery: 0,
           mine: 0,
           blacksmith: 0,
           tavern: 0,
@@ -519,6 +543,7 @@ describe('jobs and places (design §4)', () => {
     expect(realm.jobs).toEqual({
       farmer: 12,
       miller: 0,
+      baker: 0,
       woodcutter: 6,
       miner: 0,
       smith: 0,
@@ -535,6 +560,7 @@ describe('jobs and places (design §4)', () => {
     expect(village(3, 2, 1).jobs).toEqual({
       farmer: 2,
       miller: 0,
+      baker: 0,
       woodcutter: 1,
       miner: 0,
       smith: 0,
@@ -547,6 +573,7 @@ describe('jobs and places (design §4)', () => {
     expect(village(1, 2, 1).jobs).toEqual({
       farmer: 1,
       miller: 0,
+      baker: 0,
       woodcutter: 0,
       miner: 0,
       smith: 0,
@@ -570,6 +597,7 @@ describe('jobs and places (design §4)', () => {
     expect(realm.jobs).toEqual({
       farmer: 5,
       miller: 0,
+      baker: 0,
       woodcutter: 2,
       miner: 0,
       smith: 0,
@@ -597,6 +625,7 @@ describe('jobs and places (design §4)', () => {
     expect(none.jobs).toEqual({
       farmer: 0,
       miller: 0,
+      baker: 0,
       woodcutter: 0,
       miner: 0,
       smith: 0,
@@ -617,6 +646,7 @@ describe('jobs and places (design §4)', () => {
       jobs: {
         farmer: 0,
         miller: 0,
+        baker: 0,
         woodcutter: 0,
         miner: 0,
         smith: 0,
@@ -660,6 +690,7 @@ describe('jobs and places (design §4)', () => {
       jobs: {
         farmer: 6,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 0,
         smith: 0,
@@ -681,6 +712,7 @@ describe('jobs and places (design §4)', () => {
         jobs: {
           farmer: 1,
           miller: 0,
+          baker: 0,
           woodcutter: 0,
           miner: 0,
           smith: 0,
@@ -698,6 +730,7 @@ describe('jobs and places (design §4)', () => {
         jobs: {
           farmer: 0,
           miller: 0,
+          baker: 0,
           woodcutter: 0,
           miner: 0,
           smith: 0,
@@ -715,6 +748,7 @@ describe('jobs and places (design §4)', () => {
         jobs: {
           farmer: 0,
           miller: 0,
+          baker: 0,
           woodcutter: 0,
           miner: 0,
           smith: 0,
@@ -777,6 +811,7 @@ describe('growth (design §4)', () => {
         wheatFarm: 4,
         camp: 1,
         mill: 0,
+        bakery: 0,
         mine: 0,
         blacksmith: 0,
         tavern: 0,
@@ -803,6 +838,7 @@ describe('growth (design §4)', () => {
       stores: {
         grain: 5,
         flour: 0,
+        bread: 0,
         wood: 0,
         ore: 0,
         tools: 0,
@@ -819,6 +855,7 @@ describe('growth (design §4)', () => {
       jobs: {
         farmer: 2,
         miller: 0,
+        baker: 0,
         woodcutter: 0,
         miner: 0,
         smith: 0,
@@ -846,6 +883,7 @@ describe('growth (design §4)', () => {
       stores: {
         grain: 5.01,
         flour: 0,
+        bread: 0,
         wood: 0,
         ore: 0,
         tools: 0,
@@ -862,6 +900,7 @@ describe('growth (design §4)', () => {
       jobs: {
         farmer: 3,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 0,
         smith: 0,
@@ -883,6 +922,7 @@ describe('growth (design §4)', () => {
       stores: {
         grain: 5.5,
         flour: 0,
+        bread: 0,
         wood: 0,
         ore: 0,
         tools: 0,
@@ -898,6 +938,7 @@ describe('growth (design §4)', () => {
       jobs: {
         farmer: 0,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 0,
         smith: 0,
@@ -936,6 +977,7 @@ describe('starvation (design §4)', () => {
   const empty = {
     grain: 0,
     flour: 0,
+    bread: 0,
     wood: 0,
     ore: 0,
     tools: 0,
@@ -964,6 +1006,7 @@ describe('starvation (design §4)', () => {
       jobs: {
         farmer: 0,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 0,
         smith: 0,
@@ -991,6 +1034,7 @@ describe('starvation (design §4)', () => {
       jobs: {
         farmer: 3,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 0,
         smith: 0,
@@ -1016,6 +1060,7 @@ describe('starvation (design §4)', () => {
       jobs: {
         farmer: 0,
         miller: 0,
+        baker: 0,
         woodcutter: 1,
         miner: 1,
         smith: 0,
@@ -1047,6 +1092,7 @@ describe('starvation (design §4)', () => {
       jobs: {
         farmer: 1,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 2,
         smith: 0,
@@ -1074,6 +1120,7 @@ describe('starvation (design §4)', () => {
       jobs: {
         farmer: 0,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 0,
         smith: 0,
@@ -1088,6 +1135,7 @@ describe('starvation (design §4)', () => {
         wheatFarm: 0,
         camp: 1,
         mill: 0,
+        bakery: 0,
         mine: 0,
         blacksmith: 0,
         tavern: 0,
@@ -1107,6 +1155,7 @@ describe('starvation (design §4)', () => {
       jobs: {
         farmer: 0,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 0,
         smith: 0,
@@ -1130,6 +1179,7 @@ describe('starvation (design §4)', () => {
       jobs: {
         farmer: 0,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 0,
         smith: 0,
@@ -1156,6 +1206,7 @@ describe('starvation (design §4)', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 0,
         ore: 0,
         tools: 0,
@@ -1171,6 +1222,7 @@ describe('starvation (design §4)', () => {
       jobs: {
         farmer: 0,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 2,
         smith: 0,
@@ -1202,6 +1254,7 @@ describe('store caps (design §3)', () => {
       jobs: {
         farmer: 20,
         miller: 0,
+        baker: 0,
         woodcutter: 10,
         miner: 10,
         smith: 0,
@@ -1215,6 +1268,7 @@ describe('store caps (design §3)', () => {
     expect(next.stores).toEqual({
       grain: 300,
       flour: 0,
+      bread: 0,
       wood: 200,
       ore: 100,
       tools: 0,
@@ -1236,6 +1290,7 @@ describe('store caps (design §3)', () => {
       stores: {
         grain: 900,
         flour: 900,
+        bread: 900,
         wood: 900,
         ore: 900,
         tools: 900,
@@ -1260,6 +1315,7 @@ describe('store caps (design §3)', () => {
       jobs: {
         farmer: 12,
         miller: 0,
+        baker: 0,
         woodcutter: 20,
         miner: 0,
         smith: 0,
@@ -1287,6 +1343,7 @@ describe('Storehouse (design §5)', () => {
       {
         grain: 300,
         flour: 150,
+        bread: 150,
         wood: 200,
         ore: 100,
         tools: 30,
@@ -1302,6 +1359,7 @@ describe('Storehouse (design §5)', () => {
       {
         grain: 800,
         flour: 400,
+        bread: 400,
         wood: 500,
         ore: 250,
         tools: 75,
@@ -1317,6 +1375,7 @@ describe('Storehouse (design §5)', () => {
       {
         grain: 2000,
         flour: 1000,
+        bread: 1000,
         wood: 1500,
         ore: 600,
         tools: 180,
@@ -1332,6 +1391,7 @@ describe('Storehouse (design §5)', () => {
       {
         grain: 5000,
         flour: 2500,
+        bread: 2500,
         wood: 4000,
         ore: 1500,
         tools: 450,
@@ -1358,6 +1418,7 @@ describe('Storehouse (design §5)', () => {
       caps: {
         grain: 15000,
         flour: 7500,
+        bread: 7500,
         wood: 12000,
         ore: 4500,
         tools: 1350,
@@ -1415,6 +1476,7 @@ describe('Storehouse (design §5)', () => {
         stores: {
           grain: 0,
           flour: 0,
+          bread: 0,
           wood: 120,
           ore: 0,
           tools: 0,
@@ -1444,6 +1506,7 @@ describe('Storehouse (design §5)', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 59,
         ore: 0,
         tools: 0,
@@ -1480,6 +1543,7 @@ describe('canAfford / pay', () => {
     expect(pay(realm, { grain: 100, wood: 60 }).stores).toEqual({
       grain: 0,
       flour: 0,
+      bread: 0,
       wood: 0,
       ore: 0,
       tools: 0,
@@ -1502,6 +1566,7 @@ describe('canAfford / pay', () => {
       jobs: {
         farmer: 4,
         miller: 0,
+        baker: 0,
         woodcutter: 6,
         miner: 0,
         smith: 0,
@@ -1568,6 +1633,7 @@ describe('construction queue (design §5)', () => {
       stores: {
         grain: 200,
         flour: 0,
+        bread: 0,
         wood: 200,
         ore: 50,
         tools: 0,
@@ -1619,6 +1685,7 @@ describe('construction queue (design §5)', () => {
       jobs: {
         farmer: 1,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 0,
         smith: 0,
@@ -1630,6 +1697,7 @@ describe('construction queue (design §5)', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 200,
         ore: 50,
         tools: 0,
@@ -1670,6 +1738,7 @@ describe('construction queue (design §5)', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 6000,
         ore: 0,
         tools: 0,
@@ -1725,6 +1794,7 @@ describe('construction queue (design §5)', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 500,
         ore: 250,
         tools: 0,
@@ -1773,9 +1843,9 @@ describe('construction queue (design §5)', () => {
     for (const i of [-1, 1, 0.5, NaN]) expect(cancelOrder(realm, i)).toBe(realm);
   });
 
-  it('House, Wheat farm, camp, Mill, Mine and Storehouse level 1 need nothing', () => {
+  it('House, Wheat farm, camp, Mill, Mine and Storehouse level 1 need nothing, the Bakery a Mill', () => {
     for (const c of CONSTRUCTIONS) {
-      if (!['blacksmith', 'barracks', 'armory', 'wall'].includes(c))
+      if (!['bakery', 'blacksmith', 'barracks', 'armory', 'wall'].includes(c))
         expect(unmetNeeds(crew(0), c)).toEqual([]);
     }
     expect(needText({ building: 'wheatFarm', level: 1 })).toBe('Wheat farm');
@@ -1785,7 +1855,7 @@ describe('construction queue (design §5)', () => {
 
   it('tops each construction at its maximum', () => {
     expect(CONSTRUCTIONS.map((c) => CONSTRUCTION_INFO[c].max)).toEqual([
-      ...Array(10).fill(Infinity),
+      ...Array(11).fill(Infinity),
       STOREHOUSE_MAX,
       WALL.max,
     ]);
@@ -1798,6 +1868,7 @@ describe('construction queue (design §5)', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 1e300,
         ore: 1e300,
         tools: 0,
@@ -1847,6 +1918,7 @@ describe('construction queue (design §5)', () => {
       jobs: {
         farmer: 1,
         miller: 0,
+        baker: 0,
         woodcutter: 0,
         miner: 0,
         smith: 0,
@@ -1860,6 +1932,7 @@ describe('construction queue (design §5)', () => {
         wheatFarm: 1,
         camp: 0,
         mill: 0,
+        bakery: 0,
         mine: 0,
         blacksmith: 0,
         tavern: 0,
@@ -1888,6 +1961,7 @@ describe('build counts (design §5)', () => {
       stores: {
         grain: 1000,
         flour: 0,
+        bread: 0,
         wood: 4000,
         ore: 1000,
         tools: 0,
@@ -2138,6 +2212,7 @@ describe('people build basic needs (design §6)', () => {
         wheatFarm: 2,
         camp: 1,
         mill: 0,
+        bakery: 0,
         mine: 0,
         blacksmith: 0,
         tavern: 0,
@@ -2385,6 +2460,7 @@ describe('events (design §12)', () => {
       stores: {
         grain: 290,
         flour: 0,
+        bread: 0,
         wood: 0,
         ore: 100,
         tools: 0,
@@ -2415,6 +2491,7 @@ describe('events (design §12)', () => {
       jobs: {
         farmer: 3,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 1,
         smith: 0,
@@ -2430,6 +2507,7 @@ describe('events (design §12)', () => {
     expect(after.jobs).toEqual({
       farmer: 3,
       miller: 0,
+      baker: 0,
       woodcutter: 2,
       miner: 0,
       smith: 0,
@@ -2448,6 +2526,7 @@ describe('events (design §12)', () => {
       jobs: {
         farmer: 4,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 0,
         smith: 0,
@@ -2612,6 +2691,7 @@ describe('Chronicle (design §12)', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 0,
         ore: 0,
         tools: 0,
@@ -2679,6 +2759,7 @@ describe('Chronicle (design §12)', () => {
       jobs: {
         farmer: 0,
         miller: 0,
+        baker: 0,
         woodcutter: 0,
         miner: 0,
         smith: 0,
@@ -2777,11 +2858,12 @@ describe('Goals (design §10)', () => {
     idle: 100,
     storehouse: 2,
     mood: 85,
-    buildings: { ...start().buildings, mill: 1, mine: 1, tavern: 1 },
+    buildings: { ...start().buildings, mill: 1, bakery: 0, mine: 1, tavern: 1 },
     stores: { ...start().stores, tools: 20 },
     jobs: {
       farmer: 6,
       miller: 2,
+      baker: 0,
       woodcutter: 2,
       miner: 3,
       smith: 0,
@@ -2830,6 +2912,7 @@ describe('Goals (design §10)', () => {
       jobs: {
         farmer: 20,
         miller: 0,
+        baker: 0,
         woodcutter: 5,
         miner: 2,
         smith: 0,

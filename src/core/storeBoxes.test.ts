@@ -43,6 +43,7 @@ describe('storeBoxes: a box for every good (§14)', () => {
     expect(fresh.filter((b) => b.shown).map((b) => b.good)).toEqual([
       'grain',
       'flour',
+      'bread',
       'wood',
       'ore',
       'tools',
@@ -154,7 +155,7 @@ describe('a box at its cap or falling to 0 is marked (§14)', () => {
   it('puts the cue word in the box text, not in colour alone', () => {
     const realm = createRealm(1);
     const caps = storehouseLevel(0).caps;
-    const full = storeBoxes({ ...realm, stores: { ...realm.stores, wood: caps.wood } })[2]!;
+    const full = storeBoxes({ ...realm, stores: { ...realm.stores, wood: caps.wood } })[3]!;
     expect(full.state).toBe('full');
     expect(full.cue).toBe('Full');
     expect(full.rate.trimEnd().endsWith('Full')).toBe(true);
