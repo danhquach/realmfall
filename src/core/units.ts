@@ -90,8 +90,7 @@ export const UNIT_INFO: Record<Unit, UnitInfo> = {
   cavalry: {
     name: 'Cavalry',
     plural: 'Cavalry',
-    // TODO(#169 RF-437 Horse pasture): cavalry also needs a horse, a good from the Horse pasture.
-    needs: { swords: 1 },
+    needs: { swords: 1, horses: 1 },
     base: 4,
     upkeep: UPKEEP.cavalry,
     beats: ['archer', 'crossbowman'],

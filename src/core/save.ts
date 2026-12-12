@@ -51,7 +51,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 28;
+export const SAVE_VERSION = 29;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -483,6 +483,7 @@ function realm(v: unknown): Realm {
     'hopper',
     'brewer',
     'orchardist',
+    'herder',
     'smith',
     'keeper',
     'fletcher',

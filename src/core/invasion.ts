@@ -63,11 +63,16 @@ const LOOTED = [
   'stone',
   'hops',
   'ale',
+  'horses',
   'gold',
 ] as const satisfies readonly Resource[];
 
-/** The word for one of a good whose name is a plural, in the loot line ("1 hop", not "1 hops"; "1 apple"). */
-const SINGULAR: Partial<Record<Resource, string>> = { hops: 'hop', apples: 'apple' };
+/** The word for one of a good whose name is a plural, in the loot line ("1 hop", not "1 hops"; "1 apple", "1 horse"). */
+const SINGULAR: Partial<Record<Resource, string>> = {
+  hops: 'hop',
+  apples: 'apple',
+  horses: 'horse',
+};
 
 /** The buildings that can burn, in the order a tie is broken (§22 Battle). */
 const BURNABLE = [

@@ -2,7 +2,7 @@
 /** The goods (docs/design.md §3). */
 export const CORE_GOODS = ['grain', 'flour', 'bread', 'wood', 'ore', 'stone', 'tools'] as const;
 
-/** Gold, hops, ale, apples and the weapon goods made by fletchers and armourers (docs/design.md §3, §21). */
+/** Gold, hops, ale, apples, horses and the weapon goods made by fletchers and armourers (docs/design.md §3, §21). */
 export const ARMS = [
   'spears',
   'bows',
@@ -13,7 +13,15 @@ export const ARMS = [
   'armour',
 ] as const;
 
-export const RESOURCES = [...CORE_GOODS, 'gold', 'hops', 'ale', 'apples', ...ARMS] as const;
+export const RESOURCES = [
+  ...CORE_GOODS,
+  'gold',
+  'hops',
+  'ale',
+  'apples',
+  'horses',
+  ...ARMS,
+] as const;
 
 export type Resource = (typeof RESOURCES)[number];
 
@@ -46,6 +54,7 @@ export const JOBS = [
   'hopper',
   'brewer',
   'orchardist',
+  'herder',
   'smith',
   'keeper',
   'builder',
@@ -56,7 +65,7 @@ export const JOBS = [
 export type Job = (typeof JOBS)[number];
 
 /**
- * Buildings and how many of each stand (docs/design.md §5): House, Wheat farm, Apple orchard, Hop farm, Woodcutter's camp, Mill, Bakery, Mine,
+ * Buildings and how many of each stand (docs/design.md §5): House, Wheat farm, Apple orchard, Hop farm, Horse pasture, Woodcutter's camp, Mill, Bakery, Mine,
  * Blacksmith, Quarry, Brewery, Tavern, Chapel, Market, Well, Barracks, Fletcher and Armory.
  */
 export const BUILDINGS = [
@@ -64,6 +73,7 @@ export const BUILDINGS = [
   'wheatFarm',
   'orchard',
   'hopFarm',
+  'horsePasture',
   'camp',
   'mill',
   'bakery',

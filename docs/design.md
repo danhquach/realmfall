@@ -32,7 +32,7 @@ them. For anything more they petition you, and every answer has a price.
 ## 2. Core loop
 
 ```
-people ─► pick jobs ─► grain / flour / bread / apples / wood / ore / stone / hops / ale / tools
+people ─► pick jobs ─► grain / flour / bread / apples / wood / ore / stone / hops / ale / horses / tools
    ▲                                   │
    │                                   ▼
    │        people build basic needs (House, Wheat farm, Woodcutter's camp)
@@ -59,6 +59,7 @@ is the only way to lose (§4).
 | Stone | Quarrymen (0.4/s each) | The Wall (§5, §22) |
 | Hops | Hoppers (0.5/s each) | Brewers (§5 *Roster*) |
 | Ale | Brewers (1 hop → 1 ale per s, 0.5/s each) | Taverns (0.25/s each while serving it, §7) |
+| Horses | Herders (0.1/s each) | Cavalry (§21 *Units*) |
 | Tools | Smiths (1 per 5 s each, from 1 ore and 1 wood) | Workers (§5 *Tools*) |
 | Gold | Markets (1/s each, §5); plunder and conquest (§23) | Tribute (§23), soldiers' upkeep (§21) |
 | Spears, bows, crossbows, halberds, swords, shields, armour | Fletchers and armourers (§21 *Making*) | Training and equipping soldiers (§21) |
@@ -99,6 +100,7 @@ Gold is a good like the others, capped by the Storehouse (§5). It comes from th
   one Mill (2 millers, 3 flour a second) keeps three Bakeries in flour, enough for 30.
 - **Hop growing:** a hopper grows 0.5 hops a second, at the mood work speed (§7), like a quarryman with stone. Hops are a raw good: only the Brewery's brewers take them out of the store (*Brewing*), so with no brewer they pile up to their cap. Hoppers grow only hops that fit under the cap, the same rule as the Mill and the Quarry: with hops at their cap they grow none, so no hops are lost over it. They grow by the room under the cap alone, so a brewer at work at the cap uses the store and the hoppers refill it (the store sits within half a hop of its cap). A drought (§12) cuts farmers' grain only; hops are not food and are not touched.
 - **Brewing:** a brewer brews up to 0.5 hops a second into the same amount of ale, at the mood work speed (§7), like a miller with grain. A Brewery brews only hops that exist (the store plus what the hoppers grow that second) and only ale that fits under the cap, the same rule as the Mill: with ale at its cap the brewers brew just the ale the Taverns at work use (0.25 a second each while serving it, §7), so no ale is lost and no hop is wasted. A brewer's work shrinks by (1 − s) while starving (§4), like every job but farming. With 1 brewer place a Brewery makes 0.5 ale a second, enough for 2 Taverns (60 people); one hopper grows the hops of one brewer, so a Hop farm (2 hoppers) feeds 2 Breweries. A tool speeds a brewer up by 50% like the other workers (§5 *Tools*). Ale is the realm's only luxury: nothing eats it and no job needs it.
+- **Horse raising:** a herder raises 0.1 horses a second (a horse every 10 s), at the mood work speed (§7), like a hopper with hops. Horses are a raw good with their own Storehouse cap, the cap of ore at every level (§5): only cavalry training takes them out of the store, one for each cavalry ordered (§21 *Training*), so with no cavalry ordered they pile up to the cap. Herders raise only horses that fit under the cap, the same rule as the Mill and the Quarry: with horses at their cap they raise none, so no horse is lost over it. A herder's work shrinks by (1 − s) while starving (§4), like every job but farming. A Horse pasture (2 herders) raises 0.2 horses a second, 12 a minute. A tool speeds a herder up by 50% like the other workers (§5 *Tools*). Horses are not food and are not touched by a drought (§12).
 - **Quarrying:** a quarryman digs 0.4 stone a second, at the mood work speed (§7), like a miner with ore. Stone is used only by the Wall, so nothing takes it out of the store between orders. Quarrymen dig only stone that fits under the cap, the same rule as the Mill: with stone at its cap they dig none, so no stone is lost over it.
 - **Caps:** every good has a cap set by the Storehouse level (§5). A store
   stops filling at its cap and anything over it is lost, whatever the source
@@ -110,11 +112,11 @@ Gold is a good like the others, capped by the Storehouse (§5). It comes from th
 
 | | |
 |---|---|
-| Stores | 100 grain, 0 flour, 0 bread, 0 apples, 60 wood, 0 ore, 0 stone, 0 hops, 0 ale, 0 tools, 0 gold, no weapons |
+| Stores | 100 grain, 0 flour, 0 bread, 0 apples, 60 wood, 0 ore, 0 stone, 0 hops, 0 ale, 0 horses, 0 tools, 0 gold, no weapons |
 | People | 10 |
 | Buildings | 3 Houses, 2 Wheat farms, 1 Woodcutter's camp; Storehouse level 0 |
 | Housing | 15 |
-| Store caps | 300 grain, 150 flour, 150 bread, 200 wood, 100 ore, 150 stone, 30 tools, 100 gold, 100 hops, 100 ale, 100 apples and 100 of each weapon good (Storehouse level 0) |
+| Store caps | 300 grain, 150 flour, 150 bread, 200 wood, 100 ore, 150 stone, 30 tools, 100 gold, 100 hops, 100 ale, 100 apples, 100 horses and 100 of each weapon good (Storehouse level 0) |
 | Mood | 60 (Content) |
 | Realm | Hearthmoor |
 
@@ -142,7 +144,7 @@ takes from the people the earlier steps left over:
    farm places. Millers are taken only as many as these farmers can feed, as before, now counting the apples picked.
 5. **Builders:** builder places, while a site is being worked or any site in the queue can start (its cost is in store, §6).
 6. **Woodcutters:** every camp place.
-7. **Tavern keepers, then smiths, then miners, then quarrymen, then brewers, then hoppers, then fletchers, then armourers:** every place. Brewers come before the hoppers, like smiths before miners: with two spare people, one brews and one grows hops (0.5 hops a second each, so the pair keeps one Brewery going), instead of two hoppers piling hops no one brews.
+7. **Tavern keepers, then smiths, then miners, then quarrymen, then brewers, then hoppers, then herders, then fletchers, then armourers:** every place. Brewers come before the hoppers, like smiths before miners: with two spare people, one brews and one grows hops (0.5 hops a second each, so the pair keeps one Brewery going), instead of two hoppers piling hops no one brews. Herders come after the hoppers, so the horses, which only cavalry uses (§21), are raised only by people who would otherwise do nothing.
 8. **Farmers again:** any farm places still empty.
 9. Anyone left over is **idle**: they eat and do nothing.
 
@@ -170,7 +172,7 @@ As before, measured against grain, bread and apples.
   slowed by s). Flour no baker bakes counts for nothing.
 - **People leave:** hunger builds at s per second; each 4 points of hunger,
   one person leaves. Hunger resets to 0 once grain, bread or apples are above 0.
-- **Who leaves first:** the sick (§12), then idle people, then recruits (the newest first; their weapons go back to the store, §21), fletchers, armourers, miners, quarrymen, hoppers, brewers, smiths, Tavern keepers, woodcutters, builders, bakers, millers, orchardists, soldiers (chosen as in desertion, §21) and farmers, in that order, so farmers stay longest.
+- **Who leaves first:** the sick (§12), then idle people, then recruits (the newest first; their weapons go back to the store, §21), fletchers, armourers, miners, quarrymen, hoppers, brewers, herders, smiths, Tavern keepers, woodcutters, builders, bakers, millers, orchardists, soldiers (chosen as in desertion, §21) and farmers, in that order, so farmers stay longest.
 - **Penalty:** while s > 0 every job except farming (millers and bakers included) works at (1 − s), and the
   realm does not grow. Farming is not reduced, so starvation can't feed on
   itself.
@@ -217,12 +219,13 @@ the Wall): each level costs more and does more.
 | Wheat farm | Agriculture | 30 wood | 20 | — | 3 farmers | Grain |
 | Apple orchard | Agriculture | 30 wood | 20 | — | 2 orchardists | Apples, a second food worth 2: 1 apple/s each, 2 a second for an Apple orchard, which feeds 8 people |
 | Hop farm | Agriculture | 30 wood | 20 | — | 2 hoppers | Hops, for the Brewery: 0.5 hops/s each, 1 a second for a Hop farm |
+| Horse pasture | Agriculture | 30 wood | 20 | — | 2 herders | Horses, for cavalry: 0.1 horses/s each, 0.2 a second for a Horse pasture |
 | Barracks | Military | 80 wood, 20 ore | 60 | A Mine | — | Trains foot soldiers, one recruit at a time each (§21) |
 | Fletcher | Military | 60 wood | 40 | — | 1 fletcher | Bows and crossbows (§21) |
 | Armory | Military | 80 wood, 30 ore | 60 | A Blacksmith | 2 armourers | Spears, halberds, swords, shields and armour (§21) |
 | Wall level n | Military | 50 × 2ⁿ⁻¹ wood, 30 × 2ⁿ⁻¹ stone | 50 × 2ⁿ⁻¹ | Level n − 1; a Barracks; a Quarry; at most level 5 | — | +20% defence per level against invasions (§22) |
 
-Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a heading per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18). The Bakery adds a bread store, a baker job and a `bakery` building to the save (SAVE_VERSION 19). The Well adds a `well` building, and the disasters add card ids and a `timed` list (§12), at SAVE_VERSION 21; the factions add a `factions` record and each petition's `waited` count (§8), at SAVE_VERSION 22. The Chapel adds a `chapel` building and the faithful faction to the `factions` record, at SAVE_VERSION 23. The Market adds a `market` building, at SAVE_VERSION 24. The Quarry adds a stone store, a quarryman job and a `quarry` building, at SAVE_VERSION 25. The Hop farm adds a hops store, a hopper job and a `hopFarm` building, at SAVE_VERSION 26. The Brewery adds an ale store, a brewer job, a `brewery` building and the ale count of the Tavern supply, at SAVE_VERSION 27. The Apple orchard adds an apples store, an orchardist job and an `orchard` building, and the food noted for the last second (`foodBefore`) counts apples too, at SAVE_VERSION 28. A save of an older version starts a new game.
+Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a heading per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18). The Bakery adds a bread store, a baker job and a `bakery` building to the save (SAVE_VERSION 19). The Well adds a `well` building, and the disasters add card ids and a `timed` list (§12), at SAVE_VERSION 21; the factions add a `factions` record and each petition's `waited` count (§8), at SAVE_VERSION 22. The Chapel adds a `chapel` building and the faithful faction to the `factions` record, at SAVE_VERSION 23. The Market adds a `market` building, at SAVE_VERSION 24. The Quarry adds a stone store, a quarryman job and a `quarry` building, at SAVE_VERSION 25. The Hop farm adds a hops store, a hopper job and a `hopFarm` building, at SAVE_VERSION 26. The Brewery adds an ale store, a brewer job, a `brewery` building and the ale count of the Tavern supply, at SAVE_VERSION 27. The Apple orchard adds an apples store, an orchardist job and an `orchard` building, and the food noted for the last second (`foodBefore`) counts apples too, at SAVE_VERSION 28. The Horse pasture adds a horses store, a herder job and a `horsePasture` building, at SAVE_VERSION 29. A save of an older version starts a new game.
 
 ### Roster
 
@@ -246,7 +249,7 @@ The full set of buildings, built and planned. A **planned** building is not in t
 | Agriculture | Wheat farm | Built | Grain (the Farm, renamed) |
 | Agriculture | Hop farm | Built | Hoppers grow hops, which the Brewery brews into ale |
 | Agriculture | Apple orchard | Built | Orchardists pick apples, a second food; eating more than one kind lifts mood |
-| Agriculture | Horse pasture | Planned (#169) | Horses for cavalry (§21) |
+| Agriculture | Horse pasture | Built | Herders raise horses, which cavalry needs (§21) |
 | Military | Barracks | Built | Trains foot soldiers (§21) |
 | Military | Fletcher | Built | Bows and crossbows (§21) |
 | Military | Armory | Built | Spears, halberds, swords, shields and armour (§21) |
@@ -255,9 +258,9 @@ The full set of buildings, built and planned. A **planned** building is not in t
 
 - **Processing buildings** (Mill, Bakery, Brewery) are Industrial; Agriculture only grows raw goods.
 - **Weapons and armour** are goods made in Military buildings, not buildings (§21).
-- **Army hooks** left for the planned buildings: when the Horse pasture and the Stable land, turn on the cavalry training gate (§21 *Training*), and re-run the army, invasion and conquest balance (`npm run sim -- --policy defend|conquer`). Each is a TODO block at its hook point, named for the ticket that lands it: `TODO(#170 RF-438 Stable)` (the cavalry gate) in `src/core/army.ts` and `TODO(#169 RF-437 Horse pasture)` (the horse need) in `src/core/units.ts`. The Market's hook, `upkeepCharged()`, is turned on (§21 *Upkeep and desertion*), and the Quarry's is too: the Wall costs stone (§22 *The Wall*).
+- **Army hooks** left for the planned buildings: the Horse pasture is built, so cavalry needs a horse in store (§21 *Units*); when the Stable lands, turn on the cavalry training gate (§21 *Training*) and re-run the army, invasion and conquest balance again (`npm run sim -- --policy defend|conquer`). The Stable's is a TODO block at its hook point, named for the ticket that lands it: `TODO(#170 RF-438 Stable)` (the cavalry gate) in `src/core/army.ts`. The Market's hook, `upkeepCharged()`, is turned on (§21 *Upkeep and desertion*), and the Quarry's is too: the Wall costs stone (§22 *The Wall*).
 House, Wheat farm and Woodcutter's camp are the **basic buildings**: people start
-them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Chapel has no worker places and uses no goods: it comes from its petition (§8) or a command. The Market has no worker places and uses no goods either. The Well, Market, Quarry, Apple orchard, Hop farm, Barracks, Fletcher, Armory and Wall are commands only: nobody petitions for them (§12, §21, §22); stone is wanted only by the Wall, which is itself a command, and nobody wants hops until a Brewery could brew them, so the Hop farm is a command too: the Brewery's petition (§8) opens only once a Hop farm stands and its hops have piled up. The Brewery comes from that petition or a command, and a command needs a Hop farm first. The Wall needs a Quarry as well as a Barracks, since nothing else digs stone.
+them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Chapel has no worker places and uses no goods: it comes from its petition (§8) or a command. The Market has no worker places and uses no goods either. The Well, Market, Quarry, Apple orchard, Hop farm, Horse pasture, Barracks, Fletcher, Armory and Wall are commands only: nobody petitions for them (§12, §21, §22); stone is wanted only by the Wall, which is itself a command, and nobody wants hops until a Brewery could brew them, so the Hop farm is a command too: the Brewery's petition (§8) opens only once a Hop farm stands and its hops have piled up. The Brewery comes from that petition or a command, and a command needs a Hop farm first. The Wall needs a Quarry as well as a Barracks, since nothing else digs stone.
 
 A building whose requirement is later lost keeps working. Buildings can be
 **destroyed**: burned by an invasion (§22) or a fire, or lost in a mine collapse (§12). A destroyed
@@ -281,7 +284,7 @@ on every good.
 
 Stone has the same cap as flour and bread at every level, so Wall level 5 (480 stone) fits under Storehouse level 2, and level 4 (240) under level 1.
 
-Gold, hops, ale, apples and each weapon good (spears, bows, crossbows, halberds, swords, shields, armour) have the same cap as Ore at every level.
+Gold, hops, ale, apples, horses and each weapon good (spears, bows, crossbows, halberds, swords, shields, armour) have the same cap as Ore at every level.
 
 Each level past 3 multiplies the previous level's caps and cost by 3, so a
 level's cost always fits under the caps of the level below. The new caps apply
@@ -293,7 +296,7 @@ when the level is built.
   in the sort order of §4 *Jobs* (millers, bakers and farmers first); idle people
   get none.
 - A worker with a tool works **+50%** faster: farmers, woodcutters, millers, bakers,
-  miners, quarrymen, hoppers, brewers, orchardists, smiths and builders. Tavern keepers get no tool: a Tavern's service
+  miners, quarrymen, hoppers, brewers, orchardists, herders, smiths and builders. Tavern keepers get no tool: a Tavern's service
   doesn't depend on its keeper's speed, so a tool would do nothing for it.
 - **Wear:** every tool in use wears out after 10 years in use: the store
   loses (tools in use ÷ 80) per second.
@@ -737,7 +740,7 @@ and count toward its cap.
 |---|---|
 | Petitions | Petitions opened, granted, refused and withdrawn |
 | Commands | Orders and cancels: every cancel is the lord's, whoever asked for the site |
-| Buildings | Sites started, finished and waiting for their cost, and the sites people plan; the first Bakery, the first Chapel, the first Market, the first Quarry, the first Apple orchard, the first Hop farm and the first Brewery have their own lines when they open, "The first Bakery opens: bakers turn flour into bread, the best food.", "The first Chapel opens: the people gather there, and the realm is the happier for it.", "The first Market opens: traders pay a tax in gold, and the soldiers must now be paid." "The first Quarry opens: quarrymen dig stone, and the Wall is built of it." "The first Apple orchard opens: orchardists pick apples, a second food, and a varied table lifts the mood." and "The first Hop farm opens: hoppers grow hops, which the Brewery brews into ale." and "The first Brewery opens: brewers turn hops into ale, and the Taverns serve it." |
+| Buildings | Sites started, finished and waiting for their cost, and the sites people plan; the first Bakery, the first Chapel, the first Market, the first Quarry, the first Apple orchard, the first Hop farm, the first Horse pasture and the first Brewery have their own lines when they open, "The first Bakery opens: bakers turn flour into bread, the best food.", "The first Chapel opens: the people gather there, and the realm is the happier for it.", "The first Market opens: traders pay a tax in gold, and the soldiers must now be paid." "The first Quarry opens: quarrymen dig stone, and the Wall is built of it." "The first Apple orchard opens: orchardists pick apples, a second food, and a varied table lifts the mood." "The first Hop farm opens: hoppers grow hops, which the Brewery brews into ale." "The first Horse pasture opens: herders raise horses, which the cavalry ride." and "The first Brewery opens: brewers turn hops into ale, and the Taverns serve it." |
 | Events | Random events, and each event card opened and answered, by the player or by default; every disaster and its result, and the end of a drought or plague (§12) |
 | Army | Scout reports, invasions and how they ended, desertions, and every scout, tribute, plunder, conquest and battle against a rival (§21, §22, §23) |
 | Away | The time-away summary (§11) |
@@ -790,10 +793,10 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    - **People:** "People"; people and housing ("152/155"); and "Room 3", or "No room" (marked Full).
    - **Mood:** "Mood"; the number out of 100 ("55/100"); and its band word with the two biggest reasons (§7, "Unhappy: crowded, a large realm"). The mood box is twice as wide, and its last line is cut short with the full text as a tooltip (on a phone it wraps to two lines first).
 
-   Every good in the goods list (§3) gets a box, in that order, so a good added to the list gets one with no other change: grain, flour, bread, wood, ore, stone, tools, gold, hops, ale, apples and the seven weapon goods (§21) today. The core goods always show.
-   Gold, hops, ale, apples and the weapon goods show only while they matter: a good shows once its store is over 0 or a
+   Every good in the goods list (§3) gets a box, in that order, so a good added to the list gets one with no other change: grain, flour, bread, wood, ore, stone, tools, gold, hops, ale, apples, horses and the seven weapon goods (§21) today. The core goods always show.
+   Gold, hops, ale, apples, horses and the weapon goods show only while they matter: a good shows once its store is over 0 or a
    building that makes it stands (bows and crossbows with a Fletcher; spears, halberds, swords,
-   shields and armour with an Armory); hops show once they are over 0 or a Hop farm stands; ale shows once it is over 0 or a Brewery stands; apples show once they are over 0 or an Apple orchard stands; gold shows once it is over 0 or a Market stands, so it does not vanish while the upkeep holds the store at 0. A box that doesn't matter yet is only invisible
+   shields and armour with an Armory); hops show once they are over 0 or a Hop farm stands; ale shows once it is over 0 or a Brewery stands; apples show once they are over 0 or an Apple orchard stands; horses show once they are over 0 or a Horse pasture stands; gold shows once it is over 0 or a Market stands, so it does not vanish while the upkeep holds the store at 0. A box that doesn't matter yet is only invisible
    (`visibility`, not removed), so the bar keeps its height from the first frame and nothing below it moves
    when one first appears.
 
@@ -829,7 +832,7 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    building whose requirement isn't met is dimmed and its button says what it
    needs, so it's never told by colour alone.
 5. **People:** one row per job, every job always shown, zeros included
-   (farmers, millers, bakers, woodcutters, miners, quarrymen, hoppers, brewers, orchardists, smiths, Tavern keepers, builders,
+   (farmers, millers, bakers, woodcutters, miners, quarrymen, hoppers, brewers, orchardists, herders, smiths, Tavern keepers, builders,
    fletchers, armourers), then soldiers, recruits and the idle; then the tools line (§5) and what people are building on their own
    (§6: "People are building on their own: House, Wheat farm."), each on its own
    row.
@@ -897,7 +900,7 @@ player's pointer or focus.
   `#29366f #3b5dc9 #41a6f6 #73eff7 #f4f4f4 #94b0c2 #566c86 #333c57`
 - **Transparent background,** PNG, no metadata naming a machine, user or tool
   account.
-- **Sprite set:** House, Wheat farm, Apple orchard, Hop farm, Woodcutter's camp, Mill, Bakery, Brewery, Mine, Blacksmith, Quarry,
+- **Sprite set:** House, Wheat farm, Apple orchard, Hop farm, Horse pasture, Woodcutter's camp, Mill, Bakery, Brewery, Mine, Blacksmith, Quarry,
   Storehouse, Tavern, Chapel, Market, Well, Barracks, Fletcher, Armory, Wall, building site, villager, ground and tree. Ground is the
   one full tile: it is the background the others stand on.
 - **Source:** each sprite is drawn as text in `src/art/sprites.ts` (one
@@ -928,7 +931,7 @@ Everything above is untested. The balance runner (§18) must check at least:
 4. Petitions: shortage thresholds, backer growth, the 5-year cool-off and
    the grant and refuse mood swings; the factions' demands (−1 mood per level, 10 years to calm, §8), the
    20-year wait before a strike and the 5% margin between `grant-all` and `judged`.
-5. Apples (worth 2 food, 1/s per orchardist, 2 places per Apple orchard, eaten after bread and before grain, stop at the cap; +5 mood for each kind of food eaten beyond the first), bread (worth 5 food, 1 baker per Bakery), stone (0.4/s per quarryman, 3 places per Quarry, the Wall at 30 × 2ⁿ⁻¹ stone), hops (0.5/s per hopper, 2 places per Hop farm, stop at the cap), ale (0.5/s per brewer, 1 place per Brewery, stop at the cap; 0.25/s per Tavern serving it, +10 mood), tools (+50%, 10-year wear), Tavern reach and supply, the Chapel's reach (40 people) and lift (+10).
+5. Apples (worth 2 food, 1/s per orchardist, 2 places per Apple orchard, eaten after bread and before grain, stop at the cap; +5 mood for each kind of food eaten beyond the first), bread (worth 5 food, 1 baker per Bakery), stone (0.4/s per quarryman, 3 places per Quarry, the Wall at 30 × 2ⁿ⁻¹ stone), hops (0.5/s per hopper, 2 places per Hop farm, stop at the cap), horses (0.1/s per herder, 2 places per Horse pasture, stop at the cap), ale (0.5/s per brewer, 1 place per Brewery, stop at the cap; 0.25/s per Tavern serving it, +10 mood), tools (+50%, 10-year wear), Tavern reach and supply, the Chapel's reach (40 people) and lift (+10).
 6. Storehouse caps and costs, the event mix and the event cards' costs (§12): a policy that pays for cards
    whenever it can should never stall. The disasters (§12): the toll and shares, the 15% and 30% sick, the
    drought's 25% and 60%, how often they come (each of the ten events is equally likely, so half the rolls are disasters), and that a realm that grants
@@ -1001,6 +1004,7 @@ it. The Army (§21) was added after it (#156), invasions with the Wall (§22, #1
 - **Hop farm balance** (`src/core/hop.test.ts`, §3, §5): a Hop farm's hoppers grow 0.5 hops a second each (1 for a full Hop farm) and none once the store is at its cap; the Brewery's brewers are the only users of hops (*Brewery balance*). No policy of the runner (§18) builds a Hop farm, and the realm's RNG is untouched by hops, so `npm run sim` prints the same table as before the Hop farm. To measure the Hop farm itself, a test plays 100 years of `grant-affordable` on seeds 1–5 twice, once as it is and once with two Hop farms ordered as soon as they can be paid for (60 wood in all): people at year 100, without / with, are 190 / 196, 193 / 207, 195 / 205, 195 / 211 and 200 / 200 (before the Brewery existed the same farms cost up to 6% of the people; the Brewery petition, §8, now gives the hoppers' hops a use), so the farms cost no people on any seed (the test allows a tenth fewer), since hoppers are sorted into their places after every other job but before the idle and the second round of farmers (§4), so they take only people who would otherwise do nothing; the hop store peaks at 491, 562, 37, 562 and 548 hops (seed 3 grants its Brewery petitions early enough to brew nearly all of them), at least the 30 that open the Brewery petition. The numbers are a first pass: 30 wood and 0.5 hops a second per hopper, 100 hops at Storehouse level 0.
 - **Brewery balance** (`src/core/brewery.test.ts`, `src/core/tavern.test.ts`, §3, §5, §7, §8): a Brewery's brewer brews 0.5 hops a second into 0.5 ale (the hoppers' 0.5 hops a second keep one brewer going, so a Hop farm keeps two Breweries), only from hops that exist and only ale that fits under the cap (at the cap just what the Taverns at work use), and a supplied Tavern serves ale at 0.25 a second for +10 mood on top of its own +20: a Tavern with ale lifts the people it serves by 30, not 20 (unit-tested with 2 Taverns serving 60 people: the mood target is exactly 10 higher with ale than without, the Taverns term unchanged). The Brewery is petitioned for once a Hop farm stands, 30 hops have piled up with no ale and a Tavern lacks one, and only while every brewer place is filled: a first run asked for a Brewery per Tavern, 15 of them on seed 5, since the realm has too few spare people to staff even one, so the empty-place rule (the Mine's rule, §8) was added. Brewers are sorted before hoppers (§4), so two spare people make a pair that keeps one Brewery in ale. `grant-affordable`, `defend`, `conquer` and `judged` build no Hop farm, so none builds a Brewery or brews ale, and `npm run sim` (100 years, seeds 1–5, all four policies, 20 runs) prints exactly the same table, verdict, invasions and conquests as before the Brewery (checked line for line against `main`). To measure the Brewery itself, a test plays 100 years of `grant-affordable` on seeds 1–5 twice, once as it is and once with a Hop farm and a Brewery ordered as soon as they can be paid for (the petition then opens and is granted for more as Taverns come): people at year 100, without / with, are 190 / 182, 193 / 208, 195 / 213, 195 / 205 and 200 / 212 (4.2% fewer on seed 1, 5% to 9% more on the other four; the test allows a tenth fewer), the mean mood over the 100 years 68.6 / 69.3, 64.9 / 73.3, 68.2 / 70.9, 68.6 / 71.5 and 68.8 / 72.8 (no seed ends lower), with 1, 2, 3, 1 and 2 Breweries standing at year 100 and at most 16, 25, 9, 14 and 27 ale in store, since the realm is people-poor and a brewer takes only spare people. The ale store never goes below 0 nor over its cap in any second of those runs. The numbers are a first pass: 60 wood, 0.5 hops to 0.5 ale a second per brewer, 0.25 ale a second per Tavern and +10 mood.
 - **Apple orchard balance** (`src/core/orchard.test.ts`, §3, §4, §7): an orchardist picks 1 apple a second (worth 2 food), so an Apple orchard (2 orchardists) feeds 8 people against a Wheat farm's 9 (3 farmers) and a Bakery's 10, and 36 people need 14 farmers with no orchard, 8 with 2 orchards and 2 with 4. The orchardists are sorted before the farmers (§4), so the farmers shrink to the rest: more people are fed per farmer. Measured two ways. First, 36 people in 7 Houses on 2 Wheat farms (6 farm places) for 24 s, the second before the first random event (§11) (which otherwise pours grain into the plain realm), with mood held at 60 and no petition waiting: with no orchard 34 people are left on every seed 1–5 (hunger 2.0 and rising, 5.7 people per farmer); with 2 orchards all 36 are fed on the same 6 farmers (6.0 per farmer, hunger 0). Second, 100 years of `grant-affordable` on seeds 1–5 played twice, once as it is and once with two Apple orchards ordered as soon as they can be paid for (60 wood): the mean over the 100 years (read once a year) of people per farmer is 4.00 / 6.39, 3.35 / 5.64, 3.21 / 7.01, 3.61 / 6.34 and 3.24 / 6.51 (without / with), higher on every seed, and with 4 orchards 9 to 12. The realm at year 100 is not richer: with orchards it holds 185, 185, 188, 192 and 186 people against 190, 195, 195, 190 and 200 (the test allows a tenth fewer), because by then Bakeries (§3) feed everyone and the orchards stand idle with a store of about 600 apples, so the orchards are worth most in a young realm, before bread. Every eating rule is unit-tested: bread, then apples, then grain, in whole seconds and in part-seconds (a quarter-second step takes a store's last 0.05 bread and then the apples before any grain, and four quarter-seconds equal one second), a zero step, and stores that never go below 0 or over their cap. No policy of the runner (§18) builds an Apple orchard, so a policy run differs from `main` only through the variety term (§7), which lifts a realm eating bread and grain together by +5: `npm run sim` (100 years, seeds 1–5, people at year 100, `main` → now): `grant-affordable` 190, 193, 195, 195, 200 → 190, 195, 195, 190, 200; `judged` 196, 196, 203, 212, 203 → 196, 197, 203, 211, 207; `defend` 182, 156, 176, 185, 187 → 180, 156, 181, 184, 185, invasions repelled/lost 8/2, 8/2, 7/2, 9/1, 8/1 → 9/1, 8/2, 7/2, 9/1, 9/0; `conquer` 182, 241, 225, 343, 275 → 197, 241, 225, 304, 296, first conquests in years 56, 68, 59, 56, 64 → 45, 68, 59, 59, 54. No seed of any of the four stalls, and the first conquest stays inside the window of §23. The numbers are a first pass: 30 wood, 1 apple a second per orchardist, 2 food an apple, +5 mood for each extra kind of food.
+- **Horse pasture balance** (`src/core/pasture.test.ts`, `src/core/army.test.ts`, §3, §4, §5, §21): a herder raises 0.1 horses a second (0.2 for a full Horse pasture, 12 a minute) and none once the store is at its cap (horses are raised only into the room under the cap, so none is lost over it, and a store already over its cap, as in a hostile save, is not raised further); a tool makes it 50% faster and the mood slows it like any job. Cavalry needs 1 horse and 1 sword, whole goods, and a cancelled recruit gives its horse back up to the cap (`army.test.ts`). Nothing but cavalry training takes horses out, and the Stable (#170) still gates training, so with no cavalry ordered horses pile up. Herders are sorted after the hoppers and before the fletchers (§4), so they take only people who would otherwise do nothing. No policy of the runner (§18) builds a Horse pasture and the realm's RNG is untouched by horses, so `npm run sim` prints exactly the same table, verdict, invasions and conquests as `main` (checked byte for byte, 100 years, seeds 1–5, all four policies, 20 runs). To measure the pasture itself, a test plays 100 years of `grant-affordable` on seeds 1–5 twice, once as it is and once with two Horse pastures ordered as soon as they can be paid for (60 wood): people at year 100, without / with, are 190 / 192, 195 / 193, 195 / 183, 190 / 208 and 200 / 192 (6% fewer on seed 3, the test allows a tenth fewer), the horse store peaks at 196, 212, 190, 216 and 211, never over its cap (invaders loot a quarter of the horses, §22, and the Storehouse grows). The same two pastures ordered under the other policies, 100 years, seeds 1–5 (people at year 100, without → with): `defend` 180, 156, 181, 184, 185 → 175, 160, 163, 172, 170, invasions repelled/lost 9/1, 8/2, 7/2, 9/1, 9/0 → 7/2, 5/4, 5/4, 6/3, 6/3; `conquer` 197, 241, 225, 304, 296 → 200, 232, 246, 205, 210, first conquests in years 45, 68, 59, 59, 54 → 74, 63, 81, 71, 79, with 3, 4, 3, 6, 5 conquests → 3, 4, 4, 3, 3 by year 100. No seed of either stalls and `conquer` still conquers on every seed; the pasture costs a realm two or four spare people for its herders and so some soldiers, which is why the first conquest slips by up to 22 years. The numbers are a first pass: 30 wood and 0.1 horses a second per herder, 100 horses at Storehouse level 0.
 - **Disaster balance** (`src/core/disasters.test.ts`, `src/core/fallen.test.ts`, §12): grant when affordable never stalls over 100 years
   on seeds 1 to 5, disasters included; 8 hours away on seeds 1 to 5 never ends fallen, even from a single person
   (the floor holds); and each disaster's preparation or answer measurably lowers its damage: Wells and fighting for a fire, sandbags and the
@@ -1431,15 +1435,15 @@ From *Next systems*:
 Soldiers, the buildings that arm them and the unit types that counter each
 other (#156). It redesigns the parked Army (§20) for this game. Battles and the Wall
 are in §22 (#157). Not here: rivals, and everything that needs the Stable
-or Horse pastures (#169, #170); those are marked where they would plug in.
+(#170); it is marked where it would plug in.
 
 **Every number below is a starting value and untested** (§16).
 
 ### Goods
 
-Gold and seven weapon goods (§3): spears, bows, crossbows, halberds, swords,
+Gold, horses and seven weapon goods (§3): spears, bows, crossbows, halberds, swords,
 shields and armour. Each has a Storehouse cap equal to Ore's at every level
-(§5) and starts at 0. Gold's income is the Markets' (§5): 1 gold/s each, up to the cap.
+(§5) and starts at 0. Horses come from the Horse pasture (§3 *Horse raising*) and only cavalry uses them. Gold's income is the Markets' (§5): 1 gold/s each, up to the cap.
 
 ### Buildings
 
@@ -1485,9 +1489,10 @@ tool, × (1 − s) while starving (§4). A worker makes one good in the time bel
 | Swordsman | 1 sword, 1 shield | 3 | 0.1 gold/s | — |
 | Cavalry | 1 sword, 1 horse | 4 | 0.2 gold/s | Trained at a Stable |
 
-The Stable and the horse (a good from the Horse pasture) come with #169 and #170. Cavalry
+Cavalry needs a horse, a good from the Horse pasture (§3 *Horse raising*), as well as a sword: a horse is a whole good, so
+the Train button for it says "Needs horses: 0 / 1" until one is in store, and a cancelled recruit gives its horse back, up to the cap. The Stable comes with #170. Cavalry
 is in the table and the counters, and rivals of the horse style field it (§23), but
-the player can't train it yet.
+the player can't train it until the Stable stands.
 
 ### Counters
 
@@ -1532,7 +1537,9 @@ that invasion battles (§22) use.
   who leaves (§4) takes no weapon with him: the weapons go back to the store.
 - Training is not written to the Chronicle (§13); no one counts them in batches.
 - TODO(#170 RF-438 Stable): Cavalry is trained at a Stable from a horse and a sword.
-  The Train button for it says "Needs: a Stable" until then.
+  The horse and the sword are checked like any other weapon; with both in store the
+  Train button for it still says "Needs: a Stable" until the Stable lands, and it
+  replaces the Barracks as the building cavalry needs.
 
 ### People
 
@@ -1660,19 +1667,19 @@ Each level gives **+20% defence**: the army's power when defending is multiplied
 | Result | Soldiers lost | Stores | Buildings |
 |---|---|---|---|
 | Repelled | ⌈soldiers × 0.3 × (1 − win chance)⌉ | — | — |
-| Lost | ⌈50%⌉ of the soldiers | 25% of grain, flour, bread, apples, wood, ore, stone, hops, ale and gold taken, at most 10 per invader in all | One burns when E > 2 × D |
+| Lost | ⌈50%⌉ of the soldiers | 25% of grain, flour, bread, apples, wood, ore, stone, hops, ale, horses and gold taken, at most 10 per invader in all | One burns when E > 2 × D |
 
 - **Soldiers lost** are spread over the types in proportion to how many of each stand: each type
   loses its share rounded down, and the left-over losses go to the types with the biggest
   remainders (a tie goes to the first in the table of §21). They are gone: people lost. Recruits and
-  civilians are never touched, and burning spares the Wheat farms, Apple orchards, Hop farms, Mills and Bakeries, so an invasion alone can't
+  civilians are never touched, and burning spares the Wheat farms, Apple orchards, Hop farms, Horse pastures, Mills and Bakeries, so an invasion alone can't
   make the realm fall (§4). Loot is small (10 per invader at most) and never touches the Wheat farms.
-- **Loot:** each of the ten goods (grain, flour, bread, apples, wood, ore, stone, hops, ale, gold) loses 25% of its store (rounded down). Past the limit of 10 per
+- **Loot:** each of the eleven goods (grain, flour, bread, apples, wood, ore, stone, hops, ale, horses, gold) loses 25% of its store (rounded down). Past the limit of 10 per
   invader in all, every good's share is scaled down to fit the limit, so the split stays in
   proportion to what was there. Weapons and tools are never taken.
 - **Burning:** the building the invaders burn is the most numerous of Woodcutter's camp, Mine, Tavern,
   Blacksmith, Fletcher, Armory and Barracks (a tie goes to the first in that order). Food is
-  never burned: a Wheat farm, an Apple orchard, a Hop farm, a Mill or a Bakery, a House, the Storehouse and the Wall never burn, and a Brewery is on neither burn list (§12, above). With none of
+  never burned: a Wheat farm, an Apple orchard, a Hop farm, a Horse pasture, a Mill or a Bakery, a House, the Storehouse and the Wall never burn, and a Brewery is on neither burn list (§12, above). With none of
   the others standing, nothing burns.
 
 ### Away

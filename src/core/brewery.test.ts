@@ -55,6 +55,7 @@ const NOBODY = {
   hopper: 0,
   brewer: 0,
   orchardist: 0,
+  herder: 0,
   smith: 0,
   keeper: 0,
   builder: 0,

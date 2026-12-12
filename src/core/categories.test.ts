@@ -40,7 +40,7 @@ describe('building categories (§5)', () => {
       'quarry',
       'brewery',
     ]);
-    expect(of('agriculture')).toEqual(['wheatFarm', 'orchard', 'hopFarm']);
+    expect(of('agriculture')).toEqual(['wheatFarm', 'orchard', 'hopFarm', 'horsePasture']);
     expect(of('military')).toEqual(['barracks', 'fletcher', 'armory', 'wall']);
   });
 
