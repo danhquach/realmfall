@@ -250,6 +250,19 @@ describe('disasters (design §12)', () => {
       expect(sickOf(wells, 1)).toBe(7);
     });
 
+    it('is halved by a Chapel like a Well, and the two do not stack; a Chapel does not touch fire or drought', () => {
+      const sickOf = (r: Realm, i: 0 | 1) => sickCount(answered(r, 'plague', i));
+      const big = { ...base(), idle: 42 };
+      const chapel = withBuildings(big, { chapel: 1 });
+      expect(sickOf(chapel, 0)).toBe(4);
+      expect(sickOf(chapel, 1)).toBe(7);
+      expect(sickOf(withBuildings(big, { chapel: 1, well: 1 }), 0)).toBe(4);
+      expect(sickOf(withBuildings(big, { chapel: 3 }), 0)).toBe(4);
+      expect(fireToll(chapel)).toBe(fireToll(big));
+      expect(droughtPercent(answered(chapel, 'drought', 1))).toBe(60);
+      expect(droughtPercent(answered(chapel, 'drought', 0))).toBe(25);
+    });
+
     it('cannot run twice at once, and needs 7 people', () => {
       const r = answered(base(), 'plague', 0);
       expect(CARDS.plague.when(r)).toBe(false);

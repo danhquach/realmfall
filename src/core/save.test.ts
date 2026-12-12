@@ -70,6 +70,7 @@ function played(): Realm {
       mine: 0,
       blacksmith: 0,
       tavern: 0,
+      chapel: 0,
       well: 0,
       barracks: 0,
       fletcher: 0,
@@ -183,7 +184,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(22);
+    expect(SAVE_VERSION).toBe(23);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -280,6 +281,7 @@ describe('save round trip', () => {
       'barracks',
       'blacksmith',
       'camp',
+      'chapel',
       'fletcher',
       'house',
       'mill',
@@ -439,6 +441,7 @@ describe('parse rejects bad saves', () => {
         mine: 0,
         blacksmith: 0,
         tavern: 0,
+        chapel: 0,
         well: 0,
         barracks: 0,
         fletcher: 0,
@@ -794,6 +797,7 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
       mine: 2,
       blacksmith: 3,
       tavern: 0,
+      chapel: 0,
       well: 0,
       barracks: 0,
       fletcher: 0,
@@ -1133,6 +1137,7 @@ describe('levels and build counts in a save', () => {
         mine: 0,
         blacksmith: 0,
         tavern: 0,
+        chapel: 0,
         well: 0,
         barracks: 0,
         fletcher: 0,
@@ -1936,10 +1941,10 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 22: a save from before the factions starts a new game', () => {
-    expect(SAVE_VERSION).toBe(22);
+  it('is version 23: a save from before the Chapel and the faithful starts a new game', () => {
+    expect(SAVE_VERSION).toBe(23);
     const old = saved(garrisoned());
-    old.version = 20;
+    old.version = 22;
     expect(parse(JSON.stringify(old))).toBeNull();
   });
 
@@ -2457,6 +2462,110 @@ describe('the Bakery and bread in a save (design §3, §5, §8)', () => {
   });
 });
 
+describe('the Chapel and the faithful in a save (design §5, §8)', () => {
+  it('round-trips Chapels and the faithful faction, and a new game starts with none', () => {
+    const r = played();
+    const praying: Realm = {
+      ...r,
+      buildings: { ...r.buildings, chapel: 3 },
+      factions: { ...r.factions, faithful: { demand: 2, calm: 9, strike: 4 } },
+    };
+    expect(parse(serialize(praying))).toEqual(praying);
+    expect(createRealm(1).buildings.chapel).toBe(0);
+    expect(createRealm(1).factions.faithful).toEqual({ demand: 0, calm: 0, strike: 0 });
+  });
+
+  it('needs every new key: the Chapel count, its cool-off and the faithful faction', () => {
+    expect(parse(without(['buildings', 'chapel']))).toBeNull();
+    expect(parse(without(['refusedUntil', 'chapel']))).toBeNull();
+    expect(parse(without(['factions', 'faithful']))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 1.5],
+    ['NaN or Infinity (saved as null)', null],
+    ['a string', '2'],
+    ['past the limit', 1e301],
+    ['an array', [3]],
+    ['an object with a prototype key', JSON.parse('{"__proto__":{"polluted":true}}')],
+  ])('rejects a Chapel count that is %s', (_, n) => {
+    expect(parse(corrupt(['buildings', 'chapel'], n))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['text with a bidi override', 'chapel' + String.fromCodePoint(0x202e) + 'evil'],
+    ['text with a zero-width space', 'cha' + String.fromCodePoint(0x200b) + 'pel'],
+    ['an oversized key', 'c'.repeat(100_000)],
+    ['a prototype key', '__proto__'],
+    ['a constructor key', 'constructor'],
+    ['the plural', 'chapels'],
+  ])('rejects an unknown building key that is %s', (_, key) => {
+    const save = saved();
+    const part = save.realm.buildings as Record<string, unknown>;
+    save.realm.buildings = JSON.parse(
+      JSON.stringify(part).replace('{', `{${JSON.stringify(key)}:{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['demand', -1],
+    ['demand', DEMAND.max + 1],
+    ['demand', 1e301],
+    ['calm', DEMAND.calm],
+    ['calm', null],
+    ['strike', DEMAND.strike + 1],
+    ['strike', '4'],
+    ['strike', null],
+  ])('rejects a faithful faction whose %s is %s', (key, value) => {
+    expect(
+      parse(corrupt(['factions', 'faithful'], { demand: 1, calm: 5, strike: 0, [key]: value })),
+    ).toBeNull();
+  });
+
+  it('does not copy prototype keys or oversized text from the faithful', () => {
+    const entry = JSON.parse(
+      '{"__proto__":{"polluted":true},"demand":1,"calm":5,"strike":0,"note":"' +
+        'x'.repeat(100_000) +
+        '"}',
+    );
+    const loaded = parse(corrupt(['factions', 'faithful'], entry))!;
+    expect(loaded.factions.faithful).toEqual({ demand: 1, calm: 5, strike: 0 });
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(JSON.stringify(loaded.factions).length).toBeLessThan(300);
+  });
+
+  it('writes the first-Chapel Chronicle line and the faction lines as plain text that loads back', () => {
+    const r = played();
+    const lines = [
+      'The first Chapel opens: the people gather there, and the realm is the happier for it.',
+      'The Faithful stop working: their petition has waited too long.',
+      'The Faithful go back to work.',
+    ];
+    const next: Realm = {
+      ...r,
+      chronicle: [
+        ...r.chronicle,
+        ...lines.map((text) => ({ year: r.year, kind: 'buildings' as const, text })),
+      ],
+    };
+    expect(
+      parse(serialize(next))
+        ?.chronicle.slice(-3)
+        .map((c) => c.text),
+    ).toEqual(lines);
+  });
+
+  it('plays on from a load exactly as without one', () => {
+    const r = played();
+    const praying: Realm = { ...r, buildings: { ...r.buildings, chapel: 2 } };
+    expect(advance(parse(serialize(praying))!, 300).realm).toEqual(advance(praying, 300).realm);
+  });
+});
+
 describe('event cards in a save (§12)', () => {
   /** A played realm with two open cards, the first part-way through its wait. */
   function carded(): Realm {
@@ -2562,6 +2671,7 @@ describe('factions in a save (design §8)', () => {
       factions: {
         farmers: { demand: 2, calm: 17, strike: 0 },
         craftsmen: { demand: 3, calm: 4, strike: 9 },
+        faithful: { demand: 1, calm: 6, strike: 0 },
       },
     };
   };
@@ -2579,26 +2689,31 @@ describe('factions in a save (design §8)', () => {
     expect(advance(back, 30)).toEqual(advance(realm, 30));
   });
 
-  it.each([[['factions']], [['factions', 'farmers']], [['factions', 'craftsmen', 'strike']]])(
-    'rejects a save without %j',
-    (path) => {
-      const save = saved(worked());
-      let at: Record<string, unknown> = save.realm;
-      for (const k of path.slice(0, -1)) at = at[k] as Record<string, unknown>;
-      delete at[path.at(-1)!];
-      expect(parse(JSON.stringify(save))).toBeNull();
-    },
-  );
+  it.each([
+    [['factions']],
+    [['factions', 'farmers']],
+    [['factions', 'craftsmen', 'strike']],
+    [['factions', 'faithful']],
+  ])('rejects a save without %j', (path) => {
+    const save = saved(worked());
+    let at: Record<string, unknown> = save.realm;
+    for (const k of path.slice(0, -1)) at = at[k] as Record<string, unknown>;
+    delete at[path.at(-1)!];
+    expect(parse(JSON.stringify(save))).toBeNull();
+  });
 
   it.each([
     ['a string', 'farmers'],
     ['null', null],
     ['an array', []],
-    ['an unknown faction', { farmers: ok, craftsmen: ok, faithful: ok }],
-    ['__proto__ as a faction', JSON.parse('{"farmers":{},"craftsmen":{},"__proto__":{"x":1}}')],
-    ['a faction that is a string', { farmers: 'a', craftsmen: ok }],
-    ['a faction that is null', { farmers: null, craftsmen: ok }],
-    ['a faction that is an array', { farmers: [], craftsmen: ok }],
+    ['an unknown faction', { farmers: ok, craftsmen: ok, faithful: ok, monks: ok }],
+    [
+      '__proto__ as a faction',
+      JSON.parse('{"farmers":{},"craftsmen":{},"faithful":{},"__proto__":{"x":1}}'),
+    ],
+    ['a faction that is a string', { farmers: 'a', craftsmen: ok, faithful: ok }],
+    ['a faction that is null', { farmers: null, craftsmen: ok, faithful: ok }],
+    ['a faction that is an array', { farmers: [], craftsmen: ok, faithful: ok }],
   ])('rejects factions that are %s', (_, factions) => {
     expect(parse(withFactions(factions))).toBeNull();
   });
@@ -2623,11 +2738,15 @@ describe('factions in a save (design §8)', () => {
     ['strike', 'NaN for a strike (saved as null)', null],
     ['strike', 'an absurd strike', 1e301],
   ])('rejects a faction with %s', (key, _, value) => {
-    expect(parse(withFactions({ farmers: { ...ok, [key]: value }, craftsmen: ok }))).toBeNull();
+    expect(
+      parse(withFactions({ farmers: { ...ok, [key]: value }, craftsmen: ok, faithful: ok })),
+    ).toBeNull();
   });
 
   it('rejects calm seconds counted for a faction that asks for nothing', () => {
-    expect(parse(withFactions({ farmers: { ...ok, demand: 0 }, craftsmen: ok }))).toBeNull();
+    expect(
+      parse(withFactions({ farmers: { ...ok, demand: 0 }, craftsmen: ok, faithful: ok })),
+    ).toBeNull();
   });
 
   it('accepts the extremes: no demand, the top demand, the longest strike and a nearly full calm count', () => {
@@ -2635,6 +2754,7 @@ describe('factions in a save (design §8)', () => {
       withFactions({
         farmers: { demand: 0, calm: 0, strike: DEMAND.strike },
         craftsmen: { demand: DEMAND.max, calm: DEMAND.calm - 1, strike: 0 },
+        faithful: ok,
       }),
     )!;
     expect(loaded.factions.farmers.strike).toBe(DEMAND.strike);
@@ -2645,7 +2765,7 @@ describe('factions in a save (design §8)', () => {
     const entry = JSON.parse(
       '{"__proto__":{"polluted":true},"extra":1,"demand":1,"calm":5,"strike":0}',
     );
-    const loaded = parse(withFactions({ farmers: entry, craftsmen: ok }))!;
+    const loaded = parse(withFactions({ farmers: entry, craftsmen: ok, faithful: ok }))!;
     expect(loaded.factions.farmers).toEqual(ok);
     expect(Object.getPrototypeOf(loaded.factions.farmers)).toBe(Object.prototype);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -2653,7 +2773,7 @@ describe('factions in a save (design §8)', () => {
 
   it('keeps the save the same size whatever a hostile save puts in a faction', () => {
     const entry = { ...ok, note: 'x'.repeat(100_000) };
-    const loaded = parse(withFactions({ farmers: entry, craftsmen: ok }))!;
+    const loaded = parse(withFactions({ farmers: entry, craftsmen: ok, faithful: ok }))!;
     // Unknown text is dropped, never kept: the 100,000 characters add nothing to the realm.
     expect(loaded.factions.farmers).toEqual(ok);
     expect(JSON.stringify(loaded.factions).length).toBeLessThan(200);

@@ -86,6 +86,12 @@ export const TAVERN = {
   grain: 0.6,
 } as const;
 
+/** What a Chapel gives (§5, §7): it has no worker places and uses no goods. */
+export const CHAPEL = {
+  /** People one Chapel gives mood to. */
+  covers: 40,
+} as const;
+
 /** People one Mill makes flour for, once bakers turn it into bread: its miller places × grain ground × 5 food ÷ food eaten per person (§5): 30. */
 export const MILL_COVERS = (PLACES.mill * RATES.millerGrain * FOOD_VALUE.bread) / RATES.eats;
 
@@ -526,6 +532,12 @@ export function taverns(realm: Realm): TavernUse {
   const flour = Math.min(open, realm.tavernSupply.flour);
   const grain = Math.min(open - flour, realm.tavernSupply.grain);
   return { flour: flour * TAVERN.flour, grain: grain * TAVERN.grain, supplied: flour + grain };
+}
+
+/** The share of people the Chapels cover, 0 to 1 (§7): 40 each; 0 for an empty realm. */
+export function chapelShare(realm: Realm): number {
+  const people = population(realm);
+  return people > 0 ? Math.min(1, (realm.buildings.chapel * CHAPEL.covers) / people) : 0;
 }
 
 /** The share of people served by supplied Taverns, 0 to 1 (§7): up to 30 each; 0 for an empty realm. */

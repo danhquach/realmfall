@@ -53,7 +53,7 @@ export type Job = (typeof JOBS)[number];
 
 /**
  * Buildings and how many of each stand (docs/design.md §5): House, Wheat farm, Woodcutter's camp, Mill, Bakery, Mine,
- * Blacksmith, Tavern, Well, Barracks, Fletcher and Armory.
+ * Blacksmith, Tavern, Chapel, Well, Barracks, Fletcher and Armory.
  */
 export const BUILDINGS = [
   'house',
@@ -64,6 +64,7 @@ export const BUILDINGS = [
   'mine',
   'blacksmith',
   'tavern',
+  'chapel',
   'well',
   'barracks',
   'fletcher',
@@ -128,7 +129,7 @@ export interface Petition {
 }
 
 /** The factions the people split into (§8): a petition belongs to one. */
-export const FACTIONS = ['farmers', 'craftsmen'] as const;
+export const FACTIONS = ['farmers', 'craftsmen', 'faithful'] as const;
 
 export type Faction = (typeof FACTIONS)[number];
 

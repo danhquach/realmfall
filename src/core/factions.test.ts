@@ -84,6 +84,7 @@ describe('factions (design §8)', () => {
       'craftsmen',
       'craftsmen',
       'farmers',
+      'faithful',
       'craftsmen',
     ]);
   });
@@ -101,8 +102,9 @@ describe('factions (design §8)', () => {
 
   it('conflicts across factions over the wood in store and over the builders (table of §8)', () => {
     const all = [...PETITIONABLE];
-    expect(conflictsWith(all, 'mill')).toEqual(['mine']);
-    expect(conflictsWith(all, 'mine')).toEqual(['mill']);
+    expect(conflictsWith(all, 'mill')).toEqual(['mine', 'chapel']);
+    expect(conflictsWith(all, 'mine')).toEqual(['mill', 'chapel']);
+    expect(conflictsWith(all, 'chapel')).toEqual(['mill', 'mine']);
     expect(conflictsWith(all, 'bakery')).toEqual(['blacksmith', 'storehouse']);
     expect(conflictsWith(all, 'tavern')).toEqual(['blacksmith', 'storehouse']);
     expect(conflictsWith(all, 'blacksmith')).toEqual(['bakery', 'tavern']);
@@ -286,11 +288,13 @@ describe('demands (§8)', () => {
       factions: {
         farmers: { demand: 2, calm: 1, strike: 0 },
         craftsmen: { demand: 3, calm: 1, strike: 0 },
+        faithful: { demand: 0, calm: 0, strike: 0 },
       },
     });
     expect(demandTerms(r)).toEqual([
       { reason: 'Farmers demand more', value: -2 * DEMAND.moodPerLevel },
       { reason: 'Craftsmen demand more', value: -3 * DEMAND.moodPerLevel },
+      { reason: 'Faithful demand more', value: -0 },
     ]);
     const calm = court([]);
     expect(moodTarget(r)).toBeCloseTo(moodTarget(calm) - 5 * DEMAND.moodPerLevel);
@@ -356,7 +360,11 @@ describe('a faction ignored too long strikes (§8)', () => {
     expect(workSpeed(farmers)).toBeCloseTo(workSpeed(r) * (1 - FACTION_INFO.farmers.weight));
     const both = {
       ...r,
-      factions: { farmers: farmers.factions.farmers, craftsmen: { demand: 0, calm: 0, strike: 1 } },
+      factions: {
+        ...r.factions,
+        farmers: farmers.factions.farmers,
+        craftsmen: { demand: 0, calm: 0, strike: 1 },
+      },
     };
     expect(strikeFactor(both)).toBeCloseTo(
       1 - FACTION_INFO.farmers.weight - FACTION_INFO.craftsmen.weight,

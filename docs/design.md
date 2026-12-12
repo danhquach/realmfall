@@ -184,6 +184,7 @@ the Wall): each level costs more and does more.
 |---|---|---|---|---|---|---|
 | House | Civil | 25 wood | 20 | — | — | +5 housing |
 | Tavern | Civil | 70 wood | 50 | — | 1 keeper | Mood for up to 30 people (§7) |
+| Chapel | Civil | 80 wood | 60 | — | — | Mood for up to 40 people (§7); halves a plague (§12 *Disasters*) |
 | Well | Civil | 50 wood | 30 | — | — | Prepares against fire, plague and drought (§12 *Disasters*) |
 | Storehouse level n | Civil | see below | 30 × 2ⁿ⁻¹ | Level n − 1; a Mine from level 2 | — | Bigger caps |
 | Woodcutter's camp | Industrial | 20 wood | 15 | — | 2 woodcutters | Wood |
@@ -197,7 +198,7 @@ the Wall): each level costs more and does more.
 | Armory | Military | 80 wood, 30 ore | 60 | A Blacksmith | 2 armourers | Spears, halberds, swords, shields and armour (§21) |
 | Wall level n | Military | 100 × 2ⁿ⁻¹ wood, 30 × 2ⁿ⁻¹ ore | 50 × 2ⁿ⁻¹ | Level n − 1; a Barracks; at most level 5 | — | +20% defence per level against invasions (§22) |
 
-Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a heading per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18). The Bakery adds a bread store, a baker job and a `bakery` building to the save (SAVE_VERSION 19). The Well adds a `well` building, and the disasters add card ids and a `timed` list (§12), at SAVE_VERSION 21; the factions add a `factions` record and each petition's `waited` count (§8), at SAVE_VERSION 22. A save of an older version starts a new game.
+Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a heading per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18). The Bakery adds a bread store, a baker job and a `bakery` building to the save (SAVE_VERSION 19). The Well adds a `well` building, and the disasters add card ids and a `timed` list (§12), at SAVE_VERSION 21; the factions add a `factions` record and each petition's `waited` count (§8), at SAVE_VERSION 22. The Chapel adds a `chapel` building and the faithful faction to the `factions` record, at SAVE_VERSION 23. A save of an older version starts a new game.
 
 ### Roster
 
@@ -209,7 +210,7 @@ The full set of buildings, built and planned. A **planned** building is not in t
 | Civil | Tavern | Built | Mood from food (§7) |
 | Civil | Well | Built | Prepares against fire, plague and drought (§12) |
 | Civil | Storehouse | Built | Bigger caps |
-| Civil | Chapel | Planned (#163) | Mood, with its own petitions |
+| Civil | Chapel | Built | Mood for up to 40 people, with its own petitions (§7, §8); halves a plague (§12) |
 | Civil | Market | Planned (#164) | Brings in gold as tax from trade; gold is a good capped by the Storehouse and pays army upkeep (§21) |
 | Industrial | Woodcutter's camp | Built | Wood |
 | Industrial | Mill | Built | Flour |
@@ -230,10 +231,9 @@ The full set of buildings, built and planned. A **planned** building is not in t
 
 - **Processing buildings** (Mill, Bakery, Brewery) are Industrial; Agriculture only grows raw goods.
 - **Weapons and armour** are goods made in Military buildings, not buildings (§21).
-- **Army hooks** left for the planned buildings: when the Market lands, turn on `upkeepCharged()` (§21 *Upkeep and desertion*); when the Horse pasture and the Stable land, turn on the cavalry training gate (§21 *Training*); when the Quarry lands, switch the Wall's cost to stone. Each of the three re-runs the army, invasion and conquest balance (`npm run sim -- --policy defend|conquer`). Each is a TODO block at its hook point, named for the ticket that lands it: `TODO(#164 RF-432 Market)` (`upkeepCharged()`) and `TODO(#170 RF-438 Stable)` (the cavalry gate) in `src/core/army.ts`, `TODO(#169 RF-437 Horse pasture)` (the horse need) in `src/core/units.ts`, and `TODO(#165 RF-433 Quarry)` (the Wall's cost) in `src/core/buildings.ts`. When the Chapel lands (#163), add the faithful as a third faction (§8 *Factions*): `TODO(#163 RF-431 Chapel)` in `src/core/factions.ts`.
-
+- **Army hooks** left for the planned buildings: when the Market lands, turn on `upkeepCharged()` (§21 *Upkeep and desertion*); when the Horse pasture and the Stable land, turn on the cavalry training gate (§21 *Training*); when the Quarry lands, switch the Wall's cost to stone. Each of the three re-runs the army, invasion and conquest balance (`npm run sim -- --policy defend|conquer`). Each is a TODO block at its hook point, named for the ticket that lands it: `TODO(#164 RF-432 Market)` (`upkeepCharged()`) and `TODO(#170 RF-438 Stable)` (the cavalry gate) in `src/core/army.ts`, `TODO(#169 RF-437 Horse pasture)` (the horse need) in `src/core/units.ts`, and `TODO(#165 RF-433 Quarry)` (the Wall's cost) in `src/core/buildings.ts`.
 House, Wheat farm and Woodcutter's camp are the **basic buildings**: people start
-them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Well, Barracks, Fletcher, Armory and Wall are commands only: nobody petitions for them (§12, §21, §22). TODO(#165 RF-433 Quarry): the Wall's cost switches to stone from the Quarry once stone exists.
+them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Chapel has no worker places and uses no goods: it comes from its petition (§8) or a command. The Well, Barracks, Fletcher, Armory and Wall are commands only: nobody petitions for them (§12, §21, §22). TODO(#165 RF-433 Quarry): the Wall's cost switches to stone from the Quarry once stone exists.
 
 A building whose requirement is later lost keeps working. Buildings can be
 **destroyed**: burned by an invasion (§22) or a fire, or lost in a mine collapse (§12). A destroyed
@@ -329,8 +329,9 @@ points per second (4 a year).
 | Waiting petitions | −20 × backer share, for each open petition (§8) |
 | Demands | −1 per level of each faction's demand, 0 to 3 each (§8) |
 | Taverns | +20 × the share of people served by supplied Taverns |
+| Chapels | +10 × the share of people the Chapels cover |
 
-Backer share = backers ÷ population. A Tavern serves up to 30 people while its
+Backer share = backers ÷ population. A **Chapel** covers 40 people, and the share is the people covered, at most all of them, over the population (soldiers, recruits and the sick count as people): +10 × that share, at most +10. It needs no keeper, no food and no supply, so it counts the moment it stands and never lapses, which is why it lifts half as much as a Tavern for a person. The Chapels term reads "Chapels" in the stores bar ("Mood 58, Content: Chapels, eating bread"). A Tavern serves up to 30 people while its
 keeper's place is filled and it is supplied: it uses 0.2 flour/s, or 0.6
 grain/s when there is no flour, taken after eating and baking. An unsupplied Tavern
 serves no one.
@@ -382,8 +383,9 @@ Checked once a second. A petition opens only for a building whose requirement is
 | Blacksmith | A Mine stands, at least 10 workers have no tool, the tools store holds fewer than 5, and every smith place filled |
 | Storehouse | Wood or ore has sat at its cap for a whole year (8 s); asks for the next level. Grain, flour and bread don't count: spare farmers fill them anyway |
 | Tavern | Mood has been under 50 for a whole year and the Taverns serve fewer than everyone |
+| Chapel | Mood has been under 50 for a whole year, the Taverns serve everyone and the Chapels cover fewer than everyone (population − 40 × Chapels > 0). The Tavern comes first: while any person is outside a supplied Tavern's reach the Tavern petition is the one that opens, so the two never open for the same shortage. It closes as any petition does when its shortage ends: mood back at 50 or more, or Chapels enough to cover everyone, and its backers fall 1 every 4 s until it is withdrawn |
 
-Open petitions are shown grouped by their building's category (§5): Civil (Tavern, Storehouse), then Industrial (Mill, Bakery, Mine, Blacksmith), each group keeping its own cards, and a card's title names its category (§14).
+Open petitions are shown grouped by their building's category (§5): Civil (Tavern, Chapel, Storehouse), then Industrial (Mill, Bakery, Mine, Blacksmith), each group keeping its own cards, and a card's title names its category (§14).
 
 A Mill petition can come back as people outgrow the Mills; the same goes for
 every petition whose shortage returns.
@@ -400,18 +402,19 @@ the count neither grows nor resets until you are back.
 
 ### Factions
 
-The people split into factions, and every petition belongs to one. There are two now; the Chapel (#163) adds a third, the faithful.
+The people split into factions, and every petition belongs to one. There are three: the farmers, the craftsmen and the faithful.
 
 | Faction | Petitions | Weight |
 |---|---|---|
 | Farmers | Mill, Bakery, Tavern | 0.5 |
 | Craftsmen | Mine, Blacksmith, Storehouse | 0.3 |
+| Faithful | Chapel | 0.1 |
 
 The weight is the share of all the realm's work that faction does; woodcutting and the army make up the rest and belong to none. Each card names its faction (§14).
 
-**Demands.** Each faction has a demand level, 0 to 3, that starts at 0. Every petition of the faction that is granted adds 1; every one refused takes 1 off (a refusal by conflict counts, and so does cancelling a granted petition's site, §6, which takes back the 1). A faction left alone (no grant or refusal) for 10 years (80 s) asks for 1 level less, and the count starts over. Each level lowers the mood target by 1 (§7, "Farmers demand more"), so granting every petition of a faction costs up to 3 points of mood for as long as it keeps asking, and a lord who grants everything ends with both factions at 3 (−6). A faction that has been granted a lot also asks sooner: the Craftsmen's growth petition for another Mine opens 10 people earlier per level of their demand (§8 table), so a lord who grants every one finds the Craftsmen asking for ever more Mines.
+**Demands.** Each faction has a demand level, 0 to 3, that starts at 0. Every petition of the faction that is granted adds 1; every one refused takes 1 off (a refusal by conflict counts, and so does cancelling a granted petition's site, §6, which takes back the 1). A faction left alone (no grant or refusal) for 10 years (80 s) asks for 1 level less, and the count starts over. Each level lowers the mood target by 1 (§7, "Farmers demand more"), so granting every petition of a faction costs up to 3 points of mood for as long as it keeps asking, and a lord who grants everything ends with the Farmers and the Craftsmen at 3 (−6). A faction that has been granted a lot also asks sooner: the Craftsmen's growth petition for another Mine opens 10 people earlier per level of their demand (§8 table), so a lord who grants every one finds the Craftsmen asking for ever more Mines.
 
-**Strikes.** A petition left open and unanswered for 20 years (160 s) sends its faction on strike for 2 years (16 s): the faction's weight of all work stops, so every job's speed is multiplied by 1 minus the weight (Farmers on strike 0.5, Craftsmen 0.7, both 0.2), and the Chronicle says so ("The Farmers stop working: their petition has waited too long.", then "The Farmers go back to work."). The wait of a petition starts over when the strike begins, so a petition left open for 20 more years strikes again once the strike has ended. Answering a petition ends its wait. The wait counts only while you play (§11); a strike already under way runs down away too, so it ends after its 2 years.
+**Strikes.** A petition left open and unanswered for 20 years (160 s) sends its faction on strike for 2 years (16 s): the faction's weight of all work stops, so every job's speed is multiplied by 1 minus the weight (Farmers on strike 0.5, Craftsmen 0.7, Faithful 0.9, all three 0.1), and the Chronicle says so ("The Farmers stop working: their petition has waited too long.", then "The Farmers go back to work."). The wait of a petition starts over when the strike begins, so a petition left open for 20 more years strikes again once the strike has ended. Answering a petition ends its wait. The wait counts only while you play (§11); a strike already under way runs down away too, so it ends after its 2 years.
 
 ### Competing petitions
 
@@ -424,9 +427,10 @@ Some petitions lean on the same scarce stock. A petition names the stock it lean
 | Tavern | Wood |
 | Mine | Builders |
 | Blacksmith | Wood |
+| Chapel | Builders |
 | Storehouse | Wood |
 
-Two open petitions **conflict** when they belong to different factions and lean on the same stock: Mill and Mine (builders); Bakery and Tavern each with Blacksmith and Storehouse (wood). Petitions of one faction never conflict.
+Two open petitions **conflict** when they belong to different factions and lean on the same stock: Mill, Mine and Chapel with one another (builders: three factions, so all three pairs); Bakery and Tavern each with Blacksmith and Storehouse (wood). The Chapel and the Tavern do not conflict: they lean on different stocks. Petitions of one faction never conflict.
 
 - **Granting one refuses the other.** Granting a petition refuses every open petition that conflicts with it: each closes, its backers' mood drops at once by 20 × its backer share, its 5-year cool-off starts, its faction's demand falls by 1 (as for any refusal), and the Chronicle says why ("The Mine petition is refused: the Mill was granted and both need the same stock."). Refusing a petition changes nothing for the ones that conflict with it.
 - **It is said before you answer.** A card's first line reads "Farmers · 11 of 134" and, for a petition that conflicts with another, goes on "· refuses Bakery, Tavern" (the names of all of them); one that conflicts with none says nothing more (§14).
@@ -470,10 +474,11 @@ Petitions opened, granted, refused and withdrawn are written to the Chronicle.
 Pillar 2 (§1) needs answers that carry a trade-off, so the runner (§18) plays two policies against each other on seeds 1–5 for 200 years: `grant-all` grants every petition, `judged` answers each by what the realm needs (§18). The check, with its margin:
 
 - **Margin.** `judged` ends year 200 with at least **5% more people** than `grant-all`, averaged over seeds 1–5, and with more people on every seed. At year 100 it is ahead on every seed too.
-- **Measured** (people at year 200, `grant-all` / `judged`): seed 1 353 / 404, seed 2 364 / 396, seed 3 387 / 393, seed 4 358 / 394, seed 5 345 / 403; the means are 361.4 and 398.0, 10.1% more. At year 100 `judged` is ahead on every seed (means 192.2 and 200.2). Before factions the two policies ended within about 1% of each other.
-- **What the gap is made of.** The factions carry it, and an ablation test shows so: with the faction effects switched off (a test-only switch in `src/core/factions.ts`: no demands, no conflict refusals, no strikes) the means are 397.4 and 401.6, only 1.1% apart, under the margin; with the demands alone off, 399.4 and 401.4. A Craftsmen demand stays high under `grant-all` (it grants every Mine and Storehouse level; `judged` refuses those it does not need and lets the demand fall), and that does two things. It makes the Craftsmen ask for more Mines, so `grant-all` ends with 6 to 11 Mines against 2 and 5 to 6 Storehouse levels against 2, spending workers and wood for nothing (about 5.9% on its own: 379.0 against 401.4 with the mood term off). And it lowers mood (about 2.7% on its own: 388.2 against 398.6 with the asks left at their base). Conflicts add some: 1 to 8 conflict refusals a run, and with them off the gap is 7.0% (366.6 against 392.4), since a refusal stops `grant-all` building an unneeded Mine. Strikes do not fire under any policy that answers; they bite a lord who ignores petitions (a test leaves every petition open and sees a faction stop within 60 years on every seed).
+- **Measured** (people at year 200, `grant-all` / `judged`): seed 1 371 / 401, seed 2 366 / 396, seed 3 357 / 393, seed 4 356 / 402, seed 5 362 / 404; the means are 362.4 and 399.2, 10.2% more. At year 100 `judged` is ahead on every seed (means 192.6 and 202.0). The Chapel and the faithful moved these numbers by about a point (before them 361.4 and 398.0, 10.1%): a Chapel is built once or twice in a run, and `grant-all` never refuses one. Before factions the two policies ended within about 1% of each other.
+- **What the gap is made of.** The factions carry it, and an ablation test shows so: with the faction effects switched off (a test-only switch in `src/core/factions.ts`: no demands, no conflict refusals, no strikes) the means are 401.2 and 405.4, only 1.0% apart, under the margin; with the demands alone off, 404.0 and 404.6. A Craftsmen demand stays high under `grant-all` (it grants every Mine and Storehouse level; `judged` refuses those it does not need and lets the demand fall), and that does two things. It makes the Craftsmen ask for more Mines, so `grant-all` ends with 8 to 11 Mines against 2 to 3 and 6 Storehouse levels against 2, spending workers and wood for nothing (about 5.4% on its own: 384.0 against 404.6 with the mood term off). And it lowers mood (about 2.5% on its own: 390.6 against 400.4 with the asks left at their base). Conflicts add some: 1 to 8 conflict refusals a run (1 to 3 under `grant-all`, 2 to 8 under `judged`), and with them off the gap is 11.7% (357.8 against 399.8): a refusal stops `grant-all` building an unneeded Mine, so it softens `grant-all`'s overbuilding rather than adding to it, and the margin does not rest on conflicts. Strikes do not fire under any policy that answers; they bite a lord who ignores petitions (a test leaves every petition open and sees a faction stop within 60 years on every seed).
 - **Never stalls.** `judged` and `grant-affordable` both never stall over 200 years on seeds 1–5 (§16), so none of this blocks the realm.
-- **Petitions keep coming.** Every faction raises at least one petition in every 40 years of a `judged` run (200 years, every seed; refused petitions come back after their 5-year cool-off, and a growing realm outgrows its Mines, §8 table), and in every 40 years of the first 160 of a `grant-all` run. After that `grant-all` has built every Mine the realm can use and every Storehouse level, and its Craftsmen have nothing left to ask for: a faction with all it wants is quiet, which is the reading of "every faction has petitions open over the whole run" for a lord who grants everything.
+- **Petitions keep coming.** The Farmers and the Craftsmen each raise at least one petition in every 40 years of a `judged` run (200 years, every seed; refused petitions come back after their 5-year cool-off, and a growing realm outgrows its Mines, §8 table), and in every 40 years of the first 160 of a `grant-all` run. After that `grant-all` has built every Mine the realm can use and every Storehouse level, and its Craftsmen have nothing left to ask for: a faction with all it wants is quiet, which is the reading of "every faction has petitions open over the whole run" for a lord who grants everything.
+- **The faithful ask only while the realm is unhappy,** so they are the one faction left out of the checks above: the Chapel petition needs mood under 50 for a year, which a realm kept fed and housed seldom sees. It opened in the first 40 years of a `judged` run on seeds 1, 3, 4 and 5 (years 8, 21, 10 and 15) and not once in 200 years on seed 2; `grant-all` builds 1 to 4 Chapels a run. The check for the faithful is that they ask on at least 4 of the 5 seeds in a `judged` run's first 40 years.
 - Tests: `src/core/sim.test.ts` (the margin, the ablation, strikes, never stalls, petitions in every 40 years) and `src/core/factions.test.ts`.
 
 ## 9. Commands
@@ -655,7 +660,7 @@ make it smaller.
 | Fire | Fight the fire: −30 wood, the toll less 2 | Let it burn: the whole toll | A House, Woodcutter's camp, Tavern or Fletcher stands | Each **Well** takes 1 off the toll; at 0 a spark flares and the Well puts it out: no card opens |
 | Flood | Raise sandbags: −30 wood, 20% of the grain ruined | Let the water rise: 50% of the grain ruined | At least 20 grain | A **Storehouse** (level 1 or more) halves both shares |
 | Drought | Dig channels: −30 wood, farms lose 25% of their grain for a year | Wait for rain: farms lose 60% for a year | A Wheat farm stands, no drought running | A **Well** halves both (12%, 30%) |
-| Plague | Tend the sick: −40 grain, 15% of the civilians (at least 1) sick for 3 years | Let it run: 30% fall sick for 6 years, and 1 of them dies | Population over 6, no plague running | A **Well** halves both shares. TODO(#163 RF-431 Chapel): a Chapel or a healer prepares against it as a Well does |
+| Plague | Tend the sick: −40 grain, 15% of the civilians (at least 1) sick for 3 years | Let it run: 30% fall sick for 6 years, and 1 of them dies | Population over 6, no plague running | A **Well** halves both shares; so does a **Chapel** (the faithful tend the sick), and a Well with a Chapel halves them once, not twice |
 | Mine collapse | Shore it up: −40 wood, −15 ore | Abandon the shaft: −1 Mine, −1 person | A Mine stands | A **Blacksmith** (iron props): the roof holds, no card opens |
 
 - **Fire.** The toll is 1 building, plus 1 for each 5 Houses standing, at most 4 (so a realm of many
@@ -701,7 +706,7 @@ and count toward its cap.
 |---|---|
 | Petitions | Petitions opened, granted, refused and withdrawn |
 | Commands | Orders and cancels: every cancel is the lord's, whoever asked for the site |
-| Buildings | Sites started, finished and waiting for their cost, and the sites people plan; the first Bakery has its own line when it opens, "The first Bakery opens: bakers turn flour into bread, the best food." |
+| Buildings | Sites started, finished and waiting for their cost, and the sites people plan; the first Bakery and the first Chapel have their own lines when they open, "The first Bakery opens: bakers turn flour into bread, the best food." and "The first Chapel opens: the people gather there, and the realm is the happier for it." |
 | Events | Random events, and each event card opened and answered, by the player or by default; every disaster and its result, and the end of a drought or plague (§12) |
 | Army | Scout reports, invasions and how they ended, desertions, and every scout, tribute, plunder, conquest and battle against a rival (§21, §22, §23) |
 | Away | The time-away summary (§11) |
@@ -862,7 +867,7 @@ player's pointer or focus.
 - **Transparent background,** PNG, no metadata naming a machine, user or tool
   account.
 - **Sprite set:** House, Wheat farm, Woodcutter's camp, Mill, Bakery, Mine, Blacksmith,
-  Storehouse, Tavern, Well, Barracks, Fletcher, Armory, Wall, building site, villager, ground and tree. Ground is the
+  Storehouse, Tavern, Chapel, Well, Barracks, Fletcher, Armory, Wall, building site, villager, ground and tree. Ground is the
   one full tile: it is the background the others stand on.
 - **Source:** each sprite is drawn as text in `src/art/sprites.ts` (one
   character per pixel: a palette index 0–f or "." for transparent);
@@ -892,7 +897,7 @@ Everything above is untested. The balance runner (§18) must check at least:
 4. Petitions: shortage thresholds, backer growth, the 5-year cool-off and
    the grant and refuse mood swings; the factions' demands (−1 mood per level, 10 years to calm, §8), the
    20-year wait before a strike and the 5% margin between `grant-all` and `judged`.
-5. Bread (worth 5 food, 1 baker per Bakery), tools (+50%, 10-year wear), Tavern reach and supply.
+5. Bread (worth 5 food, 1 baker per Bakery), tools (+50%, 10-year wear), Tavern reach and supply, the Chapel's reach (40 people) and lift (+10).
 6. Storehouse caps and costs, the event mix and the event cards' costs (§12): a policy that pays for cards
    whenever it can should never stall. The disasters (§12): the toll and shares, the 15% and 30% sick, the
    drought's 25% and 60%, how often they come (each of the ten events is equally likely, so half the rolls are disasters), and that a realm that grants
@@ -928,7 +933,7 @@ it. The Army (§21) was added after it (#156), invasions with the Wall (§22, #1
   run ended: fallen, stalled (20 years with no new building, Storehouse level
   or population peak, the Wall's levels counting as buildings) or never stalled; how many
   invasions were repelled and how many lost (§22); and how many rivals were conquered and the year of the first (§23).
-- **`judged`** answers petitions by what the realm needs (§8), once a second, in order of backers (the most first, so the bigger side wins a conflict): it grants a petition when its cost is in store and refuses one the realm does not need. It always needs the Mill, Bakery, Blacksmith and Tavern (food, tools and mood); a Mine only while ore is under a tenth of its cap; the Storehouse only for its first two levels (a later level only holds more of what is already in store).
+- **`judged`** answers petitions by what the realm needs (§8), once a second, in order of backers (the most first, so the bigger side wins a conflict): it grants a petition when its cost is in store and refuses one the realm does not need. It always needs the Mill, Bakery, Blacksmith, Tavern and Chapel (food, tools and mood); a Mine only while ore is under a tenth of its cap; the Storehouse only for its first two levels (a later level only holds more of what is already in store).
 - **`defend`** is `judged`'s petition answers plus commands (§9, §21, §22), once a second: once
   affordable, order a Barracks, then once it stands a Fletcher and an Armory (when its Blacksmith stands); keep
   training the unit that counters the announced invasion's most numerous type while its weapons
@@ -956,10 +961,11 @@ it. The Army (§21) was added after it (#156), invasions with the Wall (§22, #1
   Bakery, or with 2 Mills and 4 Bakeries. On every seed 1–5 the realm with Bakeries keeps 30 or more people, at least
   5 more than the realm with Mills alone, and feeds more people per farmer than either of the others. A Mill without a Bakery saves no farmers.
   The run keeps two cards open for good, so no card, disaster or not, opens during it: the claim is about food, not luck.
+- **Chapel balance** (`src/core/chapel.test.ts`, §7, §8): mood is better with Chapels than without. A `judged` run of 100 years on seeds 1–5 is played twice, once as it is and once with the Chapel petition dropped unanswered (no refusal, so no demand or mood drop of its own): no seed ends its mean mood lower, and the mean over the five is at least 1 point higher. Measured (mean mood over the 100 years, with / without): seed 1 69.1 / 66.4, seed 2 65.7 / 65.7 (no Chapel was ever petitioned for), seed 3 68.4 / 66.8, seed 4 68.1 / 64.8, seed 5 69.6 / 67.6; the means are 68.2 and 66.3. A realm of 120 people with 3 Chapels settles 10 points above the same realm with none. Nothing stalls: `judged`, `grant-affordable`, `defend` and `conquer` still never stall (§8, §18).
 - **Disaster balance** (`src/core/disasters.test.ts`, `src/core/fallen.test.ts`, §12): grant when affordable never stalls over 100 years
   on seeds 1 to 5, disasters included; 8 hours away on seeds 1 to 5 never ends fallen, even from a single person
   (the floor holds); and each disaster's preparation or answer measurably lowers its damage: Wells and fighting for a fire, sandbags and the
-  Storehouse for a flood, channels and a Well for a drought, tending and a Well for a plague, shoring up and a Blacksmith for a collapse.
+  Storehouse for a flood, channels and a Well for a drought, tending and a Well or a Chapel for a plague, shoring up and a Blacksmith for a collapse.
 
 ## 19. Next systems
 

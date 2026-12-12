@@ -32,6 +32,8 @@ import {
 } from './model.ts';
 import {
   BAKERY_COVERS,
+  CHAPEL,
+  chapelShare,
   MILL_COVERS,
   PLACES,
   places,
@@ -101,6 +103,12 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
     shortage: (realm) => realm.lowMood >= YEAR_SECONDS && tavernShare(realm) < 1,
     gives: () =>
       `Mood for up to ${TAVERN.serves} people while supplied with food (${PLACES.tavern} keeper place)`,
+  },
+  chapel: {
+    // Mood has sat under 50 for a year even though the Taverns serve everyone, and the Chapels cover fewer than everyone (§8).
+    shortage: (realm) =>
+      realm.lowMood >= YEAR_SECONDS && tavernShare(realm) >= 1 && chapelShare(realm) < 1,
+    gives: () => `Mood for up to ${CHAPEL.covers} people, and a plague halved`,
   },
   storehouse: {
     // Grain and flour don't count: spare farmers fill them anyway (§8).
