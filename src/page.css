@@ -519,6 +519,41 @@ h3 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Event cards (§12, §14) are entries of the Petitions list, with the same card look. An option is one
+   button saying what it costs and does, two lines high; the text line wraps on a phone, so it is all readable. */
+.card-head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 1.5em;
+}
+.card-head .card-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.card-head .years {
+  flex: none;
+  color: var(--muted);
+}
+.event-card .order {
+  min-width: 0;
+  width: 100%;
+  height: calc(2 * 1.25em + 10px);
+  overflow: hidden;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 699px) {
+  .event-card .card-text {
+    white-space: normal;
+    min-height: 3em;
+  }
+}
 /* Rivals (§14, §23): a card per rival, every one the same size. The army and stores lines keep two
    lines, cut short with the full text as a tooltip; the four buttons sit two by two, each two lines high. */
 .rivals .cards,

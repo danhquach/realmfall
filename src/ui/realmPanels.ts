@@ -3,6 +3,9 @@ import {
   CONSTRUCTION_INFO,
   CATEGORIES,
   CATEGORY_NAMES,
+  CARD,
+  CARD_IDS,
+  cardViews,
   emptySlots,
   GROUPED,
   QUEUE_MAX,
@@ -43,12 +46,14 @@ import {
   slotPetitions,
   unmetNeeds,
   type Category,
+  type CardId,
   type Construction,
   type Cost,
   type Realm,
   type Requester,
 } from '../core/realm.ts';
-import { button, el, fullText, panel, setEnabled, setLabel, setText } from './dom.ts';
+import { button, el, fullText, keepFocus, panel, setEnabled, setLabel, setText } from './dom.ts';
+import { makeEventCards, paintEventCard } from './eventCards.ts';
 import { mountGoalsPanel } from './goalsPanel.ts';
 import { mountRivalsPanel } from './rivalsPanel.ts';
 import type { Layout } from './layout.ts';
@@ -56,14 +61,6 @@ import { spriteUrl } from './sprites.ts';
 
 /** Applies a player action: the caller swaps in the returned realm and redraws. */
 export type Act = (change: (realm: Realm) => Realm) => void;
-
-/**
- * When focus is inside `gone`, which is about to be emptied or hidden, moves it to `to`, so a
- * keyboard player isn't dropped to the top of the page (§14).
- */
-function keepFocus(gone: HTMLElement, to: HTMLElement): void {
-  if (gone.contains(document.activeElement)) to.focus();
-}
 
 /** Puts `status` beside the tile's heading. */
 function withStatus(tile: HTMLElement, status: HTMLElement): void {
@@ -178,7 +175,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
 
   // The tiles (§14): Petitions and Buildings are the lord's decisions; People and the build queue
   // show the village at work, which needs no answer.
-  const petitionsPanel = panel('Petitions');
+  const petitionsPanel = panel('Petitions and events');
   const buildingsPanel = panel('Buildings');
   const peoplePanel = panel('People');
   const queuePanel = panel('Build queue');
@@ -296,7 +293,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   // Open petitions, highest backers first (§8, §14): a card each. One card per building that can
   // be petitioned for, made once and reused, so a focused Grant or Refuse button keeps focus; a
   // card answers for the petition it shows.
-  const petitionStatus = el('p', 'note', 'No petitions.');
+  const petitionStatus = el('p', 'note', 'Nothing open.');
   // Focus lands here when the petition whose Grant or Refuse had it closes.
   petitionStatus.tabIndex = -1;
   const petitionList = el('ul', 'cards petitions');
@@ -307,7 +304,14 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     const members = PETITIONABLE.filter((c) => CONSTRUCTION_INFO[c].category === category);
     return members.length === 0 ? [] : [{ category, cards: members.map(makeCard) }];
   });
-  let petitionSlots = emptySlots(petitionGroups.map((g) => g.cards.length));
+  // The event cards (§12) are the last group of the same list, after the petitions (§14).
+  const eventCards = makeEventCards(act);
+  const eventGroup = petitionGroups.length;
+  type Entry = Construction | CardId;
+  let petitionSlots = emptySlots<Entry>([
+    ...petitionGroups.map((g) => g.cards.length),
+    CARD.maxOpen,
+  ]);
   function makeCard(): PetitionCard {
     const card: PetitionCard = {
       building: null,
@@ -339,6 +343,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   // Each status line sits beside its tile's heading, so it takes no row of its own.
   withStatus(petitionsPanel, petitionStatus);
   withStatus(queuePanel, queueStatus);
+  petitionList.append(...eventCards.map((c) => c.li));
   petitionsPanel.append(petitionList);
   buildingsPanel.append(buildList);
   queuePanel.append(queueList);
@@ -427,25 +432,31 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     });
 
     const asked = petitionView(realm);
-    layout.setWaiting(asked.length);
-    setText(petitionStatus, asked.length === 0 ? 'No petitions.' : `${asked.length} open.`);
+    layout.setWaiting(asked.length + realm.cards.length);
+    const events = cardViews(realm);
+    const open = asked.length + events.length;
+    setText(petitionStatus, open === 0 ? 'Nothing open.' : `${open} open.`);
     const byBuilding = new Map(asked.map((p) => [p.building, p]));
-    const groupIndex = (c: Construction) =>
-      petitionGroups.findIndex((g) => g.category === CONSTRUCTION_INFO[c].category);
+    const groupIndex = (c: Entry) =>
+      (CARD_IDS as readonly string[]).includes(c)
+        ? eventGroup
+        : petitionGroups.findIndex(
+            (g) => g.category === CONSTRUCTION_INFO[c as Construction].category,
+          );
     // Where each petition sits is decided in slotPetitions() (§14): nothing on show moves while
     // the player points at or is focused in the list; a screen with no hover (a touch screen keeps
     // :hover after a tap) counts focus only, and a waiting petition is seated after DEFER_MAX_MS.
     const hovers = matchMedia('(hover: hover)').matches;
-    petitionSlots = slotPetitions(
+    petitionSlots = slotPetitions<Entry>(
       petitionSlots,
-      asked.map((p) => p.building),
+      [...asked.map((p) => p.building), ...events.map((v) => v.id)],
       groupIndex,
       !petitionList.matches(hovers ? ':hover, :focus-within' : ':focus-within'),
       performance.now(),
     );
     petitionGroups.forEach(({ category, cards }, g) => {
       cards.forEach((card, i) => {
-        const building = petitionSlots.slots[g]![i] ?? null;
+        const building = (petitionSlots.slots[g]![i] as Construction | null) ?? null;
         if (card.building && card.building !== building && !byBuilding.has(card.building))
           keepFocus(card.li, petitionStatus);
         card.building = building;
@@ -471,6 +482,18 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
         setLabel(card.grant, `Grant ${p.label}`);
         setLabel(card.refuse, `Refuse ${p.label}`);
       });
+    });
+
+    const byCard = new Map(events.map((v) => [v.id, v]));
+    eventCards.forEach((card, i) => {
+      const id = (petitionSlots.slots[eventGroup]![i] as CardId | null) ?? null;
+      if (card.id && card.id !== id && !byCard.has(card.id)) keepFocus(card.li, petitionStatus);
+      card.id = id;
+      const view = id ? byCard.get(id) : undefined;
+      card.li.hidden = i >= petitionSlots.shown[eventGroup]!;
+      card.li.classList.toggle('closed', !view);
+      card.li.inert = !view;
+      if (view) paintEventCard(card, view);
     });
 
     for (const row of buildRows) {

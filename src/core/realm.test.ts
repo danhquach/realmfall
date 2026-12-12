@@ -2484,41 +2484,6 @@ describe('events (design §12)', () => {
     expect(applyEvent(over, 'vein').stores.ore).toBe(900);
   });
 
-  it('Plague takes 2 people, idle first and farmers last', () => {
-    const realm = {
-      ...base(),
-      idle: 1,
-      jobs: {
-        farmer: 3,
-        miller: 0,
-        baker: 0,
-        woodcutter: 2,
-        miner: 1,
-        smith: 0,
-        keeper: 0,
-        builder: 0,
-        fletcher: 0,
-        armourer: 0,
-      },
-    };
-    const after = applyEvent(realm, 'plague');
-    expect(population(after)).toBe(population(realm) - 2);
-    expect(after.idle).toBe(0);
-    expect(after.jobs).toEqual({
-      farmer: 3,
-      miller: 0,
-      baker: 0,
-      woodcutter: 2,
-      miner: 0,
-      smith: 0,
-      keeper: 0,
-      builder: 0,
-      fletcher: 0,
-      armourer: 0,
-    });
-    expect(last(after).text).toBe('Plague: 2 people died.');
-  });
-
   it('Plague is skipped while population ≤ 6', () => {
     const six = {
       ...base(),
@@ -2542,33 +2507,43 @@ describe('events (design §12)', () => {
     // Every roll still lands one of the other events; none is a plague.
     for (const value of [0, 0.2, 0.4, 0.6, 0.8, 0.999999]) {
       const after = randomEvent(six, roll(value));
-      const settled = last(after).text.startsWith('Travellers');
-      expect(population(after)).toBe(settled ? 9 : 6);
       expect(after.chronicle.filter((c) => c.kind === 'events')).toHaveLength(1);
       expect(after.chronicle.some((c) => /Plague/.test(c.text))).toBe(false);
     }
   });
 
-  it("picks each of the design's five events, equally likely", () => {
+  it("picks each of the design's seven events, equally likely", () => {
     // A Mine stands, so a Rich vein can happen, and 5 of 15 housing is free (§12).
     const realm = { ...base(), buildings: { ...base().buildings, mine: 1 } };
     expect(possibleEvents(realm)).toEqual([...EVENTS]);
-    expect(EVENTS).toEqual(['harvest', 'plague', 'vein', 'travellers', 'festival']);
-    const titles = [0, 0.2, 0.4, 0.6, 0.8].map((v) => {
-      const lines = randomEvent(realm, roll(v)).chronicle.filter((c) => c.kind === 'events');
+    expect(EVENTS).toEqual([
+      'harvest',
+      'plague',
+      'vein',
+      'travellers',
+      'festival',
+      'merchant',
+      'drought',
+    ]);
+    const titles = EVENTS.map((_, i) => {
+      const lines = randomEvent(realm, roll((i + 0.5) / EVENTS.length)).chronicle.filter(
+        (c) => c.kind === 'events',
+      );
       return lines.at(-1)!.text.split(':')[0];
     });
     expect(titles).toEqual([
       'Bountiful harvest',
       'Plague',
       'Rich vein',
-      'Travellers settle',
+      'Travellers at the gate',
       'Festival',
+      'Merchant',
+      'Drought',
     ]);
   });
 
-  it('only Bountiful harvest, Rich vein and Travellers settle happen while away (§11)', () => {
-    expect([...GOOD_EVENTS]).toEqual(['harvest', 'vein', 'travellers']);
+  it('only Bountiful harvest and Rich vein happen while away (§11)', () => {
+    expect([...GOOD_EVENTS]).toEqual(['harvest', 'vein']);
   });
 
   it('no event touches gold or rivals (§12)', () => {
@@ -2581,32 +2556,11 @@ describe('events (design §12)', () => {
     }
   });
 
-  it('Travellers settle: +3 idle people, only with 3 free housing', () => {
+  it('Travellers at the gate needs 3 free housing to open', () => {
     const realm = base();
-    const after = applyEvent(realm, 'travellers');
-    expect(after.idle).toBe(realm.idle + 3);
-    expect(population(after)).toBe(13);
-    expect(last(after)).toEqual({
-      year: 1,
-      kind: 'events',
-      text: 'Travellers settle: +3 people.',
-    });
     // Cap 15: 12 people leave 3 free, 13 leave 2.
     expect(possibleEvents({ ...realm, idle: realm.idle + 2 })).toContain('travellers');
     expect(possibleEvents({ ...realm, idle: realm.idle + 3 })).not.toContain('travellers');
-  });
-
-  it('Festival lifts mood by 10, within 100, and notes a band change', () => {
-    const realm = { ...base(), mood: 45 };
-    const after = applyEvent(realm, 'festival');
-    expect(after.mood).toBe(55);
-    expect(after.chronicle.slice(-2)).toEqual([
-      { year: 1, kind: 'events', text: 'Festival: mood +10.' },
-      { year: 1, kind: 'realm', text: 'Mood rises to Content.' },
-    ]);
-    expect(applyEvent({ ...realm, mood: 95 }, 'festival').mood).toBe(100);
-    // Within a band it writes only its own line.
-    expect(applyEvent({ ...realm, mood: 60 }, 'festival').chronicle.at(-1)!.kind).toBe('events');
   });
 
   it('tick runs one event every 25 s of game time, rolled on eventRng(seed, n)', () => {

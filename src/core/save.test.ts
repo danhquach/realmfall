@@ -22,7 +22,7 @@ import {
   tick,
   type Realm,
 } from './realm.ts';
-import { PETITION, YEAR_SECONDS } from './realm.ts';
+import { CARD, PETITION, YEAR_SECONDS, openCard } from './realm.ts';
 import { SAVE_LIMITS, SAVE_VERSION, parse, parseSave, serialize } from './save.ts';
 
 /**
@@ -182,7 +182,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(19);
+    expect(SAVE_VERSION).toBe(20);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -1924,8 +1924,8 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 19: a save from before the Bakery starts a new game', () => {
-    expect(SAVE_VERSION).toBe(19);
+  it('is version 20: a save from before event cards starts a new game', () => {
+    expect(SAVE_VERSION).toBe(20);
     const old = saved(garrisoned());
     old.version = 16;
     expect(parse(JSON.stringify(old))).toBeNull();
@@ -2442,5 +2442,101 @@ describe('the Bakery and bread in a save (design §3, §5, §8)', () => {
       stores: { ...r.stores, flour: 20, bread: 5 },
     };
     expect(advance(parse(serialize(baking))!, 300).realm).toEqual(advance(baking, 300).realm);
+  });
+});
+
+describe('event cards in a save (§12)', () => {
+  /** A played realm with two open cards, the first part-way through its wait. */
+  function carded(): Realm {
+    const r = openCard(openCard({ ...played(), cards: [] }, 'festival'), 'merchant');
+    return { ...r, cards: [{ ...r.cards[0]!, left: 17.25 }, r.cards[1]!] };
+  }
+  const WAIT = CARD.years * YEAR_SECONDS;
+  const withCards = (cards: unknown) => corrupt(['cards'], cards);
+
+  it('restores the open cards and their time left exactly', () => {
+    const realm = carded();
+    expect(realm.cards).toHaveLength(2);
+    expect(parse(serialize(realm))).toEqual(realm);
+    expect(parse(serialize(createRealm(3)))!.cards).toEqual([]);
+  });
+
+  it('rejects a save with no cards, or cards that are not a list', () => {
+    expect(parse(without(['cards']))).toBeNull();
+    for (const bad of [null, 'festival', {}, 3, { length: 1 }])
+      expect(parse(withCards(bad))).toBeNull();
+  });
+
+  it('rejects more than 2 cards, or the same card twice', () => {
+    const one = { id: 'festival', left: 10 };
+    expect(
+      parse(withCards([one, { id: 'merchant', left: 10 }, { id: 'drought', left: 10 }])),
+    ).toBeNull();
+    expect(parse(withCards([one, one]))).toBeNull();
+    expect(parse(withCards(Array.from({ length: 100_000 }, () => one)))).toBeNull();
+    expect(parse(withCards([one, { id: 'merchant', left: 10 }]))).not.toBeNull();
+  });
+
+  it.each([
+    ['an unknown card', { id: 'dragon', left: 10 }],
+    ['a prototype id', { id: '__proto__', left: 10 }],
+    ['a constructor id', { id: 'constructor', left: 10 }],
+    ['no id', { left: 10 }],
+    ['a numeric id', { id: 3, left: 10 }],
+    ['no time', { id: 'festival' }],
+    ['a time of 0', { id: 'festival', left: 0 }],
+    ['a negative time', { id: 'festival', left: -1 }],
+    ['a time past the wait', { id: 'festival', left: WAIT + 0.001 }],
+    ['a huge time', { id: 'festival', left: 1e300 }],
+    ['a text time', { id: 'festival', left: '10' }],
+    ['a null time', { id: 'festival', left: null }],
+    ['not an object', 'festival'],
+    ['an array', ['festival', 10]],
+    ['null', null],
+  ])('rejects a card with %s', (_name, card) => {
+    expect(parse(withCards([card]))).toBeNull();
+  });
+
+  it('rejects an infinite or NaN time, which JSON writes as 1e999 or null', () => {
+    const json = serialize(carded()).replace('"left":17.25', '"left":1e999');
+    expect(json).toContain('1e999');
+    expect(parse(json)).toBeNull();
+    expect(parse(serialize(carded()).replace('"left":17.25', '"left":NaN'))).toBeNull();
+  });
+
+  it('accepts the full wait and the smallest time left', () => {
+    expect(parse(withCards([{ id: 'festival', left: WAIT }]))!.cards).toEqual([
+      { id: 'festival', left: WAIT },
+    ]);
+    expect(parse(withCards([{ id: 'festival', left: Number.MIN_VALUE }]))).not.toBeNull();
+  });
+
+  it('does not copy __proto__ or unknown keys from a card', () => {
+    const json = serialize(carded()).replace(
+      '"cards":[{',
+      '"cards":[{"__proto__":{"polluted":true},"extra":1,',
+    );
+    expect(json).toContain('"extra":1');
+    const loaded = parse(json)!;
+    expect(loaded.cards[0]).toEqual({ id: 'festival', left: 17.25 });
+    expect(Object.keys(loaded.cards[0]!)).toEqual(['id', 'left']);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('rejects a card answer in the Chronicle that hides text with bidi or zero-width characters', () => {
+    // Right-to-left override, zero-width space, left-to-right isolate and the byte order mark.
+    for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
+      const realm = carded();
+      const text = 'Festival: held a feast' + String.fromCodePoint(code) + ' (-40 grain).';
+      const line = { year: 1, kind: 'events' as const, text };
+      expect(parse(serialize({ ...realm, chronicle: [...realm.chronicle, line] }))).toBeNull();
+    }
+  });
+
+  it('refuses a save of the version before cards', () => {
+    const old = saved(carded());
+    delete old.realm.cards;
+    old.version = SAVE_VERSION - 1;
+    expect(parse(JSON.stringify(old))).toBeNull();
   });
 });

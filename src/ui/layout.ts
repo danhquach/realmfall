@@ -7,7 +7,7 @@ export interface Layout {
   tools: HTMLElement;
   /** Notices under the stores bar; empty most of the time. */
   notices: HTMLElement;
-  /** Your decisions, first: the Petitions tile. */
+  /** Your decisions, first: the Petitions tile, which also holds the event cards (§12). */
   petitions: HTMLElement;
   /** Your decisions, then: the Buildings tile, each building with its command. */
   buildings: HTMLElement;
@@ -23,8 +23,8 @@ export interface Layout {
   queue: HTMLElement;
   /** The Chronicle. */
   chronicle: HTMLElement;
-  /** Shows on the phone tab bar how many petitions wait, from any tab (§14). */
-  setWaiting(petitions: number): void;
+  /** Shows on the phone tab bar how many petitions and event cards wait, from any tab (§14). */
+  setWaiting(decisions: number): void;
 }
 
 /** The phone layout's tabs (§14) and the areas each shows. */
@@ -107,16 +107,16 @@ export function mountLayout(root: HTMLElement): Layout {
   ).observe(header);
 
   let waiting = -1;
-  function setWaiting(petitions: number): void {
-    if (petitions === waiting) return;
-    waiting = petitions;
-    badge.hidden = petitions === 0;
-    badge.textContent = ` ${petitions}`;
+  function setWaiting(decisions: number): void {
+    if (decisions === waiting) return;
+    waiting = decisions;
+    badge.hidden = decisions === 0;
+    badge.textContent = ` ${decisions}`;
     buildTab.setAttribute(
       'aria-label',
-      petitions === 0
+      decisions === 0
         ? 'Build'
-        : `Build: ${petitions} ${petitions === 1 ? 'petition waits' : 'petitions wait'}`,
+        : `Build: ${decisions} ${decisions === 1 ? 'decision waits' : 'decisions wait'}`,
     );
   }
   setWaiting(0);
