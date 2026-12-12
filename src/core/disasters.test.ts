@@ -395,12 +395,14 @@ describe('disasters (design §12)', () => {
       expect(parse(serialize(away))).toEqual(away);
     });
 
-    it('never ends fallen on seeds 1 to 5 over 8 hours, even from a single person', () => {
-      for (const seed of [1, 2, 3, 4, 5]) {
+    // One test per seed: five 8-hour replays in one test ran near CI's 20 s limit (#149).
+    it.each([1, 2, 3, 4, 5])(
+      'never ends fallen on seed %i over 8 hours, even from a single person',
+      (seed) => {
         const lone: Realm = { ...stage(), seed, idle: 1, jobs: noJobs() };
         expect(isFallen(catchUp(lone, MAX_CATCHUP))).toBe(false);
-      }
-    });
+      },
+    );
   });
 
   describe('the card as the player sees it', () => {
