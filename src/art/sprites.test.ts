@@ -98,6 +98,7 @@ describe('sprite set (design §15)', () => {
       [
         'house',
         'wheatFarm',
+        'orchard',
         'hopFarm',
         'camp',
         'mill',

@@ -12,6 +12,7 @@ const GROUP: Partial<Record<Construction, number>> = {
   blacksmith: 1,
   quarry: 0,
   hopFarm: 0,
+  orchard: 0,
   brewery: 0,
 };
 const groupOf = (c: Construction) => GROUP[c]!;

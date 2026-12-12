@@ -83,6 +83,7 @@ export function createRealm(seed: number): Realm {
       gold: 0,
       hops: 0,
       ale: 0,
+      apples: 0,
       spears: 0,
       bows: 0,
       crossbows: 0,
@@ -101,6 +102,7 @@ export function createRealm(seed: number): Realm {
       quarryman: 0,
       hopper: 0,
       brewer: 0,
+      orchardist: 0,
       smith: 0,
       keeper: 0,
       builder: 0,
@@ -114,6 +116,7 @@ export function createRealm(seed: number): Realm {
     buildings: {
       house: 3,
       wheatFarm: 2,
+      orchard: 0,
       hopFarm: 0,
       camp: 1,
       mill: 0,
@@ -133,7 +136,7 @@ export function createRealm(seed: number): Realm {
     storehouse: 0,
     wall: 0,
     queue: [],
-    // Set by the everySecond() call below to the grain and bread in store.
+    // Set by the everySecond() call below to the grain, bread and apples in store.
     foodBefore: 0,
     petitions: [],
     cards: [],
@@ -146,6 +149,7 @@ export function createRealm(seed: number): Realm {
     refusedUntil: {
       house: 0,
       wheatFarm: 0,
+      orchard: 0,
       hopFarm: 0,
       camp: 0,
       mill: 0,
@@ -175,6 +179,7 @@ export function createRealm(seed: number): Realm {
       gold: 0,
       hops: 0,
       ale: 0,
+      apples: 0,
       spears: 0,
       bows: 0,
       crossbows: 0,
@@ -203,12 +208,15 @@ export function createRealm(seed: number): Realm {
  * petitions move and open (§8; while `away` only the counts move, §11); people
  * queue their own basic buildings (§6); the first site says if it waits for its cost (§6); people
  * re-sort into places, builders only while a site is being worked or can
- * start (§4); the Taverns to supply this second are decided from the stores (§7); and grain plus bread is noted to tell next second whether food fell.
+ * start (§4); the Taverns to supply this second are decided from the stores (§7); and grain plus bread plus apples is noted to tell next second whether food fell.
  */
 export function everySecond(realm: Realm, away = false): Realm {
   const next = siteWaits(peopleBuild(petitionsEverySecond(realm, away)));
   const sorted = decideTaverns(sortJobs(next, activeSite(next) >= 0));
-  return { ...sorted, foodBefore: sorted.stores.grain + sorted.stores.bread };
+  return {
+    ...sorted,
+    foodBefore: sorted.stores.grain + sorted.stores.bread + sorted.stores.apples,
+  };
 }
 
 /**
@@ -218,17 +226,17 @@ export function everySecond(realm: Realm, away = false): Realm {
  * every Realm as immutable: build a new one rather than editing in place.
  * Stores never go below zero, and anything over a store's cap is lost (§3).
  *
- * Eating (§3): people eat bread first and grain once bread runs out.
+ * Eating (§3): people eat bread first, then apples, and grain once both run out.
  *
- * Starvation (§4): while grain and bread are both at 0, hunger builds at s per
+ * Starvation (§4): while grain, bread and apples are all at 0, hunger builds at s per
  * second and one person leaves per 4 hunger; hunger resets once s is 0 again
- * (grain or bread above 0, or production covering what is eaten). Growth needs
- * grain plus bread > 5, so a starving realm never grows.
+ * (grain, bread or apples above 0, or production covering what is eaten). Growth needs
+ * grain plus bread plus apples > 5, so a starving realm never grows.
  *
  * Rates, eating included, are read at the start of each step and held for it,
  * so hunger that begins when bread runs out mid-step counts from the next step.
  *
- * Growth (§4): while grain plus bread > 5 and population is under the housing
+ * Growth (§4): while grain plus bread plus apples > 5 and population is under the housing
  * cap, one idle peasant arrives per 4 s banked. The bank empties whenever either
  * condition fails, so a freshly opened house waits a full 4 s. Rates are
  * fixed for the whole step, so keep `dt` small (the loop uses STEP).
@@ -340,7 +348,9 @@ function step(realm: Realm, dt: number, away: Away | null, end = realm.time + dt
   const cap = housingCap(realm);
   const others = population(realm) - realm.idle;
   const canGrow = () =>
-    speed > 0 && stores.grain + stores.bread > PEOPLE.growthMinFood && idle + others < cap;
+    speed > 0 &&
+    stores.grain + stores.bread + stores.apples > PEOPLE.growthMinFood &&
+    idle + others < cap;
   while (canGrow() && growth >= PEOPLE.growthEvery) {
     idle += 1;
     growth -= PEOPLE.growthEvery;

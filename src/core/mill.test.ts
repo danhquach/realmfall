@@ -40,6 +40,7 @@ const NOBODY = {
   quarryman: 0,
   hopper: 0,
   brewer: 0,
+  orchardist: 0,
   smith: 0,
   keeper: 0,
   builder: 0,
@@ -58,6 +59,7 @@ function goods(fields: Partial<Realm['stores']> = {}): Realm['stores'] {
     stone: 0,
     hops: 0,
     ale: 0,
+    apples: 0,
     tools: 0,
     gold: 0,
     spears: 0,
@@ -83,6 +85,7 @@ function built(fields: Partial<Realm['buildings']> = {}): Realm['buildings'] {
     blacksmith: 0,
     quarry: 0,
     hopFarm: 0,
+    orchard: 0,
     brewery: 0,
     tavern: 0,
     chapel: 0,
@@ -348,6 +351,7 @@ describe('millers in the sort (§4 Jobs)', () => {
       quarryman: 0,
       hopper: 0,
       brewer: 0,
+      orchardist: 0,
     });
     r = { ...r, idle: 1 };
     const order: string[] = [];
@@ -550,7 +554,7 @@ describe('what millers make (§3)', () => {
   it('is not eaten: flour is no food on its own', () => {
     // 18 people with 100 flour and no grain, bread or bakers eat nothing from it and start to starve.
     const r = staffed(village(18, 1, { stores: goods({ flour: 100 }) }), { miller: 2 });
-    expect(eating(r, 1)).toEqual({ grain: 9, bread: 0 });
+    expect(eating(r, 1)).toEqual({ grain: 9, apples: 0, bread: 0 });
     expect(shortfall(r)).toBeCloseTo(1);
   });
 });

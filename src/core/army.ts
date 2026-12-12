@@ -150,6 +150,7 @@ export function shownArms(realm: Realm): Resource[] {
     shields: realm.buildings.armory > 0,
     armour: realm.buildings.armory > 0,
     gold: realm.buildings.market > 0,
+    apples: realm.buildings.orchard > 0,
     hops: realm.buildings.hopFarm > 0,
     ale: realm.buildings.brewery > 0,
   };

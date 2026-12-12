@@ -20,13 +20,14 @@ export const TOOLS = {
 
 /**
  * The order tools are handed out in (§5): the sort order of §4 Jobs, millers, bakers and farmers first;
- * idle people get none. Builders come after farmers, then woodcutters, then smiths, miners, quarrymen, hoppers, brewers, fletchers and armourers.
+ * idle people get none. Orchardists come after farmers, then builders, woodcutters, then smiths, miners, quarrymen, hoppers, brewers, fletchers and armourers.
  * Tavern keepers are not among the jobs a tool speeds up (§5), so they hold none and are left out.
  */
 export const EQUIP_ORDER: readonly Job[] = [
   'miller',
   'baker',
   'farmer',
+  'orchardist',
   'builder',
   'woodcutter',
   'smith',

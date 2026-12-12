@@ -22,6 +22,10 @@ export const MOOD_TERMS = {
   base: 50,
   /** × the share of food eaten as bread, by food units. */
   bread: 20,
+  /** Per kind of food eaten beyond the first (§7): bread, apples and grain. */
+  variety: 5,
+  /** A food counts as eaten when it is at least this share of the food eaten, by food units (§7). */
+  varietyShare: 0.1,
   /** × the share of people served by supplied Taverns. */
   taverns: 20,
   /** × the share of people served ale by Taverns. */
@@ -47,8 +51,8 @@ export interface MoodTerm {
 }
 
 /**
- * The terms of the mood target that are not 0 now (§7): food quality, hunger,
- * crowding, realm size, the Taverns, the ale they serve, the Chapels and each open petition. Food quality reads a whole second's eating, so the
+ * The terms of the mood target that are not 0 now (§7): food quality, variety, hunger,
+ * crowding, realm size, the Taverns, the ale they serve, the Chapels and each open petition. Food quality and variety read a whole second's eating, so the
  * target doesn't depend on how a step is split and matches the reasons shown.
  *
  * Away (§11) mood is held and never reads the target, so a waiting petition costs nothing then.
@@ -57,13 +61,20 @@ export interface MoodTerm {
 export function moodTerms(realm: Realm): MoodTerm[] {
   const people = population(realm);
   const need = foodNeeded(realm);
-  const breadShare = need > 0 ? (eating(realm).bread * FOOD_VALUE.bread) / need : 0;
+  const eaten = eating(realm);
+  const breadShare = need > 0 ? (eaten.bread * FOOD_VALUE.bread) / need : 0;
+  const kinds = [
+    eaten.bread * FOOD_VALUE.bread,
+    eaten.apples * FOOD_VALUE.apples,
+    eaten.grain * FOOD_VALUE.grain,
+  ].filter((food) => need > 0 && food / need >= MOOD_TERMS.varietyShare).length;
   const size = Math.min(
     MOOD_TERMS.sizeMax,
     Math.floor(Math.max(0, people - MOOD_TERMS.sizeFree) / MOOD_TERMS.sizePer),
   );
   const terms: MoodTerm[] = [
     { reason: 'eating bread', value: MOOD_TERMS.bread * breadShare },
+    { reason: 'variety', value: MOOD_TERMS.variety * Math.max(0, kinds - 1) },
     { reason: 'hungry', value: -MOOD_TERMS.hunger * shortfall(realm) },
     { reason: 'crowded', value: people >= housingCap(realm) ? -MOOD_TERMS.crowded : 0 },
     { reason: 'a large realm', value: -size },
