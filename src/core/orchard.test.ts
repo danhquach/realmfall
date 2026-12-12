@@ -53,6 +53,7 @@ const NOBODY = {
   hopper: 0,
   brewer: 0,
   orchardist: 0,
+  herder: 0,
   smith: 0,
   keeper: 0,
   builder: 0,
@@ -291,6 +292,7 @@ describe('orchardists (§4)', () => {
       farmer: 2,
       miller: 1,
       orchardist: 2,
+      herder: 0,
     });
     const once = loseOne(r);
     expect(once.idle).toBe(r.idle - 1);
@@ -359,6 +361,7 @@ describe('picking apples (§3 Apple picking)', () => {
     // the room and the eaten apples are what is picked; with few eaters the room limits it.
     const r = staffed(village(4, { orchard: 1 }, { apples: cap - 0.4, grain: 1000 }), {
       orchardist: 2,
+      herder: 0,
     });
     expect(tick(r, 1).stores.apples).toBeLessThanOrEqual(cap);
     expect(tick(r, 0.25).stores.apples).toBeLessThanOrEqual(cap);

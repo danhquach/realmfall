@@ -43,6 +43,7 @@ function played(): Realm {
       hops: 0,
       ale: 0,
       apples: 0,
+      horses: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -75,6 +76,7 @@ function played(): Realm {
       blacksmith: 0,
       quarry: 0,
       hopFarm: 0,
+      horsePasture: 0,
       orchard: 0,
       brewery: 0,
       tavern: 0,
@@ -96,6 +98,7 @@ function played(): Realm {
       hopper: 0,
       brewer: 0,
       orchardist: 0,
+      herder: 0,
       smith: 0,
       keeper: 0,
       builder: 0,
@@ -150,6 +153,7 @@ describe('save round trip', () => {
       blacksmith: 0,
       quarry: 0,
       hopFarm: 0,
+      horsePasture: 0,
       orchard: 0,
       brewery: 0,
     });
@@ -201,7 +205,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(28);
+    expect(SAVE_VERSION).toBe(29);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -302,6 +306,7 @@ describe('save round trip', () => {
       'chapel',
       'fletcher',
       'hopFarm',
+      'horsePasture',
       'house',
       'market',
       'mill',
@@ -464,6 +469,7 @@ describe('parse rejects bad saves', () => {
         blacksmith: 0,
         quarry: 0,
         hopFarm: 0,
+        horsePasture: 0,
         orchard: 0,
         brewery: 0,
         tavern: 0,
@@ -755,6 +761,7 @@ describe('building sites in a save (§6)', () => {
       grain: SAVE_LIMITS.amount,
       bread: SAVE_LIMITS.amount,
       apples: SAVE_LIMITS.amount,
+      horses: 0,
     });
     const later = advance(parse(JSON.stringify(save))!, 1).realm;
     expect(parse(serialize(later))).toEqual(later);
@@ -826,6 +833,7 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
       blacksmith: 3,
       quarry: 0,
       hopFarm: 0,
+      horsePasture: 0,
       orchard: 0,
       brewery: 0,
       tavern: 0,
@@ -1145,6 +1153,7 @@ describe('construction queue in a save', () => {
         hopper: 0,
         brewer: 0,
         orchardist: 0,
+        herder: 0,
         smith: 0,
         keeper: 0,
         builder: SAVE_LIMITS.count,
@@ -1175,6 +1184,7 @@ describe('levels and build counts in a save', () => {
         blacksmith: 0,
         quarry: 0,
         hopFarm: 0,
+        horsePasture: 0,
         orchard: 0,
         brewery: 0,
         tavern: 0,
@@ -1428,6 +1438,7 @@ describe('a loaded realm runs', () => {
       hops: 0,
       ale: 0,
       apples: 0,
+      horses: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -1929,6 +1940,7 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
         hops: 0,
         ale: 0,
         apples: 0,
+        horses: 0,
         tools: 0,
         gold: 0,
         spears: 0,
@@ -2007,10 +2019,10 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 28: a save from before the Apple orchard starts a new game', () => {
-    expect(SAVE_VERSION).toBe(28);
+  it('is version 29: a save from before the Horse pasture starts a new game', () => {
+    expect(SAVE_VERSION).toBe(29);
     const old = saved(garrisoned());
-    old.version = 27;
+    old.version = 28;
     expect(parse(JSON.stringify(old))).toBeNull();
   });
 
@@ -3220,6 +3232,153 @@ describe('the Hop farm and hops in a save (design §3, §5)', () => {
     const over = parse(corrupt(['stores', 'hops'], 1e9));
     expect(over).not.toBeNull();
     expect(tick(over!, 1).stores.hops).toBe(storeCaps(over!).hops);
+  });
+});
+
+describe('the Horse pasture and horses in a save (design §3, §5)', () => {
+  /** A played realm with `pastures` Horse pastures standing and `jobs` changed, as a save string. */
+  const withHorsePasture = (pastures: number, jobs: Partial<Realm['jobs']>) => {
+    const r = played();
+    return JSON.stringify(
+      saved({
+        ...r,
+        buildings: { ...r.buildings, horsePasture: pastures },
+        jobs: { ...r.jobs, ...jobs },
+      }),
+    );
+  };
+
+  it('round-trips horses, herders and a Horse pasture, and a new game starts with none', () => {
+    const r = played();
+    const growing: Realm = {
+      ...r,
+      buildings: { ...r.buildings, horsePasture: 2 },
+      jobs: { ...r.jobs, herder: 3 },
+      stores: { ...r.stores, horses: 77.25 },
+    };
+    expect(parse(serialize(growing))).toEqual(growing);
+    expect(createRealm(1).stores.horses).toBe(0);
+    expect(createRealm(1).jobs.herder).toBe(0);
+    expect(createRealm(1).buildings.horsePasture).toBe(0);
+  });
+
+  it('needs every new key: the horses store, the herder job, the Horse pasture, its cool-off and its cap count', () => {
+    expect(parse(without(['stores', 'horses']))).toBeNull();
+    expect(parse(without(['jobs', 'herder']))).toBeNull();
+    expect(parse(without(['buildings', 'horsePasture']))).toBeNull();
+    expect(parse(without(['refusedUntil', 'horsePasture']))).toBeNull();
+    expect(parse(without(['atCap', 'horses']))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['NaN or Infinity (saved as null)', null],
+    ['a string', '5'],
+    ['past the limit', 1e301],
+    ['an array', [3]],
+    ['an object with a prototype key', JSON.parse('{"__proto__":{"polluted":true}}')],
+  ])('rejects a horses store that is %s', (_, horses) => {
+    expect(parse(corrupt(['stores', 'horses'], horses))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 1.5],
+    ['past a year', 9],
+    ['a string', '1'],
+  ])('rejects a horses cap count that is %s', (_, n) => {
+    expect(parse(corrupt(['atCap', 'horses'], n))).toBeNull();
+  });
+
+  it('keeps herders within their places: two per Horse pasture', () => {
+    expect(parse(withHorsePasture(1, { herder: 2 }))).not.toBeNull();
+    expect(parse(withHorsePasture(2, { herder: 4 }))).not.toBeNull();
+    expect(parse(withHorsePasture(1, { herder: 3 }))).toBeNull();
+    expect(parse(withHorsePasture(0, { herder: 1 }))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 0.5],
+    ['NaN (saved as null)', null],
+    ['a string', '1'],
+    ['past the limit', 1e301],
+  ])('rejects a herder or Horse pasture count that is %s', (_, n) => {
+    expect(parse(corrupt(['jobs', 'herder'], n))).toBeNull();
+    expect(parse(corrupt(['buildings', 'horsePasture'], n))).toBeNull();
+  });
+
+  it.each([
+    ['text with a bidi override', 'horsePasture' + String.fromCodePoint(0x202e) + 'evil'],
+    ['text with a zero-width space', 'horse' + String.fromCodePoint(0x200b) + 'Pasture'],
+    ['an oversized key', 'h'.repeat(100_000)],
+    ['a prototype key', '__proto__'],
+    ['a constructor key', 'constructor'],
+    ['the plural', 'horsePastures'],
+    ['the job as a building', 'herder'],
+  ])('rejects an unknown building key that is %s', (_, key) => {
+    const save = saved();
+    const part = save.realm.buildings as Record<string, unknown>;
+    save.realm.buildings = JSON.parse(
+      JSON.stringify(part).replace('{', `{${JSON.stringify(key)}:{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['jobs', 'herders'],
+    ['jobs', '__proto__'],
+    ['stores', 'horse'],
+    ['stores', 'constructor'],
+  ] as const)('rejects an unknown key %s.%s', (field, key) => {
+    const save = saved();
+    const part = save.realm[field] as Record<string, unknown>;
+    save.realm[field] = JSON.parse(
+      JSON.stringify(part).replace('{', `{"${key}":{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('writes the first-Horse-pasture Chronicle line as plain text that loads back', () => {
+    const r = played();
+    const text = 'The first Horse pasture opens: herders raise horses, which the cavalry ride.';
+    const next: Realm = {
+      ...r,
+      chronicle: [...r.chronicle, { year: r.year, kind: 'buildings' as const, text }],
+    };
+    expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
+  });
+
+  it('rejects a Chronicle line that hides text with bidi or zero-width characters', () => {
+    for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
+      const r = played();
+      const text =
+        'The first Horse pasture opens: herders raise horses' + String.fromCodePoint(code) + '.';
+      const line = { year: r.year, kind: 'buildings' as const, text };
+      expect(parse(serialize({ ...r, chronicle: [...r.chronicle, line] }))).not.toEqual(
+        expect.objectContaining({ chronicle: expect.arrayContaining([line]) }),
+      );
+    }
+  });
+
+  it('plays on from a load exactly as without one', () => {
+    const r = played();
+    const growing: Realm = {
+      ...r,
+      buildings: { ...r.buildings, horsePasture: 1 },
+      jobs: { ...r.jobs, herder: 2 },
+      stores: { ...r.stores, horses: 20 },
+    };
+    expect(advance(parse(serialize(growing))!, 300).realm).toEqual(advance(growing, 300).realm);
+  });
+
+  it('keeps the horses a hostile save holds to the cap once it plays', () => {
+    const over = parse(corrupt(['stores', 'horses'], 1e9));
+    expect(over).not.toBeNull();
+    expect(tick(over!, 1).stores.horses).toBe(storeCaps(over!).horses);
   });
 });
 

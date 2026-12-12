@@ -612,6 +612,7 @@ describe('loot (design §22)', () => {
       grain: 40,
       flour: 0,
       apples: 24,
+      horses: 0,
       wood: 12,
       ore: 4,
       stone: 0,
@@ -628,6 +629,7 @@ describe('loot (design §22)', () => {
       grain: 40,
       flour: 0,
       apples: 4,
+      horses: 0,
       wood: 12,
       ore: 4,
       stone: 0,
@@ -665,6 +667,26 @@ describe('loot (design §22)', () => {
     const less = lose(one, units({ spearman: 10 }));
     expect(less.stores.ale).toBe(3);
     expect(armyLines(less, one)[0]!.text).toMatch(/they took 10 grain, 3 wood, 1 ore, 1 ale;/);
+  });
+
+  it('takes 25% of the horses too, after the ale, and says "1 horse" for one', () => {
+    const r = late({
+      grain: 40,
+      flour: 0,
+      wood: 12,
+      ore: 4,
+      stone: 0,
+      ale: 0,
+      horses: 24,
+      gold: 0,
+    });
+    const after = lose(r, units({ spearman: 10 }));
+    expect(after.stores.horses).toBe(18);
+    expect(armyLines(after, r)[0]!.text).toMatch(/they took 10 grain, 3 wood, 1 ore, 6 horses;/);
+    const one = late({ grain: 40, flour: 0, wood: 12, ore: 4, stone: 0, horses: 4, gold: 0 });
+    const less = lose(one, units({ spearman: 10 }));
+    expect(less.stores.horses).toBe(3);
+    expect(armyLines(less, one)[0]!.text).toMatch(/they took 10 grain, 3 wood, 1 ore, 1 horse;/);
   });
 
   it('takes 25% of the bread too, the best food', () => {

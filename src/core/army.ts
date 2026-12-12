@@ -27,10 +27,6 @@ export const DESERT_EVERY = 2;
  */
 export function trainBlock(realm: Realm, unit: Unit): string | null {
   if (isFallen(realm)) return 'The realm has fallen';
-  // TODO(#170 RF-438 Stable): Cavalry is trained at a Stable from a horse and a sword. The Stable and
-  // the Horse pasture come with the Military category; until then it can't be ordered, and its
-  // horse is not yet among UNIT_INFO.cavalry.needs. Replace this line with a Stable check.
-  if (unit === 'cavalry') return 'Needs: a Stable';
   if (realm.buildings.barracks < 1) return 'Needs: a Barracks';
   if (realm.training.length >= TRAIN.queueMax) return 'Training queue full';
   const needs = UNIT_INFO[unit].needs;
@@ -38,6 +34,10 @@ export function trainBlock(realm: Realm, unit: Unit): string | null {
     if (realm.stores[k] < needs[k]!)
       return `Needs ${k}: ${Math.floor(realm.stores[k])} / ${needs[k]}`;
   }
+  // TODO(#170 RF-438 Stable): Cavalry is trained at a Stable, from a horse (the Horse pasture, #169) and a
+  // sword, which UNIT_INFO.cavalry.needs checks above. Until the Stable lands it can't be ordered even
+  // with both in store; replace this line with a Stable check (and the Stable's own place in the order).
+  if (unit === 'cavalry') return 'Needs: a Stable';
   if (civilians(realm) < 2) return 'No one to spare';
   return null;
 }
@@ -151,6 +151,7 @@ export function shownArms(realm: Realm): Resource[] {
     armour: realm.buildings.armory > 0,
     gold: realm.buildings.market > 0,
     apples: realm.buildings.orchard > 0,
+    horses: realm.buildings.horsePasture > 0,
     hops: realm.buildings.hopFarm > 0,
     ale: realm.buildings.brewery > 0,
   };

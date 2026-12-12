@@ -383,10 +383,31 @@ describe('training (design §21)', () => {
     }
   });
 
-  it("can't train cavalry yet: it waits for the Stable (#170)", () => {
-    const r = { ...barracks(), stores: { ...barracks().stores, swords: 5 } };
+  it('needs a sword and a horse for cavalry (§21)', () => {
+    expect(UNIT_INFO.cavalry.needs).toEqual({ swords: 1, horses: 1 });
+    const swords = { ...barracks(), stores: { ...barracks().stores, swords: 5, horses: 0 } };
+    expect(trainBlock(swords, 'cavalry')).toBe('Needs horses: 0 / 1');
+    expect(train(swords, 'cavalry')).toBe(swords);
+    const horses = { ...barracks(), stores: { ...barracks().stores, swords: 0, horses: 5 } };
+    expect(trainBlock(horses, 'cavalry')).toBe('Needs swords: 0 / 1');
+    // A horse is a whole good: 0.9 of one is not enough.
+    const part = { ...swords, stores: { ...swords.stores, horses: 0.9 } };
+    expect(trainBlock(part, 'cavalry')).toBe('Needs horses: 0 / 1');
+  });
+
+  it("can't train cavalry yet even with both in store: it waits for the Stable (#170)", () => {
+    const r = { ...barracks(), stores: { ...barracks().stores, swords: 5, horses: 5 } };
     expect(trainBlock(r, 'cavalry')).toBe('Needs: a Stable');
     expect(train(r, 'cavalry')).toBe(r);
+  });
+
+  it('gives a cancelled cavalry recruit back its horse and sword, up to the caps', () => {
+    const r = { ...barracks(), stores: { ...barracks().stores, swords: 0, horses: 99.5 } };
+    const queued = { ...r, idle: 0, training: [{ unit: 'cavalry' as const, left: 3 }] };
+    const back = cancelTraining(queued, 0);
+    expect(back.stores.swords).toBe(1);
+    expect(back.stores.horses).toBe(100);
+    expect(back.idle).toBe(1);
   });
 
   it('takes the weapon and one idle person at once, and the person stays in the population', () => {
@@ -760,7 +781,7 @@ describe('what the Army tile shows (design §14, §21)', () => {
     expect(rows[0]).toMatchObject({ count: 3, stock: 'spears 20', block: null });
     expect(rows[4]).toMatchObject({ stock: 'swords 20, shields 20', block: null });
     expect(rows[2]!.block).toBe('Needs crossbows: 0 / 1');
-    expect(rows[5]!.block).toBe('Needs: a Stable');
+    expect(rows[5]).toMatchObject({ stock: 'swords 20, horses 0', block: 'Needs horses: 0 / 1' });
     expect(unitRows(createRealm(1)).every((u) => u.block !== null)).toBe(true);
   });
 
