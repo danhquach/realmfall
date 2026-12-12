@@ -4,6 +4,7 @@ export * from './goals.ts';
 export * from './events.ts';
 export * from './chronicle.ts';
 export * from './stores.ts';
+export * from './storeBoxes.ts';
 export * from './buildings.ts';
 export * from './tools.ts';
 export * from './units.ts';

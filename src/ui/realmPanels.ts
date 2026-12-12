@@ -4,7 +4,6 @@ import {
   CATEGORIES,
   CATEGORY_NAMES,
   emptySlots,
-  CORE_GOODS,
   GROUPED,
   QUEUE_MAX,
   RESOURCES,
@@ -13,7 +12,6 @@ import {
   cancelTraining,
   invasionWarning,
   wallLine,
-  shownArms,
   train,
   trainingView,
   unitRows,
@@ -24,8 +22,12 @@ import {
   orderBlock,
   cancelOrder,
   grant,
-  housingCap,
-  moodLine,
+  moodBox,
+  moreCue,
+  peopleBox,
+  storeBoxes,
+  type BoxState,
+  type HiddenMarks,
   needText,
   order,
   orderCost,
@@ -34,14 +36,11 @@ import {
   JOB_ROW_NAMES,
   jobRows,
   toolsLine,
-  population,
   queueView,
   petitionView,
   queued,
-  rates,
   refuse,
   slotPetitions,
-  storeCaps,
   unmetNeeds,
   type Category,
   type Construction,
@@ -129,42 +128,53 @@ interface BuildRow {
 export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => void {
   const title = el('h1');
   const subtitle = el('p', 'subtitle');
-  const storeList = el('dl', 'stores');
-  storeList.setAttribute('aria-label', 'Stores');
-  const storeRows = CORE_GOODS.map((k) => {
-    const amount = el('span', 'amount');
-    const rate = el('span', 'rate');
-    const value = el('dd');
-    value.append(amount, ' ', rate);
-    // A div may group each name with its value inside a dl.
-    const item = el('div');
-    item.append(el('dt', undefined, k), value);
-    storeList.append(item);
-    return { k, amount, rate };
+  // The stores bar (§14): the realm's name and year, then a fixed-width box for its people, its mood
+  // and every good in RESOURCES, so a new good gets a box without any change here. Gold and the
+  // weapon goods are only invisible until they matter, so the bar keeps its height.
+  const realmId = el('div', 'realm-id');
+  // On a phone the cell also counts the boxes that don't fit in the bar (§14).
+  // It is a button that opens the bar to show them all, and closes it again.
+  let expanded = false;
+  let cut: { hidden: number; marks: HiddenMarks } = { hidden: 0, marks: {} };
+  // Written at once on a press, and again every frame, so the label never lags a frame behind.
+  function paintMore(): void {
+    const cue = moreCue(cut.hidden, expanded, cut.marks);
+    more.hidden = !cue.visible;
+    setText(more, cue.text);
+    setLabel(more, cue.label);
+    more.setAttribute('aria-expanded', String(expanded));
+  }
+  const more = button('', () => {
+    expanded = !expanded;
+    bar?.setAttribute('data-expanded', String(expanded));
+    paintMore();
   });
-  const census = el('p', 'census');
-  // Mood with its band and reasons, in words (§7).
-  const mood = el('p', 'mood');
-  // Two rows (§14): the realm, its people and mood; then its stores.
-  const realmRow = el('div', 'status-row');
-  realmRow.append(title, subtitle, census, mood);
-  const storesRow = el('div', 'status-row');
-  storesRow.append(storeList);
-  // Gold and the weapon goods (§14, §21) sit on a third row of their own, each its amount and cap,
-  // only while they matter. The row is always there, every good laid out, and one that doesn't
-  // matter yet is only invisible, so the bar never changes height.
-  const armsList = el('dl', 'stores arms');
-  armsList.setAttribute('aria-label', 'Gold and weapons');
-  const armsRows = RESOURCES.slice(CORE_GOODS.length).map((k) => {
-    const value = el('dd');
-    const item = el('div');
-    item.append(el('dt', undefined, k), value);
-    armsList.append(item);
-    return { k, item, value };
-  });
-  const armsRow = el('div', 'status-row');
-  armsRow.append(armsList);
-  layout.status.append(realmRow, storesRow, armsRow);
+  more.classList.add('more');
+  realmId.append(title, subtitle, more);
+  const boxList = el('ul', 'boxes');
+  boxList.setAttribute('role', 'list');
+  boxList.setAttribute('aria-label', 'People, mood and stores');
+  const makeBox = (kind: string) => {
+    const name = el('span', 'box-name');
+    const amount = el('span', 'box-amount');
+    const note = el('span', 'box-note');
+    const li = el('li', `box ${kind}`);
+    li.append(name, amount, note);
+    boxList.append(li);
+    return { li, name, amount, note };
+  };
+  const peopleUi = makeBox('people');
+  const moodUi = makeBox('mood');
+  const goodUi = new Map(RESOURCES.map((k) => [k, makeBox('good')]));
+  const setState = (li: HTMLElement, state: BoxState, label: string) => {
+    if (li.dataset.state !== state) li.dataset.state = state;
+    if (li.title !== label) li.title = label;
+  };
+  const phone = matchMedia('(max-width: 699px)');
+  const bar = layout.status.closest('header');
+  const grid = el('div', 'box-grid');
+  grid.append(realmId, boxList);
+  layout.status.append(grid);
 
   // The tiles (§14): Petitions and Buildings are the lord's decisions; People and the build queue
   // show the village at work, which needs no answer.
@@ -343,39 +353,44 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     renderGoals(realm);
     renderRivals(realm);
     setText(title, realm.name);
+    // Cut short in its fixed box, so the whole name is a tooltip.
+    fullText(title);
     // Padded so a new digit doesn't reflow the bar (§14).
     setText(subtitle, `Year ${String(realm.year).padEnd(4)}`);
 
-    const r = rates(realm);
-    const caps = storeCaps(realm);
-    for (const { k, amount, rate } of storeRows) {
-      // Padded to the cap's width so a changing number never reflows the bar.
-      const cap = String(caps[k]);
-      const width = Math.max(4, cap.length);
-      setText(
-        amount,
-        `${String(Math.floor(realm.stores[k])).padStart(width)} / ${cap.padEnd(width)}`,
-      );
-      // Round first so a tiny drain doesn't show as a red "-0.0".
-      const shown = Math.round(r[k] * 10) / 10;
-      setText(rate, `${shown < 0 ? '−' : '+'}${Math.abs(shown).toFixed(1)}/s`.padStart(7));
-      rate.classList.toggle('negative', shown < 0);
+    for (const box of storeBoxes(realm)) {
+      const ui = goodUi.get(box.good);
+      if (!ui) continue;
+      setText(ui.name, box.name);
+      setText(ui.amount, box.amount);
+      setText(ui.note, box.rate);
+      // Invisible but reserved on a wide screen; taking no room on a phone (§14).
+      if (ui.li.dataset.shown !== String(box.shown)) ui.li.dataset.shown = String(box.shown);
+      setState(ui.li, box.state, box.label);
     }
-
-    const shown = new Set(shownArms(realm));
-    for (const { k, item, value } of armsRows) {
-      item.style.visibility = shown.has(k) ? 'visible' : 'hidden';
-      setText(value, `${Math.floor(realm.stores[k])}/${caps[k]}`);
+    for (const [ui, box] of [
+      [peopleUi, peopleBox(realm)],
+      [moodUi, moodBox(realm)],
+    ] as const) {
+      setText(ui.name, box.name);
+      setText(ui.amount, box.value);
+      setText(ui.note, box.note);
+      setState(ui.li, box.state, box.label);
     }
+    // On a phone the bar is three rows and does not scroll: say how many shown goods don't fit.
+    // Their marks (Out, Low, Full) are named on the button, so a mark is never out of sight.
+    if (phone.matches && bar && !expanded) {
+      const bottom = bar.getBoundingClientRect().bottom;
+      cut = { hidden: 0, marks: {} };
+      for (const { li } of goodUi.values()) {
+        if (li.dataset.shown !== 'true' || li.getBoundingClientRect().bottom <= bottom) continue;
+        cut.hidden++;
+        const state = li.dataset.state as BoxState | undefined;
+        if (state && state !== 'ok') cut.marks[state] = (cut.marks[state] ?? 0) + 1;
+      }
+    } else if (!phone.matches) cut = { hidden: 0, marks: {} };
+    paintMore();
 
-    const pad = (n: number) => String(n).padStart(4);
-    setText(
-      census,
-      `Population ${pad(population(realm))} / ${String(housingCap(realm)).padEnd(4)}`,
-    );
-    setText(mood, moodLine(realm));
-    // The line is cut to one row on screen so the bar keeps its height; the full text is its title.
-    fullText(mood);
     jobRows(realm).forEach(({ count }, i) => setText(jobItems[i]!, String(count).padStart(4)));
     setText(toolsText, toolsLine(realm));
     fullText(toolsText);

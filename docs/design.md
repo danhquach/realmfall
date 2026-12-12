@@ -586,16 +586,29 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
   folded, so the next goal is always in view. Buttons are at least 44 px on
   touch screens.
 
-1. **Stores bar:** the realm's name, the year, people with housing and mood
-   with its band and reasons (§7) on one row; each good with its cap and rate
-   on the next; and the **New game** button. It is always on screen. Gold and
-   the weapon goods (§21) sit on a third row, each as its amount and cap with no rate,
-   and only while they matter: a good shows once its store is over 0 or a
-   building that makes it stands (bows and crossbows with a Fletcher; spears,
-   halberds, swords, shields and armour with an Armory); gold shows once it is over 0.
-   The row is always there and every good has its place in it: one that doesn't matter yet is only invisible
+1. **Stores bar:** the realm's name and year, then **a box for each of** the people, the mood and every good,
+   and the **New game** button. It is always on screen. A box is three short lines at a fixed width:
+   - **Good:** its name; its amount and cap ("2119/15k"); and its rate with a cue word ("+1.7/s", "-12.0/s Low", "+15.6/s Full").
+   - **People:** "People"; people and housing ("152/155"); and "Room 3", or "No room" (marked Full).
+   - **Mood:** "Mood"; the number out of 100 ("55/100"); and its band word with the two biggest reasons (§7, "Unhappy: crowded, a large realm"). The mood box is twice as wide, and its last line is cut short with the full text as a tooltip (on a phone it wraps to two lines first).
+
+   Every good in the goods list (§3) gets a box, in that order, so a good added to the list gets one with no other change: grain, flour, wood, ore, tools, gold and the seven weapon goods (§21) today. The core goods always show.
+   Gold and the weapon goods show only while they matter: a good shows once its store is over 0 or a
+   building that makes it stands (bows and crossbows with a Fletcher; spears, halberds, swords,
+   shields and armour with an Armory); gold shows once it is over 0. A box that doesn't matter yet is only invisible
    (`visibility`, not removed), so the bar keeps its height from the first frame and nothing below it moves
    when one first appears.
+
+   **Marked boxes.** A good at its cap or falling to 0 is marked by a word and a border, never colour alone:
+   - **Full:** the amount is at the cap. The cue "Full" and a thick double border.
+   - **Out:** under 1 and falling (the rate, shown to 0.1, is below 0). The cue "Out" and a dashed border in the alert colour, with the box in bold.
+   - **Low:** falling and empty within 30 seconds at the current rate. The cue "Low" and a dashed border.
+
+   Out is checked first, then Full, then Low, so a box has one mark. A rate too small to show ("-0.0") is not falling. The cue sits on the rate's line and its tooltip says the whole box in a sentence ("Wood: 1500 of 1500, +15.6/s, full"). Contrast (WCAG 2.1 AA): every text colour is at least 4.5:1 against the background (light 13.2 ink, 5.2 muted, 5.8 alert; dark 13.6, 6.4, 7.6) and the Full, Low and Out borders at least 3:1 (ink 13.2 / 13.6, alert 5.8 / 7.6); the unmarked border is a decoration only and carries no meaning.
+
+   **Fixed width.** Every box is 12 characters of text wide plus its padding and border, whatever it says. Each line is padded to a set length: the amount line is 11 characters (amount and cap 5 each around the "/"), and the rate line 12 (the rate 7, a space and the cue 4). A number over 9999 is written short ("10k", "2M", "7G", "3T", then "1e300") so it never needs more. A marked box swaps a 1px border and 3px of padding for a 3px border and 1px of padding, so a mark never changes its size. The lengths hold over a 100-year run under every policy (tested), and a box is the same size marked or not (measured in the page).
+
+   **Layout.** The boxes wrap in rows after the name and year: wide windows (1140 px and up) take two rows (the bar about 135 px); a window from 700 to 1139 px has smaller boxes and takes up to three rows (the bar 147 px: 21% of 700 px tall, 24.5% of 600 px). On a phone (under 700 px) the boxes are smaller and the bar is a grid of three columns and exactly three rows (125 px in all: 22% of a 568 px screen, under 25% on any screen 500 px tall or more). It has no scroller of its own. Row 1 holds the name and year, the people box and **New game**; the mood box takes two columns of row 2, its number beside its name and its band and reasons on two lines (cut only past about 50 characters, the full text still a tooltip); the other boxes follow, three to a row. Goods not shown yet take no room on a phone (`display: none`; on a wide screen they stay as invisible slots). The boxes keep the goods-list order and never move, marked or not (a steady screen). A shown good that doesn't fit is counted by a **"+N more" button** under the year (a real button: keyboard reachable, `aria-expanded`, its label "Show N more goods"). When a hidden good is marked the button names the worst mark with the box's own cue word ("+8 · 1 Out", worst first: Out, Low, Full), and its label names them all ("Show 8 more goods: 1 out, 2 full"), so a mark is never out of sight. Its text and `aria-expanded` change on the press itself. Pressing it opens the bar to its full height, every shown box in view in the same order, and the button reads "Show less"; pressing it again closes the bar. It is hidden while nothing is cut off and the bar is closed. Its tap area reaches over the name and year above it and the mood box below it: 44 px tall on a touch screen, 28 px with a mouse, and its focus ring is not clipped. The closed bar stays at three rows (125 px, 22% of a 568 px screen); an open one can take half the screen, and pushes the tile below it down rather than covering it. With only the core goods shown, four of the five boxes fit in the bar on a 568 px-tall phone; the full list is in the same order at any width.
 2. **Notices:** the New game question and the fallen realm (§4). They float
    over the screen just under the stores bar, so they never push it down.
 3. **Petitions:** what needs the lord's answer. A card per open petition, grouped by
@@ -636,9 +649,9 @@ is shown by colour alone.
 is doing: what changes, changes inside a fixed box, so nothing moves under the
 player's pointer or focus.
 
-- The stores bar keeps one height: numbers are padded to a fixed width and
-  the mood line is one row, cut short with its full text as a tooltip (and
-  read in full by screen readers).
+- The stores bar keeps one height: every box is a fixed width with its lines padded to a set length,
+  so a changing number never shifts a neighbour, and the mood box's last line is cut short with its
+  full text as a tooltip (and read in full by screen readers).
 - Petition cards sit in a fixed-height area and scroll inside it. Each card
   has the same lines whatever the petition: "Can be granted now." or the
   reason it can't. A card keeps its petition until it closes, and a new
@@ -651,8 +664,7 @@ player's pointer or focus.
   wait is capped so a touch screen, which keeps hover after a tap, never hides a
   petition: there only focus in the list counts, not hover). Once they leave, the gaps
   close up. The seating rule is `slotPetitions()` in `src/core/petitionSlots.ts`.
-- Lines cut short on screen keep their full text as a tooltip; on a phone
-  the mood line gets two rows instead.
+- Lines cut short on screen keep their full text as a tooltip.
 - The build queue keeps a slot for each of its 5 sites; a free slot says so.
 - Petitions keep a fixed-height tile whether or not any are open, so
   Buildings never moves when one opens.
@@ -1312,7 +1324,7 @@ that invasion battles (§22) use.
 
 ### Screen
 
-The Army tile and the arms row of the stores bar are in §14. The tile shows,
+The Army tile and the weapon goods' boxes in the stores bar are in §14. The tile shows,
 per unit type, how many stand, the goods it needs and in store, and its Train
 button; the training list; and "N soldiers · N armed · M armoured", where armed is
 every soldier (the weapon is taken when they are ordered, so none stands unarmed) and

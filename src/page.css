@@ -54,34 +54,232 @@ body {
   border-bottom: 1px solid var(--line);
 }
 .status-info {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 20px;
   flex: 1;
   min-width: 0;
 }
 .status-info p {
   margin: 0;
 }
-/* The stores bar's two rows (§14): the realm, its people and mood; then its stores. */
-.status-info {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-}
-.status-row {
+/* The stores bar (§14): the realm's name and year, then a box for its people, its mood and every good.
+   Every box is the same fixed width and its lines are padded text, so changing numbers never shift a
+   neighbour. Gold and the weapon goods are only invisible until they matter, so the bar keeps its height. */
+.box-grid {
+  --box-w: calc(12ch + 18px);
   display: flex;
   flex-wrap: wrap;
-  /* Not baseline: the mood line clips its overflow, which would put its baseline at its bottom edge. */
-  align-items: center;
-  gap: 2px 20px;
-  min-width: 0;
+  align-items: stretch;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.25;
 }
-.status-tools {
+.boxes {
+  display: contents;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.realm-id {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--box-w);
   display: flex;
-  gap: 8px;
-  margin-left: auto;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+.realm-id .more {
+  display: none;
+}
+.box[data-shown='false'] {
+  visibility: hidden;
+}
+.realm-id h1 {
+  font-size: 1.1em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.box {
+  box-sizing: content-box;
+  flex: none;
+  width: 12ch;
+  display: flex;
+  flex-direction: column;
+  /* A marked box swaps a 1px line and 3px of padding for a 3px border and 1px of padding, so a mark
+     never changes the box's size. */
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  white-space: pre;
+}
+.box.mood {
+  width: calc(2 * var(--box-w) + 4px - 18px);
+}
+.box-name {
+  font-weight: bold;
+  text-transform: capitalize;
+}
+.box-amount {
+  font-variant-numeric: tabular-nums;
+}
+.box-note {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Marked boxes (§14): the cue word is always on the box; the border changes style as well as colour.
+   Full is a thick double rule, Low a dashed one, Out a dashed one in the alert colour, with the box in bold. */
+.box:not([data-state='ok']) {
+  padding: 1px 6px;
+  border-width: 3px;
+}
+.box[data-state='full'] {
+  border-style: double;
+  border-color: var(--ink);
+}
+.box[data-state='low'] {
+  border-style: dashed;
+  border-color: var(--ink);
+}
+.box[data-state='out'] {
+  border-style: dashed;
+  border-color: var(--negative);
+  font-weight: bold;
+}
+.box:not([data-state='ok']) .box-note {
+  color: var(--ink);
+  font-weight: bold;
+}
+.box[data-state='out'] .box-note {
+  color: var(--negative);
+}
+/* A narrower window gets smaller boxes, so the bar takes fewer rows (§14). */
+@media (min-width: 700px) and (max-width: 1139px) {
+  .box-grid {
+    font-size: 11px;
+    line-height: 1.15;
+    gap: 3px;
+  }
+  .box {
+    padding: 2px 7px;
+  }
+  .box:not([data-state='ok']) {
+    padding: 0 5px;
+  }
+  .status {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+}
+/* A phone (§14): the bar is a three-column grid of smaller boxes, three rows tall and nothing more
+   (a quarter of a 568 px screen at most). Goods not shown yet take no room; marked goods come first;
+   the "+N more" cue in the name cell counts any that don't fit. There is no scroller inside the bar. */
+@media (max-width: 699px) {
+  .app > .status {
+    --box-w: 94px;
+    display: grid;
+    grid-template-columns: repeat(3, var(--box-w));
+    grid-auto-rows: 37px;
+    justify-content: space-between;
+    align-content: start;
+    gap: 3px;
+    /* Three rows and their gaps; the fourth row starts exactly at the bottom edge, so none of it shows. */
+    height: 120px;
+    overflow: hidden;
+    padding-top: 4px;
+    padding-bottom: 0;
+  }
+  .status-info,
+  .box-grid {
+    display: contents;
+  }
+  .realm-id {
+    grid-column: 1;
+    grid-row: 1;
+    /* Not clipped, so the toggle's focus ring and tap area show; above the boxes it reaches over. */
+    position: relative;
+    z-index: 1;
+    overflow: visible;
+    width: var(--box-w);
+    font-size: 10.5px;
+    line-height: 12px;
+  }
+  /* The toggle: a button in the name cell. Its tap area reaches up over the name and year and down over the
+     mood box: 44 px tall on a touch screen, 28 px with a mouse. */
+  .realm-id .more {
+    position: relative;
+    display: block;
+    min-height: 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    line-height: 12px;
+    color: var(--ink);
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .realm-id .more::after {
+    content: '';
+    position: absolute;
+    inset: -12px -4px -4px 0;
+  }
+  @media (pointer: coarse) {
+    .realm-id .more::after {
+      inset: -22px -4px -10px 0;
+    }
+  }
+  /* Open: the bar grows to show every box. */
+  .app > .status[data-expanded='true'] {
+    height: auto;
+    overflow: visible;
+    padding-bottom: 4px;
+  }
+  .status-tools {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+    align-self: center;
+  }
+  .box {
+    width: calc(var(--box-w) - 18px);
+    height: 33px;
+    font-size: 10.5px;
+    line-height: 11px;
+    padding: 1px 5px;
+    border-width: 1px;
+  }
+  .box:not([data-state='ok']) {
+    padding: 0 4px;
+    border-width: 2px;
+  }
+  .box[data-shown='false'] {
+    display: none;
+  }
+  .box.people {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  /* The mood box takes two columns: its number beside its name, then its band and reasons on two lines. */
+  .box.mood {
+    grid-column: 1 / span 2;
+    grid-row: 2;
+    width: calc(2 * var(--box-w) + 3px - 18px);
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 8px;
+    align-content: start;
+  }
+  .box.mood .box-note {
+    grid-column: 1 / -1;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    height: 22px;
+  }
 }
 /* Notices float over the screen under the stores bar instead of pushing it down (§14). */
 .notices {
@@ -138,11 +336,7 @@ body {
   }
   /* The stores bar stays pinned, so it is kept short on a phone. */
   .status-info {
-    gap: 0 12px;
     line-height: 1.35;
-  }
-  .stores {
-    gap: 0 12px;
   }
 }
 h1 {
@@ -164,29 +358,6 @@ h2 {
 }
 .panel p {
   margin: 0 0 8px;
-}
-.stores {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-  margin: 0;
-}
-.stores div {
-  display: flex;
-  gap: 6px;
-}
-.stores dt {
-  text-transform: capitalize;
-}
-.stores dd {
-  margin: 0;
-  white-space: nowrap;
-}
-.rate {
-  color: var(--muted);
-}
-.rate.negative {
-  color: var(--negative);
 }
 .note {
   color: var(--muted);
@@ -314,28 +485,8 @@ h3 {
 }
 
 /* Steady screen (§14): what changes as the realm runs changes inside a fixed box. */
-.stores dd,
-.census,
 .subtitle {
   white-space: pre;
-}
-.mood {
-  flex: 1 1 12em;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* A phone has no hover for the tooltip, so mood and its reasons get two rows there. */
-@media (max-width: 699px) {
-  .mood {
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    height: calc(2 * 1.35em);
-  }
 }
 /* Two rows each, whatever the column width: cut short with the full text as a tooltip. */
 .own-sites {
@@ -530,15 +681,6 @@ h3 {
    they scroll as one column of their own (below). */
 .village-tiles {
   display: contents;
-}
-/* Gold and the weapon goods (§14, §21): a third row of the stores bar, compact, with no rates. */
-.app .stores.arms {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 12px;
-}
-.stores.arms dd {
-  white-space: pre;
 }
 /* Army (§14, §21): a row per unit type with its count, weapons in store and Train button. */
 /* The line can wrap in a narrow column; two lines are kept everywhere so it never changes height. */
@@ -956,17 +1098,5 @@ h3 {
   .app[data-tab='realm'] .village-area,
   .app[data-tab='chronicle'] .chronicle-area {
     display: flex;
-  }
-  /* The status bar is short on a phone: stores in two columns where they fit. */
-  .stores {
-    display: grid;
-    grid-template-columns: repeat(2, auto);
-    justify-content: start;
-    gap: 0 12px;
-  }
-  @media (max-width: 479px) {
-    .stores {
-      grid-template-columns: auto;
-    }
   }
 }

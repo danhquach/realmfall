@@ -135,7 +135,7 @@ export function armoured(realm: Realm): number {
 }
 
 /**
- * The gold and weapon goods the stores bar's third row shows (§14): a good once its store is over 0 or
+ * The gold and weapon goods the stores bar's boxes show only while they matter (§14): a good once its store is over 0 or
  * a building that makes it stands (bows and crossbows with a Fletcher; spears, halberds, swords,
  * shields and armour with an Armory); gold once it is over 0. In the order of RESOURCES.
  */
