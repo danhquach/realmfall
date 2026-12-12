@@ -8,6 +8,7 @@ import {
   type Realm,
   type RivalAction,
 } from '../core/realm.ts';
+import { makeCollapsible } from './collapsible.ts';
 import { button, el, fullText, panel, setEnabled, setLabel, setText } from './dom.ts';
 import type { Act } from './realmPanels.ts';
 
@@ -69,6 +70,7 @@ export function mountRivalsPanel(parent: HTMLElement, act: Act): (realm: Realm) 
     return card;
   });
   section.append(list);
+  makeCollapsible(section, 'rivals');
   parent.append(section);
 
   return (realm) => {

@@ -13,6 +13,7 @@ import {
   TRAIN,
   armyLine,
   cancelTraining,
+  invasionSecondsLeft,
   invasionWarning,
   wallLine,
   train,
@@ -58,6 +59,7 @@ import {
 import { standing, tabForKey, tabGroups } from './buildingTabs.ts';
 import { mountBoxOrder } from './boxDrag.ts';
 import type { BoxId, BoxOrder } from './boxOrder.ts';
+import { makeCollapsible } from './collapsible.ts';
 import { button, el, fullText, keepFocus, panel, setEnabled, setLabel, setText } from './dom.ts';
 import { makeEntry, paintEntry, setIcon, type Entry as EntryParts } from './entry.ts';
 import { eventKey, makeEventCards, paintEventCard } from './eventCards.ts';
@@ -73,6 +75,7 @@ import { mountGoalsPanel } from './goalsPanel.ts';
 import { mountRivalsPanel } from './rivalsPanel.ts';
 import type { Layout } from './layout.ts';
 import { spriteUrl } from './sprites.ts';
+import { invasionAttention, openAttention } from './tilePrefs.ts';
 
 /** Applies a player action: the caller swaps in the returned realm and redraws. */
 export type Act = (change: (realm: Realm) => Realm) => void;
@@ -365,6 +368,7 @@ export function mountRealmPanels(
   });
   withStatus(armyPanel, trainStatus);
   armyPanel.append(armyText, wallText, warnText, unitList, trainList);
+  const armyTile = makeCollapsible(armyPanel, 'army');
   layout.army.append(armyPanel);
 
   // Open petitions, highest backers first (§8, §14): a card each. One card per building that can
@@ -415,6 +419,11 @@ export function mountRealmPanels(
   petitionsPanel.append(petitionList);
   buildingsPanel.append(tabList, ...tabs.map((t) => t.pane));
   queuePanel.append(queueList);
+  // Every tile collapses (§14); a collapsed heading keeps what needs attention in view.
+  const petitionsTile = makeCollapsible(petitionsPanel, 'petitions');
+  makeCollapsible(buildingsPanel, 'buildings');
+  makeCollapsible(peoplePanel, 'people');
+  makeCollapsible(queuePanel, 'queue');
   layout.petitions.append(petitionsPanel);
   layout.buildings.append(buildingsPanel);
   layout.people.append(peoplePanel);
@@ -432,6 +441,7 @@ export function mountRealmPanels(
     layout.setWaiting(asked.length + realm.cards.length);
     const open = asked.length + events.length;
     setText(petitionStatus, open === 0 ? 'Nothing open.' : `${open} open.`);
+    petitionsTile.setAttention(openAttention(open));
     const byBuilding = new Map(asked.map((p) => [p.building, p]));
     const groupIndex = (c: Entry) =>
       (CARD_IDS as readonly string[]).includes(c)
@@ -552,6 +562,7 @@ export function mountRealmPanels(
     setText(wallText, wallLine(realm));
     fullText(wallText);
     setText(warnText, invasionWarning(realm) ?? '');
+    armyTile.setAttention(invasionAttention(invasionSecondsLeft(realm)));
     fullText(warnText);
     unitRows(realm).forEach(({ name, count, stock, block }, i) => {
       const { label, detail, btn } = unitUi[i]!;

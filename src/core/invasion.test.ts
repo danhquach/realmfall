@@ -19,6 +19,7 @@ import {
   invaders,
   invasionRng,
   invasionSlots,
+  invasionSecondsLeft,
   invasionWarning,
   isFallen,
   lateReport,
@@ -245,6 +246,15 @@ describe('cadence and the scout report (design §22)', () => {
       /^Scouts report bandits on the road: about \d+, (mostly|all) [a-z, ]+\. They arrive in 30 s\.$/,
     );
     expect(invasionWarning(announced)).toMatch(/^Bandits arrive in 30 s: about \d+, /);
+    expect(invasionSecondsLeft(announced)).toBe(30);
+    expect(invasionSecondsLeft(start)).toBeNull();
+    // The countdown: whole seconds rounded up, never under 1 while announced, null once it has arrived.
+    const nearly = advance(announced, 29.75).realm;
+    expect(nearly.time).toBe(359.75);
+    expect(invasionSecondsLeft(nearly)).toBe(1);
+    expect(invasionSecondsLeft({ ...announced, time: 360 })).toBe(1);
+    expect(invasionSecondsLeft({ ...announced, time: 361 })).toBe(1);
+    expect(invasionSecondsLeft(advance(announced, 30).realm)).toBeNull();
     const later = advance(announced, 10).realm;
     expect(invasionWarning(later)).toMatch(/^Bandits arrive in 20 s: /);
     expect(armyLines(later, start)).toHaveLength(1);

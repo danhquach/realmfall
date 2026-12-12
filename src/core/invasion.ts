@@ -214,11 +214,17 @@ export function roughForce(units: Units): string {
   return `about ${about}, ${mix}`;
 }
 
+/** Seconds until the announced invasion arrives, at least 1; null with none announced (§14, §22). */
+export function invasionSecondsLeft(realm: Realm): number | null {
+  const s = realm.scouted;
+  return s ? Math.max(1, Math.ceil(s.slot * INVASION.every - realm.time)) : null;
+}
+
 /** The warning line of the Army tile (§14, §22), with the seconds left; null with no invasion announced. */
 export function invasionWarning(realm: Realm): string | null {
   const s = realm.scouted;
-  if (!s) return null;
-  const left = Math.max(1, Math.ceil(s.slot * INVASION.every - realm.time));
+  const left = invasionSecondsLeft(realm);
+  if (!s || left === null) return null;
   return `${s.from ? `${s.from}'s army arrives` : 'Bandits arrive'} in ${left} s: ${roughForce(s.units)}.`;
 }
 
