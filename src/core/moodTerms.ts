@@ -5,6 +5,7 @@ import { demandTerms } from './factions.ts';
 import { type Realm } from './model.ts';
 import { BAND_INFO, bandLine, MOOD, moodBand } from './mood.ts';
 import {
+  aleShare,
   chapelShare,
   eating,
   FOOD_VALUE,
@@ -23,6 +24,8 @@ export const MOOD_TERMS = {
   bread: 20,
   /** × the share of people served by supplied Taverns. */
   taverns: 20,
+  /** × the share of people served ale by Taverns. */
+  ale: 10,
   /** × the share of people the Chapels cover. */
   chapels: 10,
   /** × the starvation shortfall s (§4). */
@@ -45,7 +48,7 @@ export interface MoodTerm {
 
 /**
  * The terms of the mood target that are not 0 now (§7): food quality, hunger,
- * crowding, realm size, the Taverns, the Chapels and each open petition. Food quality reads a whole second's eating, so the
+ * crowding, realm size, the Taverns, the ale they serve, the Chapels and each open petition. Food quality reads a whole second's eating, so the
  * target doesn't depend on how a step is split and matches the reasons shown.
  *
  * Away (§11) mood is held and never reads the target, so a waiting petition costs nothing then.
@@ -65,6 +68,7 @@ export function moodTerms(realm: Realm): MoodTerm[] {
     { reason: 'crowded', value: people >= housingCap(realm) ? -MOOD_TERMS.crowded : 0 },
     { reason: 'a large realm', value: -size },
     { reason: 'Taverns', value: MOOD_TERMS.taverns * tavernShare(realm) },
+    { reason: 'ale', value: MOOD_TERMS.ale * aleShare(realm) },
     { reason: 'Chapels', value: MOOD_TERMS.chapels * chapelShare(realm) },
     ...petitionTerms(realm),
     ...demandTerms(realm),

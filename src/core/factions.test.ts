@@ -37,6 +37,7 @@ const NOBODY = {
   miner: 0,
   quarryman: 0,
   hopper: 0,
+  brewer: 0,
   smith: 0,
   keeper: 0,
   builder: 0,
@@ -86,6 +87,7 @@ describe('factions (design §8)', () => {
       'craftsmen',
       'craftsmen',
       'farmers',
+      'farmers',
       'faithful',
       'craftsmen',
     ]);
@@ -108,9 +110,10 @@ describe('factions (design §8)', () => {
     expect(conflictsWith(all, 'mine')).toEqual(['mill', 'chapel']);
     expect(conflictsWith(all, 'chapel')).toEqual(['mill', 'mine']);
     expect(conflictsWith(all, 'bakery')).toEqual(['blacksmith', 'storehouse']);
+    expect(conflictsWith(all, 'brewery')).toEqual(['blacksmith', 'storehouse']);
     expect(conflictsWith(all, 'tavern')).toEqual(['blacksmith', 'storehouse']);
-    expect(conflictsWith(all, 'blacksmith')).toEqual(['bakery', 'tavern']);
-    expect(conflictsWith(all, 'storehouse')).toEqual(['bakery', 'tavern']);
+    expect(conflictsWith(all, 'blacksmith')).toEqual(['bakery', 'brewery', 'tavern']);
+    expect(conflictsWith(all, 'storehouse')).toEqual(['bakery', 'brewery', 'tavern']);
     expect(conflictsWith(all, 'house')).toEqual([]);
   });
 

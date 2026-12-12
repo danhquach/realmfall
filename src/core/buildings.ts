@@ -144,6 +144,17 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     levelled: false,
     needs: [],
   },
+  brewery: {
+    name: 'Brewery',
+    category: 'industrial',
+    cost: { wood: 60 },
+    costGrowth: 1,
+    work: 40,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [{ building: 'hopFarm', level: 1 }],
+  },
   blacksmith: {
     name: 'Blacksmith',
     category: 'industrial',
@@ -743,7 +754,7 @@ function finishSite(realm: Realm, index: number): Realm {
     return chronicle({ ...realm, queue, wall: n }, 'buildings', `Raised the Wall to level ${n}.`);
   const next = { ...realm, queue, buildings: { ...realm.buildings, [c]: n } };
   const { name, levelled } = CONSTRUCTION_INFO[c];
-  // The first Bakery, Chapel, Market, Quarry and Hop farm are turning points (§13).
+  // The first Bakery, Chapel, Market, Quarry, Hop farm and Brewery are turning points (§13).
   const text =
     (n === count ? FIRST_LINE[c] : undefined) ??
     (levelled ? `Raised ${name} to level ${n}.` : `Built ${orderLabel(c, n, count)}.`);
@@ -782,13 +793,14 @@ export function housingCap(realm: Realm): number {
   return realm.buildings.house * PEOPLE.houseHousing + realm.conquests * PEOPLE.landHousing;
 }
 
-/** The Chronicle line for the first of a building (§13): bread is the best food, a Chapel lifts mood, a Market brings gold and starts the upkeep, a Quarry digs the Wall's stone and a Hop farm grows hops. */
+/** The Chronicle line for the first of a building (§13): bread is the best food, a Chapel lifts mood, a Market brings gold and starts the upkeep, a Quarry digs the Wall's stone, a Hop farm grows hops and a Brewery turns them into ale. */
 const FIRST_LINE: Partial<Record<Construction, string>> = {
   bakery: 'The first Bakery opens: bakers turn flour into bread, the best food.',
   chapel: 'The first Chapel opens: the people gather there, and the realm is the happier for it.',
   market: 'The first Market opens: traders pay a tax in gold, and the soldiers must now be paid.',
   quarry: 'The first Quarry opens: quarrymen dig stone, and the Wall is built of it.',
-  hopFarm: 'The first Hop farm opens: hoppers grow hops, which the Brewery will brew.',
+  hopFarm: 'The first Hop farm opens: hoppers grow hops, which the Brewery brews into ale.',
+  brewery: 'The first Brewery opens: brewers turn hops into ale, and the Taverns serve it.',
 };
 
 /** The job each workplace employs (§5); Houses and the Storehouse employ no one. */
@@ -800,6 +812,7 @@ const WORKPLACE_JOB: Partial<Record<Construction, Job>> = {
   bakery: 'baker',
   mine: 'miner',
   quarry: 'quarryman',
+  brewery: 'brewer',
   blacksmith: 'smith',
   tavern: 'keeper',
   fletcher: 'fletcher',

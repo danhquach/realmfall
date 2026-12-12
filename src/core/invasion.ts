@@ -61,6 +61,7 @@ const LOOTED = [
   'ore',
   'stone',
   'hops',
+  'ale',
   'gold',
 ] as const satisfies readonly Resource[];
 

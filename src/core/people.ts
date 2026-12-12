@@ -15,6 +15,8 @@ export const RATES = {
   quarrymanStone: 0.4,
   /** Hops one hopper grows per second (§3). */
   hopperHops: 0.5,
+  /** Hops one brewer brews into the same ale per second (§3). */
+  brewerHops: 0.5,
   /** Grain one miller grinds into the same flour per second (§3). */
   millerGrain: 1.5,
   /** Flour one baker bakes into the same bread per second (§3). */
@@ -66,6 +68,7 @@ export function population(realm: Realm): number {
 export const PLACES = {
   wheatFarm: 3,
   hopFarm: 2,
+  brewery: 1,
   camp: 2,
   mill: 2,
   bakery: 1,
@@ -90,6 +93,8 @@ export const TAVERN = {
   flour: 0.2,
   /** Grain it uses per second when there is no flour: 0.6 grain stands in for 0.2 flour. */
   grain: 0.6,
+  /** Ale a Tavern serving it uses per second (§7). */
+  ale: 0.25,
 } as const;
 
 /** What a Chapel gives (§5, §7): it has no worker places and uses no goods. */
@@ -110,6 +115,9 @@ export const MILL_COVERS = (PLACES.mill * RATES.millerGrain * FOOD_VALUE.bread) 
 /** People one Bakery feeds: its baker places × flour baked × 5 food ÷ food eaten per person (§5): 10. */
 export const BAKERY_COVERS = (PLACES.bakery * RATES.bakerFlour * FOOD_VALUE.bread) / RATES.eats;
 
+/** Taverns one Brewery keeps in ale: its brewer places × hops brewed ÷ ale a Tavern uses (§5): 2. */
+export const BREWERY_COVERS = Math.floor((PLACES.brewery * RATES.brewerHops) / TAVERN.ale);
+
 /**
  * Flour the Mill grinds ahead of the first Bakery (§3 Milling): with no Bakery standing it stops here, and only
  * from surplus grain, so the flour a Bakery petition waits for (§8) exists without costing the people any food.
@@ -120,7 +128,7 @@ export const FLOUR_STOCK = 30;
 export const FLOUR_SURPLUS = 0.5;
 
 /**
- * Worker places for `job` (§4, §5): 3 per Wheat farm, 2 per Hop farm, 2 per Woodcutter's camp, 2 per Mill, 1 per Bakery, 3 per Mine, 3 per Quarry,
+ * Worker places for `job` (§4, §5): 3 per Wheat farm, 2 per Hop farm, 1 per Brewery, 2 per Woodcutter's camp, 2 per Mill, 1 per Bakery, 3 per Mine, 3 per Quarry,
  * 1 per Blacksmith, 1 per Tavern, and 2 + ⌊population / 10⌋ builders. Output only ever comes from filled places.
  */
 export function places(realm: Realm, job: Job): number {
@@ -139,6 +147,8 @@ export function places(realm: Realm, job: Job): number {
       return realm.buildings.quarry * PLACES.quarry;
     case 'hopper':
       return realm.buildings.hopFarm * PLACES.hopFarm;
+    case 'brewer':
+      return realm.buildings.brewery * PLACES.brewery;
     case 'smith':
       return realm.buildings.blacksmith * PLACES.blacksmith;
     case 'keeper':
@@ -339,7 +349,7 @@ export function farmersNeeded(realm: Realm): number {
  * 3. farmers, enough for 1.1 × the grain needed (eaten and ground), up to the farm places;
  * 4. builders, every builder place, while `building` (a site can be worked);
  * 5. woodcutters, every camp place; 6. Tavern keepers, every Tavern place, then smiths, every
- *    smithy place, then miners, every mine place, then quarrymen, every quarry place, then hoppers, every hop farm place, then fletchers and armourers, every place;
+ *    smithy place, then miners, every mine place, then quarrymen, every quarry place, then brewers, every Brewery place, then hoppers, every hop farm place, then fletchers and armourers, every place;
  * 7. farmers again, any farm places still empty; 8. the rest idle.
  * The same realm always gives the same assignment.
  */
@@ -379,6 +389,7 @@ export function sortJobs(realm: Realm, building: boolean): Realm {
   const smith = take(places(realm, 'smith'));
   const miner = take(places(realm, 'miner'));
   const quarryman = take(places(realm, 'quarryman'));
+  const brewer = take(places(realm, 'brewer'));
   const hopper = take(places(realm, 'hopper'));
   const fletcher = take(places(realm, 'fletcher'));
   const armourer = take(places(realm, 'armourer'));
@@ -399,6 +410,7 @@ export function sortJobs(realm: Realm, building: boolean): Realm {
       miner,
       quarryman,
       hopper,
+      brewer,
       smith,
       keeper,
       builder,
@@ -417,6 +429,7 @@ export const JOB_WORDS: Record<Job, [string, string]> = {
   miner: ['miner', 'miners'],
   quarryman: ['quarryman', 'quarrymen'],
   hopper: ['hopper', 'hoppers'],
+  brewer: ['brewer', 'brewers'],
   smith: ['smith', 'smiths'],
   keeper: ['Tavern keeper', 'Tavern keepers'],
   builder: ['builder', 'builders'],
@@ -507,14 +520,19 @@ export function tavernsAtWork(realm: Realm): number {
 export interface TavernUse {
   flour: number;
   grain: number;
+  /** Ale the Taverns serving it use per second. */
+  ale: number;
   /** Taverns at work that got their food: serving up to 30 people each. */
   supplied: number;
+  /** Of those, the Taverns that also serve ale (§7). */
+  alesServed: number;
 }
 
 /**
- * How many Taverns at work get flour and how many get grain (§7), decided from the stores at the
+ * How many Taverns at work get flour, how many get grain and how many of those serve ale too (§7), decided from the stores at the
  * start of a second: each takes 0.2 flour from the flour left, else 0.6 grain from the grain
- * left, in whole Taverns, after eating, after the bakers' flour and after the millers' grain. "Left" is
+ * left, in whole Taverns, after eating, after the bakers' flour and after the millers' grain; then each supplied Tavern takes 0.25 ale
+ * from the ale left, the store plus what the brewers brew (`brewed`). "Left" is
  * that second's worth: the store plus what is made (`ground` flour, the farmers' grain), less what the
  * bakers bake (`baked`) and the people eat.
  */
@@ -522,7 +540,8 @@ function tavernSupplyFor(
   realm: Realm,
   ground: number,
   baked: number,
-): { flour: number; grain: number } {
+  brewed: number,
+): { flour: number; grain: number; ale: number } {
   const open = tavernsAtWork(realm);
   const need = foodNeeded(realm);
   const eatBread = Math.min(need / FOOD_VALUE.bread, realm.stores.bread + baked);
@@ -532,7 +551,9 @@ function tavernSupplyFor(
   const flour = Math.min(open, Math.floor(flourLeft / TAVERN.flour + 1e-9));
   const grainLeft = Math.max(0, realm.stores.grain + farmed(realm) - ground - eatGrain);
   const grain = Math.min(open - flour, Math.floor(grainLeft / TAVERN.grain + 1e-9));
-  return { flour, grain };
+  const aleLeft = Math.max(0, realm.stores.ale + brewed);
+  const ale = Math.min(flour + grain, Math.floor(aleLeft / TAVERN.ale + 1e-9));
+  return { flour, grain, ale };
 }
 
 /**
@@ -542,7 +563,8 @@ function tavernSupplyFor(
  * on how the second is split into steps.
  */
 export function decideTaverns(realm: Realm): Realm {
-  return { ...realm, tavernSupply: tavernSupplyFor(realm, grinding(realm, 1), baking(realm, 1)) };
+  const supply = tavernSupplyFor(realm, grinding(realm, 1), baking(realm, 1), brewing(realm, 1));
+  return { ...realm, tavernSupply: supply };
 }
 
 /**
@@ -553,7 +575,14 @@ export function taverns(realm: Realm): TavernUse {
   const open = tavernsAtWork(realm);
   const flour = Math.min(open, realm.tavernSupply.flour);
   const grain = Math.min(open - flour, realm.tavernSupply.grain);
-  return { flour: flour * TAVERN.flour, grain: grain * TAVERN.grain, supplied: flour + grain };
+  const alesServed = Math.min(flour + grain, realm.tavernSupply.ale);
+  return {
+    flour: flour * TAVERN.flour,
+    grain: grain * TAVERN.grain,
+    ale: alesServed * TAVERN.ale,
+    supplied: flour + grain,
+    alesServed,
+  };
 }
 
 /** The share of people the Chapels cover, 0 to 1 (§7): 40 each; 0 for an empty realm. */
@@ -566,6 +595,12 @@ export function chapelShare(realm: Realm): number {
 export function tavernShare(realm: Realm): number {
   const people = population(realm);
   return people > 0 ? Math.min(1, (taverns(realm).supplied * TAVERN.serves) / people) : 0;
+}
+
+/** The share of people served ale by Taverns, 0 to 1 (§7): up to 30 each, only by supplied Taverns; 0 for an empty realm. */
+export function aleShare(realm: Realm): number {
+  const people = population(realm);
+  return people > 0 ? Math.min(1, (taverns(realm).alesServed * TAVERN.serves) / people) : 0;
 }
 
 /**
@@ -623,11 +658,8 @@ export function digging(realm: Realm, dt = 1): number {
 /**
  * Hops per second the hoppers grow over a step of `dt` seconds (§3 Hop growing): their output scaled by
  * `fed`, but only hops that fit under the cap, the same rule as the Mill and the Quarry, so at the cap they
- * grow none and no hops are lost over it. Nothing takes hops out of the store yet, so there is no consumption
- * to keep up with.
- *
- * TODO(#167 RF-435 Brewery): the Brewery's brewers are the only users of hops (§5 Roster); take what
- * they brew with out of the store here, as the Mill does with grain.
+ * grow none and no hops are lost over it. The brewers take their hops out of the store (brewLimit()); the
+ * hoppers grow by the room under the cap alone, so at the cap the brewers use the store and the hoppers refill it.
  */
 function hopLimit(realm: Realm, dt: number, fed: number): number {
   const room = Math.max(0, (storeCaps(realm).hops - realm.stores.hops) / secs(dt));
@@ -637,6 +669,28 @@ function hopLimit(realm: Realm, dt: number, fed: number): number {
 /** Hops per second the hoppers grow over a step of `dt` seconds (§3 Hop growing). */
 export function hopGrowing(realm: Realm, dt = 1): number {
   return hopLimit(realm, dt, (1 - shortfall(realm)) * workSpeed(realm));
+}
+
+/**
+ * Hops per second the brewers brew into ale over a step of `dt` seconds (§3 Brewing), given the `hops` per second
+ * the hoppers grow, with their output scaled by `fed` (the mood work speed and the starvation penalty). The
+ * brewers work at full output unless something limits them:
+ * - the hops: they brew only hops that exist (the store plus what the hoppers grow that second);
+ * - the ale cap: ale that would be lost over the cap is not brewed, so at the cap they brew only what the
+ *   Taverns at work use (§3 Caps), the same rule as the Mill.
+ * Ale is brewed hop for hop, so this is also the ale made.
+ */
+function brewLimit(realm: Realm, dt: number, hops: number, fed: number): number {
+  const room = Math.max(0, (storeCaps(realm).ale - realm.stores.ale) / secs(dt));
+  const used = tavernsAtWork(realm) * TAVERN.ale;
+  const exist = realm.stores.hops / secs(dt) + hops;
+  return Math.max(0, Math.min(power(realm, 'brewer') * RATES.brewerHops * fed, exist, room + used));
+}
+
+/** Hops per second the brewers brew into the same ale over a step of `dt` seconds (§3 Brewing). */
+export function brewing(realm: Realm, dt = 1): number {
+  const fed = (1 - shortfall(realm)) * workSpeed(realm);
+  return brewLimit(realm, dt, hopLimit(realm, dt, fed), fed);
 }
 
 /**
@@ -713,9 +767,9 @@ export function making(realm: Realm, dt = 1, smithed = smithing(realm, dt)): Mad
 /**
  * Net change per second of every store over a step of `dt` seconds (§3, §4, §5, §21):
  * people eat bread first, then grain; every job works at the mood work speed
- * (§7), 50% faster with a tool; wood, ore, stone, hops, tools and the millers' and bakers' work also
+ * (§7), 50% faster with a tool; wood, ore, stone, hops, ale, tools and the millers' and bakers' work also
  * shrink by (1 − s) while starving, farming does not. Millers turn grain into
- * flour grain for grain and bakers turn flour into bread flour for flour; smiths turn 1 ore and 1 wood into a tool; fletchers and armourers
+ * flour grain for grain and bakers turn flour into bread flour for flour; brewers turn hops into ale hop for hop; smiths turn 1 ore and 1 wood into a tool; fletchers and armourers
  * make weapons from wood and ore (making()); tools in use wear. The
  * Taverns at work take their flour or grain after the people have eaten (§7). Gold has no income yet (§21).
  */
@@ -728,6 +782,8 @@ export function rates(realm: Realm, dt = 1): Record<Resource, number> {
   const tavern = taverns(realm);
   const smithed = smithing(realm, dt);
   const made = making(realm, dt, smithed);
+  const hopped = hopLimit(realm, dt, fed);
+  const brewed = brewLimit(realm, dt, hopped, fed);
   return {
     grain: farmed(realm) - eaten.grain - ground - tavern.grain,
     flour: ground - baked - tavern.flour,
@@ -738,7 +794,8 @@ export function rates(realm: Realm, dt = 1): Record<Resource, number> {
       made.wood,
     ore: power(realm, 'miner') * RATES.minerOre * fed - smithed * TOOLS.smithOre - made.ore,
     stone: digLimit(realm, dt, fed),
-    hops: hopLimit(realm, dt, fed),
+    hops: hopped - brewed,
+    ale: brewed - tavern.ale,
     tools: smithed - toolsInUse(realm) / TOOLS.wearSeconds,
     gold: realm.buildings.market * MARKET.gold,
     ...made.goods,
@@ -752,6 +809,7 @@ const LEAVE_BEFORE_SOLDIERS = [
   'miner',
   'quarryman',
   'hopper',
+  'brewer',
   'smith',
   'keeper',
   'woodcutter',
@@ -785,7 +843,7 @@ export function dropRecruit(realm: Realm, index: number): Realm {
 
 /**
  * Removes one person who leaves (§4 Starvation): the sick first (§12), then idle people, then recruits (the newest first,
- * their weapons back in the store), fletchers, armourers, miners, quarrymen, hoppers, smiths, Tavern keepers,
+ * their weapons back in the store), fletchers, armourers, miners, quarrymen, hoppers, brewers, smiths, Tavern keepers,
  * woodcutters, builders, bakers, millers, soldiers (the type a desertion would pick, §21) and farmers, so
  * farmers stay longest.
  */

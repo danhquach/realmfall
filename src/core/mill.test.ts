@@ -39,6 +39,7 @@ const NOBODY = {
   miner: 0,
   quarryman: 0,
   hopper: 0,
+  brewer: 0,
   smith: 0,
   keeper: 0,
   builder: 0,
@@ -56,6 +57,7 @@ function goods(fields: Partial<Realm['stores']> = {}): Realm['stores'] {
     ore: 0,
     stone: 0,
     hops: 0,
+    ale: 0,
     tools: 0,
     gold: 0,
     spears: 0,
@@ -81,6 +83,7 @@ function built(fields: Partial<Realm['buildings']> = {}): Realm['buildings'] {
     blacksmith: 0,
     quarry: 0,
     hopFarm: 0,
+    brewery: 0,
     tavern: 0,
     chapel: 0,
     market: 0,
@@ -344,6 +347,7 @@ describe('millers in the sort (§4 Jobs)', () => {
       miner: 1,
       quarryman: 0,
       hopper: 0,
+      brewer: 0,
     });
     r = { ...r, idle: 1 };
     const order: string[] = [];

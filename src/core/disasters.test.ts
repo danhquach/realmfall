@@ -285,6 +285,7 @@ describe('disasters (design §12)', () => {
         ore: 50,
         stone: 0,
         hops: 0,
+        ale: 0,
         wood: 100,
       });
       const left = answered(r, 'collapse', 1);

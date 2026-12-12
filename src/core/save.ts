@@ -51,7 +51,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 26;
+export const SAVE_VERSION = 27;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -456,7 +456,7 @@ function realm(v: unknown): Realm {
     lowMood: int(own(o, 'lowMood'), 0, YEAR_SECONDS),
     factions: record(own(o, 'factions'), FACTIONS, faction),
     // Taverns supplied this second (§7): whole Taverns, checked against the keepers below.
-    tavernSupply: record(own(o, 'tavernSupply'), ['flour', 'grain'], count),
+    tavernSupply: record(own(o, 'tavernSupply'), ['flour', 'grain', 'ale'], count),
     goals,
     chronicle: arr(own(o, 'chronicle'), CHRONICLE_MAX).map((e) => entry(e, year)),
     army: record(own(o, 'army'), UNITS, count),
@@ -481,16 +481,17 @@ function realm(v: unknown): Realm {
     'miner',
     'quarryman',
     'hopper',
+    'brewer',
     'smith',
     'keeper',
     'fletcher',
     'armourer',
   ] as const)
     if (loaded.jobs[job] > places(loaded, job)) fail();
-  // Each Tavern is supplied once at most (§7). Keepers can leave mid-second, so a save may hold
+  // Each Tavern is supplied once at most, and serves ale only if supplied (§7). Keepers can leave mid-second, so a save may hold
   // more supply than keepers; taverns() keeps it to the keepers at read time.
-  const { flour, grain } = loaded.tavernSupply;
-  if (flour + grain > loaded.buildings.tavern) fail();
+  const { flour, grain, ale } = loaded.tavernSupply;
+  if (flour + grain > loaded.buildings.tavern || ale > flour + grain) fail();
   return loaded;
 }
 

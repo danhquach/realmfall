@@ -151,6 +151,7 @@ export function shownArms(realm: Realm): Resource[] {
     armour: realm.buildings.armory > 0,
     gold: realm.buildings.market > 0,
     hops: realm.buildings.hopFarm > 0,
+    ale: realm.buildings.brewery > 0,
   };
   return RESOURCES.slice(CORE_GOODS.length).filter((k) => realm.stores[k] > 0 || made[k]);
 }

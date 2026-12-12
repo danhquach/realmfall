@@ -34,6 +34,7 @@ const NOBODY = {
   miner: 0,
   quarryman: 0,
   hopper: 0,
+  brewer: 0,
   smith: 0,
   keeper: 0,
   builder: 0,
@@ -157,6 +158,7 @@ describe('when a petition opens (§8)', () => {
         blacksmith: 0,
         quarry: 0,
         hopFarm: 0,
+        brewery: 0,
         tavern: 0,
         chapel: 0,
         market: 0,
@@ -175,12 +177,13 @@ describe('when a petition opens (§8)', () => {
     expect(r.petitions[0]).toMatchObject({ building: 'storehouse' });
   });
 
-  it('has a rule for every building that can be petitioned for: the Mill, Bakery, Mine, Blacksmith, Tavern, Chapel and Storehouse today', () => {
+  it('has a rule for every building that can be petitioned for: the Mill, Bakery, Mine, Blacksmith, Brewery, Tavern, Chapel and Storehouse today', () => {
     expect(PETITIONABLE).toEqual([
       'mill',
       'bakery',
       'mine',
       'blacksmith',
+      'brewery',
       'tavern',
       'chapel',
       'storehouse',
@@ -190,6 +193,7 @@ describe('when a petition opens (§8)', () => {
       'bakery',
       'mine',
       'blacksmith',
+      'brewery',
       'tavern',
       'chapel',
       'storehouse',
@@ -314,6 +318,7 @@ describe('the petition as shown (§8)', () => {
         miner: 0,
         quarryman: 0,
         hopper: 0,
+        brewer: 0,
         smith: 0,
         keeper: 0,
         builder: 0,
@@ -447,6 +452,7 @@ describe('where a granted petition goes in the queue (§6)', () => {
       ore: 0,
       stone: 0,
       hops: 0,
+      ale: 0,
       tools: 0,
       gold: 0,
       spears: 0,
