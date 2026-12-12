@@ -14,6 +14,9 @@ import { civilians, dropRecruit, soldiers, takeCivilian } from './people.ts';
 import { pay } from './stores.ts';
 import { armourHeld, armyPower, leavingUnit, type Mix, TRAIN, UNIT_INFO } from './units.ts';
 
+/** How much of a step's upkeep the gold may fall short by and still count as paid: floating-point rounding, not a soldier (§21). */
+const PAID_WITHIN = 1e-9;
+
 /** Seconds of unpaid upkeep per desertion (§21 Upkeep and desertion). */
 export const DESERT_EVERY = 2;
 
@@ -85,14 +88,11 @@ export function upkeepOwed(realm: Realm): number {
 }
 
 /**
- * True once soldiers draw upkeep and desert without gold (§21). Everything in upkeep() waits
- * behind this one check.
+ * True once soldiers draw upkeep and desert without gold (§21): while a Market stands, the one building
+ * that brings gold in. Everything in upkeep() waits behind this one check.
  */
 export function upkeepCharged(realm: Realm): boolean {
-  // TODO(#164 RF-432 Market): upkeep starts once the Market brings gold. Until then gold has no income, so
-  // charging would send every soldier home. Return true here when the Market stands.
-  void realm;
-  return false;
+  return realm.buildings.market > 0;
 }
 
 /** One soldier of the type that deserts first becomes idle, and the Chronicle says so (§21). */
@@ -115,7 +115,8 @@ function desert(realm: Realm): Realm {
 export function upkeep(realm: Realm, dt: number, away = false): Realm {
   const owed = upkeepOwed(realm) * dt;
   if (!(owed > 0)) return realm.unpaid === 0 ? realm : { ...realm, unpaid: 0 };
-  const short = realm.stores.gold < owed;
+  // A draw that only differs from the gold by the rounding of 0.1 sums (1.0000000000000002 against 1) is paid.
+  const short = realm.stores.gold < owed * (1 - PAID_WITHIN);
   let next: Realm = {
     ...realm,
     stores: { ...realm.stores, gold: Math.max(0, realm.stores.gold - owed) },
@@ -137,7 +138,7 @@ export function armoured(realm: Realm): number {
 /**
  * The gold and weapon goods the stores bar's boxes show only while they matter (§14): a good once its store is over 0 or
  * a building that makes it stands (bows and crossbows with a Fletcher; spears, halberds, swords,
- * shields and armour with an Armory); gold once it is over 0. In the order of RESOURCES.
+ * shields and armour with an Armory); gold once it is over 0 or a Market stands. In the order of RESOURCES.
  */
 export function shownArms(realm: Realm): Resource[] {
   const made: Partial<Record<Resource, boolean>> = {
@@ -148,6 +149,7 @@ export function shownArms(realm: Realm): Resource[] {
     swords: realm.buildings.armory > 0,
     shields: realm.buildings.armory > 0,
     armour: realm.buildings.armory > 0,
+    gold: realm.buildings.market > 0,
   };
   return RESOURCES.slice(CORE_GOODS.length).filter((k) => realm.stores[k] > 0 || made[k]);
 }

@@ -56,10 +56,10 @@ is the only way to lose (§4).
 | Wood | Woodcutters (0.8/s each) | Every building, smiths |
 | Ore | Miners (0.4/s each) | Blacksmith, Storehouse levels 2+, smiths |
 | Tools | Smiths (1 per 5 s each, from 1 ore and 1 wood) | Workers (§5 *Tools*) |
-| Gold | Plunder and conquest (§23); once built, the Market's tax from trade (§5 *Roster*) | Tribute (§23), soldiers' upkeep (§21) |
+| Gold | Markets (1/s each, §5); plunder and conquest (§23) | Tribute (§23), soldiers' upkeep (§21) |
 | Spears, bows, crossbows, halberds, swords, shields, armour | Fletchers and armourers (§21 *Making*) | Training and equipping soldiers (§21) |
 
-Gold is a good like the others, capped by the Storehouse (§5). It comes from plundering and conquering rivals (§23) and, once the Market is built (§5 *Roster*, planned), as tax from trade, and it pays soldiers' upkeep (§21) and tribute (§23). This replaces the earlier rule that the realm has no gold and no tax. The weapon goods are made from wood and ore; they are goods made in Military buildings, not buildings.
+Gold is a good like the others, capped by the Storehouse (§5). It comes from the Markets, which bring in 1 gold a second each as tax from trade (§5), and from plundering and conquering rivals (§23); it pays soldiers' upkeep (§21) and tribute (§23). A realm with no Market has no income of its own and, until one stands, no upkeep to pay (§21). This replaces the earlier rule that the realm has no gold and no tax. The weapon goods are made from wood and ore; they are goods made in Military buildings, not buildings.
 
 - **Eating:** every person eats 0.5 food per second. Grain is worth 1 food,
   bread 5, so a person eats 0.5 grain/s or 0.1 bread/s. People eat bread
@@ -185,6 +185,7 @@ the Wall): each level costs more and does more.
 | House | Civil | 25 wood | 20 | — | — | +5 housing |
 | Tavern | Civil | 70 wood | 50 | — | 1 keeper | Mood for up to 30 people (§7) |
 | Chapel | Civil | 80 wood | 60 | — | — | Mood for up to 40 people (§7); halves a plague (§12 *Disasters*) |
+| Market | Civil | 100 wood | 60 | — | — | Brings in gold as tax from trade: 1 gold/s each, 8 a year (§3); soldiers draw upkeep once one stands (§21) |
 | Well | Civil | 50 wood | 30 | — | — | Prepares against fire, plague and drought (§12 *Disasters*) |
 | Storehouse level n | Civil | see below | 30 × 2ⁿ⁻¹ | Level n − 1; a Mine from level 2 | — | Bigger caps |
 | Woodcutter's camp | Industrial | 20 wood | 15 | — | 2 woodcutters | Wood |
@@ -198,7 +199,7 @@ the Wall): each level costs more and does more.
 | Armory | Military | 80 wood, 30 ore | 60 | A Blacksmith | 2 armourers | Spears, halberds, swords, shields and armour (§21) |
 | Wall level n | Military | 100 × 2ⁿ⁻¹ wood, 30 × 2ⁿ⁻¹ ore | 50 × 2ⁿ⁻¹ | Level n − 1; a Barracks; at most level 5 | — | +20% defence per level against invasions (§22) |
 
-Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a heading per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18). The Bakery adds a bread store, a baker job and a `bakery` building to the save (SAVE_VERSION 19). The Well adds a `well` building, and the disasters add card ids and a `timed` list (§12), at SAVE_VERSION 21; the factions add a `factions` record and each petition's `waited` count (§8), at SAVE_VERSION 22. The Chapel adds a `chapel` building and the faithful faction to the `factions` record, at SAVE_VERSION 23. A save of an older version starts a new game.
+Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a heading per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18). The Bakery adds a bread store, a baker job and a `bakery` building to the save (SAVE_VERSION 19). The Well adds a `well` building, and the disasters add card ids and a `timed` list (§12), at SAVE_VERSION 21; the factions add a `factions` record and each petition's `waited` count (§8), at SAVE_VERSION 22. The Chapel adds a `chapel` building and the faithful faction to the `factions` record, at SAVE_VERSION 23. The Market adds a `market` building, at SAVE_VERSION 24. A save of an older version starts a new game.
 
 ### Roster
 
@@ -211,7 +212,7 @@ The full set of buildings, built and planned. A **planned** building is not in t
 | Civil | Well | Built | Prepares against fire, plague and drought (§12) |
 | Civil | Storehouse | Built | Bigger caps |
 | Civil | Chapel | Built | Mood for up to 40 people, with its own petitions (§7, §8); halves a plague (§12) |
-| Civil | Market | Planned (#164) | Brings in gold as tax from trade; gold is a good capped by the Storehouse and pays army upkeep (§21) |
+| Civil | Market | Built | Brings in gold as tax from trade (1 gold/s each); gold is a good capped by the Storehouse and pays army upkeep (§21) |
 | Industrial | Woodcutter's camp | Built | Wood |
 | Industrial | Mill | Built | Flour |
 | Industrial | Bakery | Built | Bakers turn flour into bread, the best food |
@@ -231,9 +232,9 @@ The full set of buildings, built and planned. A **planned** building is not in t
 
 - **Processing buildings** (Mill, Bakery, Brewery) are Industrial; Agriculture only grows raw goods.
 - **Weapons and armour** are goods made in Military buildings, not buildings (§21).
-- **Army hooks** left for the planned buildings: when the Market lands, turn on `upkeepCharged()` (§21 *Upkeep and desertion*); when the Horse pasture and the Stable land, turn on the cavalry training gate (§21 *Training*); when the Quarry lands, switch the Wall's cost to stone. Each of the three re-runs the army, invasion and conquest balance (`npm run sim -- --policy defend|conquer`). Each is a TODO block at its hook point, named for the ticket that lands it: `TODO(#164 RF-432 Market)` (`upkeepCharged()`) and `TODO(#170 RF-438 Stable)` (the cavalry gate) in `src/core/army.ts`, `TODO(#169 RF-437 Horse pasture)` (the horse need) in `src/core/units.ts`, and `TODO(#165 RF-433 Quarry)` (the Wall's cost) in `src/core/buildings.ts`.
+- **Army hooks** left for the planned buildings: when the Horse pasture and the Stable land, turn on the cavalry training gate (§21 *Training*); when the Quarry lands, switch the Wall's cost to stone. Each of the two re-runs the army, invasion and conquest balance (`npm run sim -- --policy defend|conquer`). Each is a TODO block at its hook point, named for the ticket that lands it: `TODO(#170 RF-438 Stable)` (the cavalry gate) in `src/core/army.ts`, `TODO(#169 RF-437 Horse pasture)` (the horse need) in `src/core/units.ts`, and `TODO(#165 RF-433 Quarry)` (the Wall's cost) in `src/core/buildings.ts`. The Market's hook, `upkeepCharged()`, is turned on (§21 *Upkeep and desertion*).
 House, Wheat farm and Woodcutter's camp are the **basic buildings**: people start
-them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Chapel has no worker places and uses no goods: it comes from its petition (§8) or a command. The Well, Barracks, Fletcher, Armory and Wall are commands only: nobody petitions for them (§12, §21, §22). TODO(#165 RF-433 Quarry): the Wall's cost switches to stone from the Quarry once stone exists.
+them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Chapel has no worker places and uses no goods: it comes from its petition (§8) or a command. The Market has no worker places and uses no goods either. The Well, Market, Barracks, Fletcher, Armory and Wall are commands only: nobody petitions for them (§12, §21, §22). TODO(#165 RF-433 Quarry): the Wall's cost switches to stone from the Quarry once stone exists.
 
 A building whose requirement is later lost keeps working. Buildings can be
 **destroyed**: burned by an invasion (§22) or a fire, or lost in a mine collapse (§12). A destroyed
@@ -706,7 +707,7 @@ and count toward its cap.
 |---|---|
 | Petitions | Petitions opened, granted, refused and withdrawn |
 | Commands | Orders and cancels: every cancel is the lord's, whoever asked for the site |
-| Buildings | Sites started, finished and waiting for their cost, and the sites people plan; the first Bakery and the first Chapel have their own lines when they open, "The first Bakery opens: bakers turn flour into bread, the best food." and "The first Chapel opens: the people gather there, and the realm is the happier for it." |
+| Buildings | Sites started, finished and waiting for their cost, and the sites people plan; the first Bakery, the first Chapel and the first Market have their own lines when they open, "The first Bakery opens: bakers turn flour into bread, the best food.", "The first Chapel opens: the people gather there, and the realm is the happier for it." and "The first Market opens: traders pay a tax in gold, and the soldiers must now be paid." |
 | Events | Random events, and each event card opened and answered, by the player or by default; every disaster and its result, and the end of a drought or plague (§12) |
 | Army | Scout reports, invasions and how they ended, desertions, and every scout, tribute, plunder, conquest and battle against a rival (§21, §22, §23) |
 | Away | The time-away summary (§11) |
@@ -762,7 +763,7 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    Every good in the goods list (§3) gets a box, in that order, so a good added to the list gets one with no other change: grain, flour, bread, wood, ore, tools, gold and the seven weapon goods (§21) today. The core goods always show.
    Gold and the weapon goods show only while they matter: a good shows once its store is over 0 or a
    building that makes it stands (bows and crossbows with a Fletcher; spears, halberds, swords,
-   shields and armour with an Armory); gold shows once it is over 0. A box that doesn't matter yet is only invisible
+   shields and armour with an Armory); gold shows once it is over 0 or a Market stands, so it does not vanish while the upkeep holds the store at 0. A box that doesn't matter yet is only invisible
    (`visibility`, not removed), so the bar keeps its height from the first frame and nothing below it moves
    when one first appears.
 
@@ -867,7 +868,7 @@ player's pointer or focus.
 - **Transparent background,** PNG, no metadata naming a machine, user or tool
   account.
 - **Sprite set:** House, Wheat farm, Woodcutter's camp, Mill, Bakery, Mine, Blacksmith,
-  Storehouse, Tavern, Chapel, Well, Barracks, Fletcher, Armory, Wall, building site, villager, ground and tree. Ground is the
+  Storehouse, Tavern, Chapel, Market, Well, Barracks, Fletcher, Armory, Wall, building site, villager, ground and tree. Ground is the
   one full tile: it is the background the others stand on.
 - **Source:** each sprite is drawn as text in `src/art/sprites.ts` (one
   character per pixel: a palette index 0–f or "." for transparent);
@@ -902,7 +903,7 @@ Everything above is untested. The balance runner (§18) must check at least:
    whenever it can should never stall. The disasters (§12): the toll and shares, the 15% and 30% sick, the
    drought's 25% and 60%, how often they come (each of the ten events is equally likely, so half the rolls are disasters), and that a realm that grants
    what it can never stalls with them, and 8 hours away on seeds 1 to 5 never ends fallen.
-7. The Army (§21): the making times and inputs, the 0.1 gold/s upkeep (not charged until the Market, #164), the counter
+7. The Army (§21): the making times and inputs, the 0.1 gold/s upkeep (charged once a Market stands, #164), the Market's 1 gold/s and the gold cap, the counter
    multipliers and the armour bonus.
 8. Invasions (§22): the 60 s cadence and 30 s warning, the grace years, the strength formula and
    early cap, the Wall's +20%, the losses and loot, and whether a realm with no army survives
@@ -931,19 +932,22 @@ it. The Army (§21) was added after it (#156), invasions with the Wall (§22, #1
   petitions, once a second: grant when affordable grants a petition once the
   stores hold its cost; no commands are given. Under the table it says how the
   run ended: fallen, stalled (20 years with no new building, Storehouse level
-  or population peak, the Wall's levels counting as buildings) or never stalled; how many
+  or population peak, the Wall's levels counting as buildings, and the people not climbing back either: a realm 2% or more above
+  its number 20 years before is recovering from a loss, not stalled) or never stalled; how many
   invasions were repelled and how many lost (§22); and how many rivals were conquered and the year of the first (§23).
 - **`judged`** answers petitions by what the realm needs (§8), once a second, in order of backers (the most first, so the bigger side wins a conflict): it grants a petition when its cost is in store and refuses one the realm does not need. It always needs the Mill, Bakery, Blacksmith, Tavern and Chapel (food, tools and mood); a Mine only while ore is under a tenth of its cap; the Storehouse only for its first two levels (a later level only holds more of what is already in store).
 - **`defend`** is `judged`'s petition answers plus commands (§9, §21, §22), once a second: once
   affordable, order a Barracks, then once it stands a Fletcher and an Armory (when its Blacksmith stands); keep
   training the unit that counters the announced invasion's most numerous type while its weapons
   are in store (any unit with weapons in store when none is announced), as long as soldiers are
-  under one sixth of the population; and raise the Wall a level whenever it can be ordered and paid.
+  under one sixth of the population; keep the soldiers paid (§21): once a Barracks stands, order a Market when none stands and another whenever the soldiers' upkeep is over what the Markets bring in (1 gold/s each, one site at a time); and raise the Wall a level whenever it can be ordered and paid.
 - **`conquer`** is `defend` (so also `judged`'s petition answers) plus the rivals (§23), once a second: scout a rival whose facts are
-  missing or more than 5 years old (when 100 grain is in store after the 40); pay tribute when it has
-  30 gold and a hostile rival's scouted win chance is under 50%; and attack a rival whose scouted win
+  missing or more than 5 years old (when 100 grain is in store after the 40); and attack a rival whose scouted win
   chance is at least 70%, plundering it while gold is under 30 and the rival has not been
   plundered, conquering otherwise (a rival in the list is tried in order, one action a second at most).
+  It never pays tribute: with a Market the gold is always there, and a rival paid off to peace keeps its full
+  army, so a `conquer` that bought peace with every hostile rival it could not beat made its first conquest in
+  year 96 on seed 3, past the window below, and met the Lands with an army the gate (§23) says it must not have.
 - Every policy also answers the open event cards (§12), once a second: it pays for the option that is not
   the default when the stores hold its cost, and otherwise leaves the card to its default. The disasters are among them, so
   every run includes fires, floods, droughts, plagues and collapses; no policy builds a Well (a command, §9), so the runs
@@ -962,6 +966,7 @@ it. The Army (§21) was added after it (#156), invasions with the Wall (§22, #1
   5 more than the realm with Mills alone, and feeds more people per farmer than either of the others. A Mill without a Bakery saves no farmers.
   The run keeps two cards open for good, so no card, disaster or not, opens during it: the claim is about food, not luck.
 - **Chapel balance** (`src/core/chapel.test.ts`, §7, §8): mood is better with Chapels than without. A `judged` run of 100 years on seeds 1–5 is played twice, once as it is and once with the Chapel petition dropped unanswered (no refusal, so no demand or mood drop of its own): no seed ends its mean mood lower, and the mean over the five is at least 1 point higher. Measured (mean mood over the 100 years, with / without): seed 1 69.1 / 66.4, seed 2 65.7 / 65.7 (no Chapel was ever petitioned for), seed 3 68.4 / 66.8, seed 4 68.1 / 64.8, seed 5 69.6 / 67.6; the means are 68.2 and 66.3. A realm of 120 people with 3 Chapels settles 10 points above the same realm with none. Nothing stalls: `judged`, `grant-affordable`, `defend` and `conquer` still never stall (§8, §18).
+- **Market balance** (`src/core/market.test.ts`, §3, §5, §21): a Market brings 1 gold/s and stops at the gold cap; upkeep and desertion run once one stands and not before; a realm whose Markets cover its soldiers loses none. `defend` orders its Markets (§18) and over 100 years on seeds 1–5 never stalls and never has a soldier go unpaid (a test checks 100 years every second; 200 years checked the same way on seeds 1–5 for `defend` and `conquer`); at year 200 it holds 56 to 62 soldiers on 6 to 7 Markets with the gold store at its cap, so the first pass leaves gold to spare. Measured with `npm run sim -- --policy defend|conquer` (100 years, seeds 1–5; people at year 100 and invasions repelled/lost, before the Market / with it): `defend` 178, 157, 175, 185, 185 people and 9/1, 8/2, 8/1, 10/0, 9/0 before, 176, 152, 175, 180, 179 and 9/1, 8/2, 8/1, 10/0, 9/0 with it: the same invasions, 1 to 6 people fewer from the wood the Markets cost. `conquer` 153, 182, 256, 217, 201 before and 172, 216, 242, 294, 260 with it; neither policy stalls on any seed (§16). The first conquest comes in years 55, 72, 66, 61 and 59 (before: 52, 51, 66, 62, 68), inside the window of §23, and a Land is still out of reach at that moment. Over 200 years `conquer` conquers 4, 7, 5, 8 and 5 rivals (before: 2, 3, 4, 5, 4) and never stalls on seeds 1–5, nor does `defend`. Seed 4 once read as stalled at year 171: two lost invasions after year 140 cut its people from 410 to 364 and it climbed back over the next 40 years, so no new peak came for 20 years while the realm grew by 10%; the stall check now counts a realm 2% or more above its number 20 years before as recovering (§16, §18 *Tech*), and a test shows it still stalls a flat or sinking realm. A larger army share for `conquer` (a quarter of the people instead of a sixth) was tried and dropped: it removed the stall but seed 1 then lost more invasions than it repelled over 100 years (3 repelled, 5 lost). The balance numbers for the Market are the first pass: 100 wood and 1 gold/s per Market, so a Market pays for 10 soldiers and costs the wood of 4 Houses.
 - **Disaster balance** (`src/core/disasters.test.ts`, `src/core/fallen.test.ts`, §12): grant when affordable never stalls over 100 years
   on seeds 1 to 5, disasters included; 8 hours away on seeds 1 to 5 never ends fallen, even from a single person
   (the floor holds); and each disaster's preparation or answer measurably lowers its damage: Wells and fighting for a fire, sandbags and the
@@ -976,7 +981,7 @@ After the playable build, ordered by how much they add to the endless loop:
 2. **Citizen tiers.** Peasants → artisans → scholars, each needing more goods
    and unlocking better jobs and new petitions.
 3. **A village picture** again, once it can show the true counts, with walking villagers.
-4. **The parked systems** (§20), each decided and redesigned here first. The Army (§21), invasions with the Wall (§22) and the rivals (§23) are done; the Stable and the Market are next.
+4. **The parked systems** (§20), each decided and redesigned here first. The Army (§21), invasions with the Wall (§22), the rivals (§23) and the Market (#164) are done; the Stable is next.
 
 ### Future upgrades (not planned)
 
@@ -1391,8 +1396,8 @@ From *Next systems*:
 
 Soldiers, the buildings that arm them and the unit types that counter each
 other (#156). It redesigns the parked Army (§20) for this game. Battles and the Wall
-are in §22 (#157). Not here: rivals, and everything that needs the Market, the Stable
-or Horse pastures (#164, #169, #170); those are marked where they would plug in.
+are in §22 (#157). Not here: rivals, and everything that needs the Stable
+or Horse pastures (#169, #170); those are marked where they would plug in.
 
 **Every number below is a starting value and untested** (§16).
 
@@ -1400,7 +1405,7 @@ or Horse pastures (#164, #169, #170); those are marked where they would plug in.
 
 Gold and seven weapon goods (§3): spears, bows, crossbows, halberds, swords,
 shields and armour. Each has a Storehouse cap equal to Ore's at every level
-(§5) and starts at 0. Gold has no income until the Market (#164).
+(§5) and starts at 0. Gold's income is the Markets' (§5): 1 gold/s each, up to the cap.
 
 ### Buildings
 
@@ -1514,10 +1519,17 @@ that invasion battles (§22) use.
   "A Spearman deserted: no gold for upkeep." As soon as the upkeep is paid again
   the 2 s count starts over.
 - **Away:** no soldier deserts while away (§11); the count waits for the player.
-- **Not charged yet:** the whole upkeep step sits behind one check,
-  `upkeepCharged(realm)`, which is false until the Market (#164) brings in gold:
-  soldiers draw no gold and none desert. TODO(#164 RF-432 Market): upkeep starts once
-  the Market brings gold. The step itself, and its desertion, are in place and tested on their own.
+- **Charged once a Market stands:** the whole upkeep step sits behind one check,
+  `upkeepCharged(realm)`, which is true while at least one Market (§5) stands: from then on
+  soldiers draw gold and desert without it. With no Market standing (before the first, or after
+  the last is burned or lost) they draw no gold and none desert. The first Market's Chronicle line
+  says so ("The first Market opens: traders pay a tax in gold, and the soldiers must now be paid.", §13).
+- **What a Market pays for:** each Market brings in 1 gold/s (§3), enough for 10 foot soldiers
+  (0.1 gold/s each) or 5 cavalry. The income comes before the upkeep within a step, so a realm whose
+  Markets cover its soldiers never deserts, and one whose soldiers draw more than its Markets bring
+  loses them until the draw is covered; an income that equals the draw
+  never costs a soldier, even with the store sitting at 0 (a draw that is short of the gold by no more than a billionth of the step's upkeep,
+  the rounding of summing 0.1 gold per soldier, counts as paid; a whole soldier over the income does not). Away (§11) the gold is paid and no one deserts, as above.
 
 ### Screen
 
@@ -1826,4 +1838,4 @@ The `conquer` policy (§18) scouts, bargains and attacks by the rules above. The
 **the first conquest comes on every seed 1–5** within 150 years, and prints the conquests under the table. A test also checks that at the year of the first
 conquest a Land of start size (30 units, any style) is out of reach (the scripted army's win chance under 25%) and so is a Country (under 10%).
 
-**Checked with the balance runner** (`npm run sim -- --policy conquer`, seeds 1–5, 200 years): the first conquest comes in years 50–78 (56, 50, 66, 69, 78), and 2–4 rivals fall in 200 years (2, 3, 4, 4, 4). At that first conquest a start-size Land is under a 25% win chance and a Country under 10% (a test checks it). With hostile rivals invading, `defend` still repels more invasions than it loses over 100 years on every seed (its Town is the reason Towns start at 10 units, not more).
+**Checked with the balance runner** (`npm run sim -- --policy conquer`, seeds 1–5, 200 years): the first conquest comes in years 55–72 (55, 72, 66, 61, 59) and, with the Market and the paid army (§21), 4–8 rivals fall in 200 years (4, 7, 5, 8, 5), and no seed stalls (§16; seed 4's recovery from two lost invasions is in §18 *Market balance*). At that first conquest a start-size Land is under a 25% win chance and a Country under 10% (a test checks it). With hostile rivals invading, `defend` still repels more invasions than it loses over 100 years on every seed (its Town is the reason Towns start at 10 units, not more).

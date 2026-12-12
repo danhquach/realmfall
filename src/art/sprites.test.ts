@@ -106,6 +106,7 @@ describe('sprite set (design §15)', () => {
         'storehouse',
         'tavern',
         'chapel',
+        'market',
         'well',
         'barracks',
         'fletcher',

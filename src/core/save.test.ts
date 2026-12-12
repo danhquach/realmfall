@@ -71,6 +71,7 @@ function played(): Realm {
       blacksmith: 0,
       tavern: 0,
       chapel: 0,
+      market: 0,
       well: 0,
       barracks: 0,
       fletcher: 0,
@@ -184,7 +185,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(23);
+    expect(SAVE_VERSION).toBe(24);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -284,6 +285,7 @@ describe('save round trip', () => {
       'chapel',
       'fletcher',
       'house',
+      'market',
       'mill',
       'mine',
       'tavern',
@@ -442,6 +444,7 @@ describe('parse rejects bad saves', () => {
         blacksmith: 0,
         tavern: 0,
         chapel: 0,
+        market: 0,
         well: 0,
         barracks: 0,
         fletcher: 0,
@@ -798,6 +801,7 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
       blacksmith: 3,
       tavern: 0,
       chapel: 0,
+      market: 0,
       well: 0,
       barracks: 0,
       fletcher: 0,
@@ -1138,6 +1142,7 @@ describe('levels and build counts in a save', () => {
         blacksmith: 0,
         tavern: 0,
         chapel: 0,
+        market: 0,
         well: 0,
         barracks: 0,
         fletcher: 0,
@@ -1941,10 +1946,10 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 23: a save from before the Chapel and the faithful starts a new game', () => {
-    expect(SAVE_VERSION).toBe(23);
+  it('is version 24: a save from before the Market starts a new game', () => {
+    expect(SAVE_VERSION).toBe(24);
     const old = saved(garrisoned());
-    old.version = 22;
+    old.version = 23;
     expect(parse(JSON.stringify(old))).toBeNull();
   });
 
@@ -2563,6 +2568,91 @@ describe('the Chapel and the faithful in a save (design §5, §8)', () => {
     const r = played();
     const praying: Realm = { ...r, buildings: { ...r.buildings, chapel: 2 } };
     expect(advance(parse(serialize(praying))!, 300).realm).toEqual(advance(praying, 300).realm);
+  });
+});
+
+describe('the Market in a save (design §3, §5)', () => {
+  it('round-trips Markets and the gold they bring, and a new game starts with none', () => {
+    const r = played();
+    const trading: Realm = {
+      ...r,
+      buildings: { ...r.buildings, market: 3 },
+      stores: { ...r.stores, gold: 42.5 },
+    };
+    expect(parse(serialize(trading))).toEqual(trading);
+    expect(createRealm(1).buildings.market).toBe(0);
+    expect(createRealm(1).refusedUntil.market).toBe(0);
+  });
+
+  it('needs every new key: the Market count and its cool-off', () => {
+    expect(parse(without(['buildings', 'market']))).toBeNull();
+    expect(parse(without(['refusedUntil', 'market']))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 1.5],
+    ['NaN or Infinity (saved as null)', null],
+    ['a string', '2'],
+    ['past the limit', 1e301],
+    ['an array', [3]],
+    ['an object with a prototype key', JSON.parse('{"__proto__":{"polluted":true}}')],
+  ])('rejects a Market count that is %s', (_, n) => {
+    expect(parse(corrupt(['buildings', 'market'], n))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['negative', -5],
+    ['NaN or Infinity (saved as null)', null],
+    ['a string', '10'],
+    ['past the cap', 1e301],
+  ])('rejects a gold store that is %s', (_, n) => {
+    expect(parse(corrupt(['stores', 'gold'], n))).toBeNull();
+  });
+
+  it('brings a gold store loaded above its cap back to the cap on the next tick', () => {
+    const over = parse(corrupt(['stores', 'gold'], 1e9));
+    expect(over).not.toBeNull();
+    expect(tick(over!, 1).stores.gold).toBe(storeCaps(over!).gold);
+  });
+
+  it.each([
+    ['text with a bidi override', 'market' + String.fromCodePoint(0x202e) + 'evil'],
+    ['text with a zero-width space', 'mar' + String.fromCodePoint(0x200b) + 'ket'],
+    ['an oversized key', 'm'.repeat(100_000)],
+    ['a prototype key', '__proto__'],
+    ['a constructor key', 'constructor'],
+    ['the plural', 'markets'],
+  ])('rejects an unknown building key that is %s', (_, key) => {
+    const save = saved();
+    const part = save.realm.buildings as Record<string, unknown>;
+    save.realm.buildings = JSON.parse(
+      JSON.stringify(part).replace('{', `{${JSON.stringify(key)}:{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('writes the first-Market Chronicle line as plain text that loads back', () => {
+    const r = played();
+    const text =
+      'The first Market opens: traders pay a tax in gold, and the soldiers must now be paid.';
+    const next: Realm = {
+      ...r,
+      chronicle: [...r.chronicle, { year: r.year, kind: 'buildings' as const, text }],
+    };
+    expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
+  });
+
+  it('plays on from a load exactly as without one', () => {
+    const r = played();
+    const trading: Realm = {
+      ...r,
+      buildings: { ...r.buildings, market: 2 },
+      army: { ...r.army, spearman: 4 },
+    };
+    expect(advance(parse(serialize(trading))!, 300).realm).toEqual(advance(trading, 300).realm);
   });
 });
 

@@ -15,7 +15,7 @@ import {
 } from './model.ts';
 import { isFallen } from './fallen.ts';
 import { workSpeed } from './mood.ts';
-import { CHAPEL, JOB_WORDS, PEOPLE, places, population, shortfall } from './people.ts';
+import { CHAPEL, JOB_WORDS, MARKET, PEOPLE, places, population, shortfall } from './people.ts';
 import { equippedFor, strength } from './tools.ts';
 import { WALL, wallPercent } from './wall.ts';
 import { conflictsWith } from './factions.ts';
@@ -148,6 +148,17 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     name: 'Chapel',
     category: 'civil',
     cost: { wood: 80 },
+    costGrowth: 1,
+    work: 60,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [],
+  },
+  market: {
+    name: 'Market',
+    category: 'civil',
+    cost: { wood: 100 },
     costGrowth: 1,
     work: 60,
     workGrowth: 1,
@@ -708,7 +719,7 @@ function finishSite(realm: Realm, index: number): Realm {
     return chronicle({ ...realm, queue, wall: n }, 'buildings', `Raised the Wall to level ${n}.`);
   const next = { ...realm, queue, buildings: { ...realm.buildings, [c]: n } };
   const { name, levelled } = CONSTRUCTION_INFO[c];
-  // The first Bakery and the first Chapel are turning points (§13).
+  // The first Bakery, Chapel and Market are turning points (§13).
   const text =
     (n === count ? FIRST_LINE[c] : undefined) ??
     (levelled ? `Raised ${name} to level ${n}.` : `Built ${orderLabel(c, n, count)}.`);
@@ -747,10 +758,11 @@ export function housingCap(realm: Realm): number {
   return realm.buildings.house * PEOPLE.houseHousing + realm.conquests * PEOPLE.landHousing;
 }
 
-/** The Chronicle line for the first of a building (§13): bread is the best food, and a Chapel lifts mood. */
+/** The Chronicle line for the first of a building (§13): bread is the best food, a Chapel lifts mood and a Market brings gold and starts the upkeep. */
 const FIRST_LINE: Partial<Record<Construction, string>> = {
   bakery: 'The first Bakery opens: bakers turn flour into bread, the best food.',
   chapel: 'The first Chapel opens: the people gather there, and the realm is the happier for it.',
+  market: 'The first Market opens: traders pay a tax in gold, and the soldiers must now be paid.',
 };
 
 /** The job each workplace employs (§5); Houses and the Storehouse employ no one. */
@@ -773,6 +785,7 @@ const WORKPLACE_JOB: Partial<Record<Construction, Job>> = {
 export function buildingDetail(realm: Realm, c: Construction): string {
   if (c === 'house') return `Room for ${housingCap(realm)} people`;
   if (c === 'storehouse') return "Raises every store's cap";
+  if (c === 'market') return `+${realm.buildings.market * MARKET.gold} gold/s`;
   if (c === 'well') return 'Fire, plague, drought';
   if (c === 'chapel') return `Mood for ${realm.buildings.chapel * CHAPEL.covers} people`;
   if (c === 'wall') return `+${wallPercent(realm.wall)}% defence`;

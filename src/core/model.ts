@@ -53,7 +53,7 @@ export type Job = (typeof JOBS)[number];
 
 /**
  * Buildings and how many of each stand (docs/design.md §5): House, Wheat farm, Woodcutter's camp, Mill, Bakery, Mine,
- * Blacksmith, Tavern, Chapel, Well, Barracks, Fletcher and Armory.
+ * Blacksmith, Tavern, Chapel, Market, Well, Barracks, Fletcher and Armory.
  */
 export const BUILDINGS = [
   'house',
@@ -65,6 +65,7 @@ export const BUILDINGS = [
   'blacksmith',
   'tavern',
   'chapel',
+  'market',
   'well',
   'barracks',
   'fletcher',

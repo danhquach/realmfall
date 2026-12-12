@@ -77,6 +77,7 @@ function built(fields: Partial<Realm['buildings']> = {}): Realm['buildings'] {
     blacksmith: 0,
     tavern: 0,
     chapel: 0,
+    market: 0,
     well: 0,
     barracks: 0,
     fletcher: 0,

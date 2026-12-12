@@ -115,6 +115,7 @@ export function createRealm(seed: number): Realm {
       blacksmith: 0,
       tavern: 0,
       chapel: 0,
+      market: 0,
       well: 0,
       barracks: 0,
       fletcher: 0,
@@ -143,6 +144,7 @@ export function createRealm(seed: number): Realm {
       blacksmith: 0,
       tavern: 0,
       chapel: 0,
+      market: 0,
       well: 0,
       barracks: 0,
       fletcher: 0,
@@ -241,7 +243,7 @@ export function everySecond(realm: Realm, away = false): Realm {
  * Rivals (§23): each rival grows once as every year begins, also while away.
  *
  * Army (§21): recruits train (also while away), and the upkeep step runs only when
- * upkeepCharged() says so (not yet: gold has no income until the Market, #164).
+ * upkeepCharged() says so (once a Market stands, §21); the Markets bring in gold with the other goods (§3).
  *
  * Event cards (§12): open cards count down their 15 years of play and take their default at 0. A drought or a plague
  * running counts down its time too, in play and away alike, and a plague's sick are back idle when it ends.
