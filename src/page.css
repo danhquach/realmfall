@@ -65,10 +65,11 @@ body {
    neighbour. Gold and the weapon goods are only invisible until they matter, so the bar keeps its height. */
 .box-grid {
   --box-w: calc(12ch + 18px);
+  --gap: 4px;
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
-  gap: 4px;
+  gap: var(--gap);
   font-size: 13px;
   line-height: 1.25;
 }
@@ -92,6 +93,21 @@ body {
 }
 .box[data-shown='false'] {
   visibility: hidden;
+}
+/* Two lines (§14): line 2, the military, always starts a row of its own at every width, and is gone while
+   it has nothing to show. A military box that is not shown takes no room, so one appearing only moves its
+   neighbours on line 2; line 1 keeps its invisible slots and never moves. */
+.boxes.military {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+.box[data-line='military'][data-shown='false'] {
+  display: none;
+}
+.boxes.military[hidden] {
+  display: none;
 }
 .realm-id h1 {
   font-size: 1.1em;
@@ -155,15 +171,15 @@ body {
 /* A narrower window gets smaller boxes, so the bar takes fewer rows (§14). */
 @media (min-width: 700px) and (max-width: 1139px) {
   .box-grid {
+    --gap: 3px;
     font-size: 11px;
     line-height: 1.15;
-    gap: 3px;
   }
   .box {
-    padding: 2px 7px;
+    padding: 2px 6px;
   }
   .box:not([data-state='ok']) {
-    padding: 0 5px;
+    padding: 0 4px;
   }
   .status {
     padding-top: 4px;
@@ -178,12 +194,12 @@ body {
     --box-w: 94px;
     display: grid;
     grid-template-columns: repeat(3, var(--box-w));
-    grid-auto-rows: 37px;
+    grid-auto-rows: 34px;
     justify-content: space-between;
     align-content: start;
-    gap: 3px;
-    /* Three rows and their gaps; the fourth row starts exactly at the bottom edge, so none of it shows. */
-    height: 120px;
+    gap: 1px 3px;
+    /* Three rows and their gaps; the fourth row starts just past the bottom edge, so none of it shows. */
+    height: 108px;
     overflow: hidden;
     padding-top: 4px;
     padding-bottom: 0;
@@ -191,6 +207,16 @@ body {
   .status-info,
   .box-grid {
     display: contents;
+  }
+  /* Line 2 shares the grid: its first shown box is pinned to column 1, so it starts a new grid row. */
+  .boxes.military {
+    display: contents;
+  }
+  .boxes.military[hidden] {
+    display: none;
+  }
+  .box[data-first='true'] {
+    grid-column: 1;
   }
   .realm-id {
     grid-column: 1;
@@ -200,8 +226,8 @@ body {
     z-index: 1;
     overflow: visible;
     width: var(--box-w);
-    font-size: 10.5px;
-    line-height: 12px;
+    font-size: 10px;
+    line-height: 11px;
   }
   /* The toggle: a button in the name cell. Its tap area reaches up over the name and year and down over the
      mood box: 44 px tall on a touch screen, 28 px with a mouse. */
@@ -214,7 +240,7 @@ body {
     border: 0;
     background: none;
     font: inherit;
-    line-height: 12px;
+    line-height: 11px;
     color: var(--ink);
     text-align: left;
     text-decoration: underline;
@@ -244,9 +270,9 @@ body {
   }
   .box {
     width: calc(var(--box-w) - 18px);
-    height: 33px;
-    font-size: 10.5px;
-    line-height: 11px;
+    height: 30px;
+    font-size: 10px;
+    line-height: 10px;
     padding: 1px 5px;
     border-width: 1px;
   }
@@ -278,7 +304,7 @@ body {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
-    height: 22px;
+    height: 20px;
   }
 }
 /* Notices float over the screen under the stores bar instead of pushing it down (§14). */

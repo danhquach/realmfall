@@ -25,11 +25,15 @@ import {
   orderBlock,
   cancelOrder,
   grant,
+  armyBox,
+  GOOD_LINES,
+  militaryLineShown,
   moodBox,
   moreCue,
   peopleBox,
   storeBoxes,
   type BoxState,
+  type HeaderLine,
   type HiddenMarks,
   needText,
   order,
@@ -141,21 +145,37 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   });
   more.classList.add('more');
   realmId.append(title, subtitle, more);
-  const boxList = el('ul', 'boxes');
-  boxList.setAttribute('role', 'list');
-  boxList.setAttribute('aria-label', 'People, mood and stores');
-  const makeBox = (kind: string) => {
+  // Two lines (§14): the kingdom's goods, people and mood; then the military goods and the army. Which
+  // line a good is on comes from GOOD_LINES. The military line is dropped while it has nothing to show.
+  const makeLine = (name: string, label: string) => {
+    const list = el('ul', `boxes ${name}`);
+    list.setAttribute('role', 'list');
+    list.setAttribute('aria-label', label);
+    return list;
+  };
+  const lists: Record<HeaderLine, HTMLUListElement> = {
+    kingdom: makeLine('kingdom', 'Kingdom: stores, people and mood'),
+    military: makeLine('military', 'Military: weapons, horses and soldiers'),
+  };
+  const makeBox = (kind: string, line: HeaderLine) => {
     const name = el('span', 'box-name');
     const amount = el('span', 'box-amount');
     const note = el('span', 'box-note');
     const li = el('li', `box ${kind}`);
+    li.dataset.line = line;
+    if (kind !== 'good') li.dataset.shown = 'true';
     li.append(name, amount, note);
-    boxList.append(li);
+    lists[line].append(li);
     return { li, name, amount, note };
   };
-  const peopleUi = makeBox('people');
-  const moodUi = makeBox('mood');
-  const goodUi = new Map(RESOURCES.map((k) => [k, makeBox('good')]));
+  const goodUi = new Map(RESOURCES.map((k) => [k, makeBox('good', GOOD_LINES[k])]));
+  const peopleUi = makeBox('people', 'kingdom');
+  const moodUi = makeBox('mood', 'kingdom');
+  const armyUi = makeBox('army', 'military');
+  // Every box that can be cut off on a phone, in bar order.
+  const cuttable = [...goodUi.values(), armyUi].sort(
+    (a, b) => Number(a.li.dataset.line === 'military') - Number(b.li.dataset.line === 'military'),
+  );
   const setState = (li: HTMLElement, state: BoxState, label: string) => {
     if (li.dataset.state !== state) li.dataset.state = state;
     if (li.title !== label) li.title = label;
@@ -163,7 +183,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   const phone = matchMedia('(max-width: 699px)');
   const bar = layout.status.closest('header');
   const grid = el('div', 'box-grid');
-  grid.append(realmId, boxList);
+  grid.append(realmId, lists.kingdom, lists.military);
   layout.status.append(grid);
 
   // The tiles (§14): Petitions and Buildings are the lord's decisions; People and the build queue
@@ -394,21 +414,37 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
       if (ui.li.dataset.shown !== String(box.shown)) ui.li.dataset.shown = String(box.shown);
       setState(ui.li, box.state, box.label);
     }
+    // Line 2 is gone, not an empty row, until a military good or a soldier shows (§14).
+    const military = militaryLineShown(realm);
+    if (lists.military.hidden === military) lists.military.hidden = !military;
     for (const [ui, box] of [
       [peopleUi, peopleBox(realm)],
       [moodUi, moodBox(realm)],
+      [armyUi, armyBox(realm)],
     ] as const) {
       setText(ui.name, box.name);
       setText(ui.amount, box.value);
       setText(ui.note, box.note);
       setState(ui.li, box.state, box.label);
     }
+    // Line 2 starts a new row of the phone grid: its first shown box is marked, and the CSS puts it in column 1.
+    const first = cuttable.find(
+      ({ li }) => li.dataset.line === 'military' && li.dataset.shown === 'true',
+    );
+    for (const { li } of cuttable) {
+      if (li.dataset.line !== 'military') continue;
+      const isFirst = li === first?.li;
+      if ((li.dataset.first === 'true') !== isFirst) {
+        if (isFirst) li.dataset.first = 'true';
+        else delete li.dataset.first;
+      }
+    }
     // On a phone the bar is three rows and does not scroll: say how many shown goods don't fit.
     // Their marks (Out, Low, Full) are named on the button, so a mark is never out of sight.
     if (phone.matches && bar && !expanded) {
       const bottom = bar.getBoundingClientRect().bottom;
       cut = { hidden: 0, marks: {} };
-      for (const { li } of goodUi.values()) {
+      for (const { li } of cuttable) {
         if (li.dataset.shown !== 'true' || li.getBoundingClientRect().bottom <= bottom) continue;
         cut.hidden++;
         const state = li.dataset.state as BoxState | undefined;

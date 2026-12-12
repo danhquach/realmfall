@@ -25,6 +25,36 @@ export const RESOURCES = [
 
 export type Resource = (typeof RESOURCES)[number];
 
+/** The two lines of the stores bar (docs/design.md §14): the kingdom's goods, and the military's. */
+export const HEADER_LINES = ['kingdom', 'military'] as const;
+export type HeaderLine = (typeof HEADER_LINES)[number];
+
+/**
+ * Which line of the stores bar each good is on (§14): the one table the bar reads. It is a Record over
+ * every good, so a new good in RESOURCES does not compile until it is placed here, and it is on exactly one line.
+ */
+export const GOOD_LINES: Record<Resource, HeaderLine> = {
+  grain: 'kingdom',
+  flour: 'kingdom',
+  bread: 'kingdom',
+  wood: 'kingdom',
+  ore: 'kingdom',
+  stone: 'kingdom',
+  tools: 'kingdom',
+  gold: 'kingdom',
+  hops: 'kingdom',
+  ale: 'kingdom',
+  apples: 'kingdom',
+  horses: 'military',
+  spears: 'military',
+  bows: 'military',
+  crossbows: 'military',
+  halberds: 'military',
+  swords: 'military',
+  shields: 'military',
+  armour: 'military',
+};
+
 /** The goods fletchers and armourers make (§21 Making). */
 export type Arms = (typeof ARMS)[number];
 

@@ -1,13 +1,21 @@
 import { BAND_INFO, moodBand } from './mood.ts';
 import { moodLine, moodReasons } from './moodTerms.ts';
-import { shownArms } from './army.ts';
+import { armoured, shownArms } from './army.ts';
 import { housingCap } from './buildings.ts';
-import { population, rates } from './people.ts';
+import { population, rates, soldiers } from './people.ts';
 import { storeCaps } from './stores.ts';
-import { CORE_GOODS, RESOURCES, type Realm, type Resource } from './model.ts';
+import {
+  CORE_GOODS,
+  GOOD_LINES,
+  RESOURCES,
+  type HeaderLine,
+  type Realm,
+  type Resource,
+} from './model.ts';
 
 /**
- * The stores bar's boxes (docs/design.md §14): one per good, then the realm's people and mood.
+ * The stores bar's boxes (docs/design.md §14): one per good, the realm's people and mood, and the army.
+ * Line 1 holds the kingdom's goods, then people and mood; line 2 the military goods and the army (GOOD_LINES).
  * Every line is padded to a fixed length, so a box is the same width whatever the numbers do.
  */
 
@@ -25,6 +33,8 @@ const CUES: Record<BoxState, string> = { ok: '', full: 'Full', low: 'Low', out: 
 /** One good's box: three padded lines, how it is marked and whether it shows yet. */
 export interface StoreBox {
   good: Resource;
+  /** The line of the bar the good is on (GOOD_LINES). */
+  line: HeaderLine;
   /** The good's name, capitalised. */
   name: string;
   /** "  120/300  ": the amount and the cap, 11 characters. */
@@ -134,6 +144,7 @@ export function storeBoxes(realm: Realm): StoreBox[] {
     const name = capitalise(good);
     return {
       good,
+      line: GOOD_LINES[good],
       name,
       amount: `${compact(amount).padStart(BOX_CHARS.number)}/${compact(cap).padEnd(BOX_CHARS.number)}`,
       rate: `${rate.padStart(BOX_CHARS.rate)} ${cue.padEnd(4)}`,
@@ -158,6 +169,27 @@ export function peopleBox(realm: Realm): RealmBox {
     state,
     label: `People: ${people} housed in room for ${housing}`,
   };
+}
+
+/** The army box (§14, §21): the soldiers standing and how many wear armour. */
+export function armyBox(realm: Realm): RealmBox {
+  const n = soldiers(realm);
+  const armour = armoured(realm);
+  return {
+    name: 'Soldiers',
+    value: compact(n).padStart(BOX_CHARS.number).padEnd(BOX_CHARS.amount),
+    note: `Armour ${compact(armour)}`.padEnd(BOX_CHARS.line),
+    state: 'ok',
+    label: `Soldiers: ${compact(n)} standing, ${compact(armour)} armoured`,
+  };
+}
+
+/**
+ * Whether line 2 of the bar shows (§14): once a military good matters or a soldier stands. Until then
+ * the line is gone, not an empty row.
+ */
+export function militaryLineShown(realm: Realm): boolean {
+  return soldiers(realm) > 0 || storeBoxes(realm).some((b) => b.line === 'military' && b.shown);
 }
 
 /** The mood box: the number, its band word and the two biggest reasons (§7). */
