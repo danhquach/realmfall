@@ -6,6 +6,7 @@ import { mountNewGame } from './ui/newGame.ts';
 import { mountRealmPanels } from './ui/realmPanels.ts';
 import { SAVE_KEY, browserStorage, startAutosave } from './storage/autosave.ts';
 import { startGame } from './storage/game.ts';
+import { loadBoxOrder, saveBoxOrder } from './storage/boxOrder.ts';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app missing');
@@ -24,10 +25,15 @@ const speed = import.meta.env.DEV
 
 const layout = mountLayout(root);
 
-const renderPanels = mountRealmPanels(layout, (change) => {
-  game.act(change);
-  render(game.realm);
-});
+// The stores bar's box order is a setting of its own: a new game leaves it alone (§14).
+const renderPanels = mountRealmPanels(
+  layout,
+  (change) => {
+    game.act(change);
+    render(game.realm);
+  },
+  { initial: loadBoxOrder(), save: (order) => saveBoxOrder(order) },
+);
 const renderChronicle = mountChronicle(layout.chronicle);
 const renderNewGame = mountNewGame(layout, () => {
   game.newGame();

@@ -56,6 +56,8 @@ import {
   type Requester,
 } from '../core/realm.ts';
 import { standing, tabForKey, tabGroups } from './buildingTabs.ts';
+import { mountBoxOrder } from './boxDrag.ts';
+import type { BoxId, BoxOrder } from './boxOrder.ts';
 import { button, el, fullText, keepFocus, panel, setEnabled, setLabel, setText } from './dom.ts';
 import { makeEntry, paintEntry, setIcon, type Entry as EntryParts } from './entry.ts';
 import { eventKey, makeEventCards, paintEventCard } from './eventCards.ts';
@@ -122,7 +124,11 @@ interface BuildRow {
  * and returns the function that refreshes them from a realm. Controls are
  * created once and kept, so keyboard focus survives the per-frame redraw.
  */
-export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => void {
+export function mountRealmPanels(
+  layout: Layout,
+  act: Act,
+  boxOrder: { initial: BoxOrder; save: (order: BoxOrder) => void },
+): (realm: Realm) => void {
   const title = el('h1');
   const subtitle = el('p', 'subtitle');
   // The stores bar (§14): the realm's name and year, then a fixed-width box for its people, its mood
@@ -175,10 +181,8 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   const peopleUi = makeBox('people', 'kingdom');
   const moodUi = makeBox('mood', 'kingdom');
   const armyUi = makeBox('army', 'military');
-  // Every box that can be cut off on a phone, in bar order.
-  const cuttable = [...goodUi.values(), armyUi].sort(
-    (a, b) => Number(a.li.dataset.line === 'military') - Number(b.li.dataset.line === 'military'),
-  );
+  // Every box that can be cut off on a phone (the order of this list does not matter: each is measured).
+  const cuttable = [...goodUi.values(), armyUi];
   const setState = (li: HTMLElement, state: BoxState, label: string) => {
     if (li.dataset.state !== state) li.dataset.state = state;
     if (li.title !== label) li.title = label;
@@ -188,6 +192,35 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   const grid = el('div', 'box-grid');
   grid.append(realmId, lists.kingdom, lists.military);
   layout.status.append(grid);
+  // The player orders the boxes within their line (§14). On a phone People and Mood keep their own cells.
+  const live = el('p', 'visually-hidden');
+  live.setAttribute('role', 'status');
+  live.setAttribute('aria-live', 'polite');
+  layout.status.append(live);
+  const boxLis = new Map<BoxId, HTMLElement>([
+    ...RESOURCES.map((k): [BoxId, HTMLElement] => [k, goodUi.get(k)!.li]),
+    ['people', peopleUi.li],
+    ['mood', moodUi.li],
+    ['army', armyUi.li],
+  ]);
+  // On a phone with the bar closed, whatever lies below the bar's bottom edge is cut off (§14).
+  const clipped = (node: HTMLElement): boolean =>
+    phone.matches &&
+    !expanded &&
+    !!bar &&
+    node.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom;
+  const keepStop = mountBoxOrder({
+    lists,
+    boxes: boxLis,
+    tools: layout.tools,
+    live,
+    initial: boxOrder.initial,
+    save: boxOrder.save,
+    pinned: (id) => phone.matches && (id === 'people' || id === 'mood'),
+    // A box cut off the bottom of the closed phone bar can't be reached (focusing it would scroll the bar).
+    reachable: (id) => boxLis.get(id)!.dataset.shown !== 'false' && !clipped(boxLis.get(id)!),
+    clipped,
+  });
 
   // The tiles (§14): Petitions and Buildings are the lord's decisions; People and the build queue
   // show the village at work, which needs no answer.
@@ -486,12 +519,10 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
       setState(ui.li, box.state, box.label);
     }
     // Line 2 starts a new row of the phone grid: its first shown box is marked, and the CSS puts it in column 1.
-    const first = cuttable.find(
-      ({ li }) => li.dataset.line === 'military' && li.dataset.shown === 'true',
-    );
-    for (const { li } of cuttable) {
-      if (li.dataset.line !== 'military') continue;
-      const isFirst = li === first?.li;
+    const militaryBoxes = [...lists.military.children] as HTMLElement[];
+    const first = militaryBoxes.find((li) => li.dataset.shown === 'true');
+    for (const li of militaryBoxes) {
+      const isFirst = li === first;
       if ((li.dataset.first === 'true') !== isFirst) {
         if (isFirst) li.dataset.first = 'true';
         else delete li.dataset.first;
@@ -510,6 +541,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
       }
     } else if (!phone.matches) cut = { hidden: 0, marks: {} };
     paintMore();
+    keepStop();
 
     jobRows(realm).forEach(({ count }, i) => setText(jobItems[i]!, String(count).padStart(4)));
     setText(toolsText, toolsLine(realm));
