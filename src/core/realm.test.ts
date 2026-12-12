@@ -23,6 +23,7 @@ import {
   unmetNeeds,
   EVENT,
   EVENTS,
+  AWAY_EVENTS,
   GOOD_EVENTS,
   applyEvent,
   grant,
@@ -305,6 +306,7 @@ describe('tick', () => {
         mine: 0,
         blacksmith: 0,
         tavern: 0,
+        well: 0,
         barracks: 0,
         fletcher: 0,
         armory: 0,
@@ -338,6 +340,7 @@ describe('createRealm', () => {
       mine: 0,
       blacksmith: 0,
       tavern: 0,
+      well: 0,
       barracks: 0,
       fletcher: 0,
       armory: 0,
@@ -508,6 +511,7 @@ describe('jobs and places (design §4)', () => {
           mine: 0,
           blacksmith: 0,
           tavern: 0,
+          well: 0,
           barracks: 0,
           fletcher: 0,
           armory: 0,
@@ -815,6 +819,7 @@ describe('growth (design §4)', () => {
         mine: 0,
         blacksmith: 0,
         tavern: 0,
+        well: 0,
         barracks: 0,
         fletcher: 0,
         armory: 0,
@@ -1139,6 +1144,7 @@ describe('starvation (design §4)', () => {
         mine: 0,
         blacksmith: 0,
         tavern: 0,
+        well: 0,
         barracks: 0,
         fletcher: 0,
         armory: 0,
@@ -1855,7 +1861,7 @@ describe('construction queue (design §5)', () => {
 
   it('tops each construction at its maximum', () => {
     expect(CONSTRUCTIONS.map((c) => CONSTRUCTION_INFO[c].max)).toEqual([
-      ...Array(11).fill(Infinity),
+      ...Array(12).fill(Infinity),
       STOREHOUSE_MAX,
       WALL.max,
     ]);
@@ -1936,6 +1942,7 @@ describe('construction queue (design §5)', () => {
         mine: 0,
         blacksmith: 0,
         tavern: 0,
+        well: 0,
         barracks: 0,
         fletcher: 0,
         armory: 0,
@@ -2216,6 +2223,7 @@ describe('people build basic needs (design §6)', () => {
         mine: 0,
         blacksmith: 0,
         tavern: 0,
+        well: 0,
         barracks: 0,
         fletcher: 0,
         armory: 0,
@@ -2512,18 +2520,21 @@ describe('events (design §12)', () => {
     }
   });
 
-  it("picks each of the design's seven events, equally likely", () => {
+  it("picks each of the design's ten events, equally likely", () => {
     // A Mine stands, so a Rich vein can happen, and 5 of 15 housing is free (§12).
     const realm = { ...base(), buildings: { ...base().buildings, mine: 1 } };
     expect(possibleEvents(realm)).toEqual([...EVENTS]);
     expect(EVENTS).toEqual([
       'harvest',
-      'plague',
       'vein',
       'travellers',
       'festival',
       'merchant',
+      'fire',
+      'flood',
       'drought',
+      'plague',
+      'collapse',
     ]);
     const titles = EVENTS.map((_, i) => {
       const lines = randomEvent(realm, roll((i + 0.5) / EVENTS.length)).chronicle.filter(
@@ -2533,17 +2544,29 @@ describe('events (design §12)', () => {
     });
     expect(titles).toEqual([
       'Bountiful harvest',
-      'Plague',
       'Rich vein',
       'Travellers at the gate',
       'Festival',
       'Merchant',
+      'Fire',
+      'Flood',
       'Drought',
+      'Plague',
+      'Mine collapse',
     ]);
   });
 
-  it('only Bountiful harvest and Rich vein happen while away (§11)', () => {
+  it('only the good events and the disasters happen while away (§11)', () => {
     expect([...GOOD_EVENTS]).toEqual(['harvest', 'vein']);
+    expect([...AWAY_EVENTS]).toEqual([
+      'harvest',
+      'vein',
+      'fire',
+      'flood',
+      'drought',
+      'plague',
+      'collapse',
+    ]);
   });
 
   it('no event touches gold or rivals (§12)', () => {

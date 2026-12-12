@@ -2,6 +2,18 @@
 import { chronicle, amount } from './chronicle.ts';
 import { housingCap } from './buildings.ts';
 import {
+  collapse,
+  type Damage,
+  DISASTER,
+  drought,
+  fire,
+  fireToll,
+  FIREABLE,
+  flood,
+  plague,
+} from './disasters.ts';
+import {
+  CARD_IDS,
   type CardId,
   type Cost,
   type OpenCard,
@@ -10,6 +22,7 @@ import {
   YEAR_SECONDS,
 } from './model.ts';
 import { loseOne, population } from './people.ts';
+import { timedOf } from './timed.ts';
 import { shiftMood } from './refusal.ts';
 import { addStore, canAfford, pay } from './stores.ts';
 
@@ -39,6 +52,11 @@ export interface CardOption {
   /** Goods taken when it is chosen; empty for the default. */
   cost: Cost;
   effect: CardEffect;
+  /**
+   * What it does beyond `effect`, read from the realm as it stands (§12 Disasters): buildings destroyed, a
+   * timed effect begun, goods lost by a share. Returns the realm after it and the amounts as text, "-2 Houses".
+   */
+  hook?: (realm: Realm) => Damage;
 }
 
 /** One kind of card (§12): data, so a new card is a new row. */
@@ -51,6 +69,10 @@ export interface CardDef {
   options: readonly [CardOption, CardOption];
   /** The option that happens if the card goes unanswered: index into `options`; it costs nothing. */
   default: 0 | 1;
+  /** True for a disaster (§12): it still happens while away, answered by its default at once. */
+  disaster?: true;
+  /** A preparation that stops the event outright: the sentence for the Chronicle, or null when it is not stopped. */
+  stopped?: (realm: Realm) => string | null;
 }
 
 /** Free housing, for the card that brings people. */
@@ -86,21 +108,6 @@ export const CARDS: Record<CardId, CardDef> = {
     ],
     default: 1,
   },
-  plague: {
-    title: 'Plague',
-    text: 'Sickness spreads through the village.',
-    when: (r) => population(r) >= 7,
-    options: [
-      {
-        label: 'Tend the sick',
-        did: 'tended the sick',
-        cost: { grain: 40 },
-        effect: { people: -1 },
-      },
-      { label: 'Let it run', did: 'let the plague run', cost: {}, effect: { people: -3 } },
-    ],
-    default: 1,
-  },
   festival: {
     title: 'Festival',
     text: 'The people ask for a feast.',
@@ -126,20 +133,126 @@ export const CARDS: Record<CardId, CardDef> = {
     ],
     default: 1,
   },
+  fire: {
+    title: 'Fire',
+    text: 'Fire breaks out in the village.',
+    when: (r) => FIREABLE.some((b) => r.buildings[b] > 0),
+    options: [
+      {
+        label: 'Fight the fire',
+        did: 'fought the fire',
+        cost: { wood: DISASTER.fire.fightWood },
+        effect: {},
+        hook: (r) => fire(r, true),
+      },
+      {
+        label: 'Let it burn',
+        did: 'let it burn',
+        cost: {},
+        effect: {},
+        hook: (r) => fire(r, false),
+      },
+    ],
+    default: 1,
+    disaster: true,
+    stopped: (r) =>
+      fireToll(r) === 0 ? 'a spark flares and the Well puts it out; nothing burns.' : null,
+  },
+  flood: {
+    title: 'Flood',
+    text: 'The river floods the grain stores.',
+    when: (r) => r.stores.grain >= DISASTER.flood.minGrain,
+    options: [
+      {
+        label: 'Raise sandbags',
+        did: 'raised sandbags',
+        cost: { wood: DISASTER.flood.sandbagWood },
+        effect: {},
+        hook: (r) => flood(r, true),
+      },
+      {
+        label: 'Let the water rise',
+        did: 'let the water rise',
+        cost: {},
+        effect: {},
+        hook: (r) => flood(r, false),
+      },
+    ],
+    default: 1,
+    disaster: true,
+  },
   drought: {
     title: 'Drought',
     text: 'The fields are drying out.',
-    when: (r) => r.buildings.wheatFarm >= 1,
+    when: (r) => r.buildings.wheatFarm >= 1 && !timedOf(r, 'drought'),
     options: [
-      { label: 'Dig channels', did: 'dug channels', cost: { wood: 30 }, effect: {} },
+      {
+        label: 'Dig channels',
+        did: 'dug channels',
+        cost: { wood: DISASTER.drought.channelWood },
+        effect: {},
+        hook: (r) => drought(r, true),
+      },
       {
         label: 'Wait for rain',
         did: 'waited for rain',
         cost: {},
-        effect: { stores: { grain: -40 } },
+        effect: {},
+        hook: (r) => drought(r, false),
       },
     ],
     default: 1,
+    disaster: true,
+  },
+  plague: {
+    title: 'Plague',
+    text: 'Sickness spreads through the village.',
+    // TODO(#163 RF-431 Chapel): a Chapel (or a healer) prepares against a plague like a Well does (design §12 Plague): halve the sick in plague().
+    when: (r) => population(r) >= DISASTER.plague.minPeople && !timedOf(r, 'plague'),
+    options: [
+      {
+        label: 'Tend the sick',
+        did: 'tended the sick',
+        cost: { grain: DISASTER.plague.tendGrain },
+        effect: {},
+        hook: (r) => plague(r, true),
+      },
+      {
+        label: 'Let it run',
+        did: 'let the plague run',
+        cost: {},
+        effect: {},
+        hook: (r) => plague(r, false),
+      },
+    ],
+    default: 1,
+    disaster: true,
+  },
+  collapse: {
+    title: 'Mine collapse',
+    text: 'A mine shaft is giving way.',
+    when: (r) => r.buildings.mine >= 1,
+    options: [
+      {
+        label: 'Shore it up',
+        did: 'shored the shaft up',
+        cost: { wood: DISASTER.collapse.shoreWood },
+        effect: { stores: { ore: -DISASTER.collapse.shoreOre } },
+      },
+      {
+        label: 'Abandon the shaft',
+        did: 'abandoned the shaft',
+        cost: {},
+        effect: { people: -1 },
+        hook: (r) => collapse(r),
+      },
+    ],
+    default: 1,
+    disaster: true,
+    stopped: (r) =>
+      r.buildings.blacksmith > 0
+        ? "the Blacksmith's iron props hold the roof; no one is hurt."
+        : null,
   },
 };
 
@@ -153,11 +266,13 @@ export function cardAvailable(realm: Realm, id: CardId): boolean {
   return realm.cards.length < CARD.maxOpen && !cardOpen(realm, id) && CARDS[id].when(realm);
 }
 
-/** Opens card `id` if it can open, writing it to the Chronicle (§12); otherwise returns the realm unchanged. */
+/** Opens card `id` if it can open, writing it to the Chronicle (§12); otherwise returns the realm unchanged. A disaster a preparation stops outright is written and not opened (§12). */
 export function openCard(realm: Realm, id: CardId): Realm {
   if (!cardAvailable(realm, id)) return realm;
-  const card: OpenCard = { id, left: CARD.years * YEAR_SECONDS };
   const def = CARDS[id];
+  const stopped = def.stopped?.(realm);
+  if (stopped) return chronicle(realm, 'events', `${def.title}: ${stopped}`);
+  const card: OpenCard = { id, left: CARD.years * YEAR_SECONDS };
   return chronicle(
     { ...realm, cards: [...realm.cards, card] },
     'events',
@@ -165,20 +280,34 @@ export function openCard(realm: Realm, id: CardId): Realm {
   );
 }
 
-/** "-30 grain, +3 people" or "mood -3": what an option costs and does, or "no effect". */
-export function optionText(option: CardOption): string {
+/** The disasters, in table order (§12). */
+export const DISASTER_IDS: readonly CardId[] = CARD_IDS.filter((id) => CARDS[id].disaster);
+
+/** Whether disaster `id` can happen while away (§11): its condition holds and it isn't open; no free card is needed, since it is answered at once. */
+export function disasterPossible(realm: Realm, id: CardId): boolean {
+  return !!CARDS[id].disaster && !cardOpen(realm, id) && CARDS[id].when(realm);
+}
+
+/** The parts of what an option costs and does, apart from its hook: "-30 grain", "+3 people", "mood -3". */
+function parts(option: CardOption): string[] {
   const sign = (n: number) => `${n > 0 ? '+' : '-'}${amount(Math.abs(n))}`;
-  const parts: string[] = [];
+  const out: string[] = [];
   for (const k of RESOURCES) {
     const n = (option.effect.stores?.[k] ?? 0) - (option.cost[k] ?? 0);
-    if (n !== 0) parts.push(`${sign(n)} ${k}`);
+    if (n !== 0) out.push(`${sign(n)} ${k}`);
   }
   if (option.effect.people) {
     const n = Math.abs(option.effect.people);
-    parts.push(`${sign(option.effect.people)} ${n === 1 ? 'person' : 'people'}`);
+    out.push(`${sign(option.effect.people)} ${n === 1 ? 'person' : 'people'}`);
   }
-  if (option.effect.mood) parts.push(`mood ${sign(option.effect.mood)}`);
-  return parts.length > 0 ? parts.join(', ') : 'no effect';
+  if (option.effect.mood) out.push(`mood ${sign(option.effect.mood)}`);
+  return out;
+}
+
+/** "-30 grain, +3 people" or "mood -3": what an option costs and does, or "no effect". With `realm`, a hook's damage as it would be now is added (§12). */
+export function optionText(option: CardOption, realm?: Realm): string {
+  const all = [...parts(option), ...(realm && option.hook ? [option.hook(realm).text] : [])];
+  return all.length > 0 ? all.join(', ') : 'no effect';
 }
 
 /** Why option `i` of open card `id` can't be chosen, or null when it can (§12, §14). */
@@ -193,7 +322,7 @@ export function optionBlock(realm: Realm, id: CardId, i: 0 | 1): string | null {
   return null;
 }
 
-/** Applies `option`'s effect to the realm (its cost is already paid). */
+/** Applies `option`'s effect to the realm (its cost is already paid). People never fall below 1: a disaster can't end the realm (§4, §12). */
 function applyEffect(realm: Realm, effect: CardEffect): Realm {
   let next = realm;
   const stores = { ...next.stores };
@@ -206,18 +335,25 @@ function applyEffect(realm: Realm, effect: CardEffect): Realm {
   const people = effect.people ?? 0;
   // Arrivals take places at the next re-sort (§4).
   if (people > 0) next = { ...next, idle: next.idle + people };
-  for (let n = 0; n < -people; n++) next = loseOne(next);
+  for (let n = 0; n < -people && population(next) > 1; n++) next = loseOne(next);
   return effect.mood ? shiftMood(next, effect.mood).realm : next;
 }
 
-/** Closes card `id` and does option `i`, writing the Chronicle line; `why` is added before the option's name. */
-function close(realm: Realm, id: CardId, i: 0 | 1, why: string): Realm {
+/**
+ * Closes card `id` and does option `i`, writing the Chronicle line; `why` is added before the option's name and
+ * `intro` (the card's text, for a disaster that never opened) before `why`. The hook acts first, on the realm as it
+ * stands, so the line says what it did.
+ */
+function close(realm: Realm, id: CardId, i: 0 | 1, why: string, intro = ''): Realm {
   const def = CARDS[id];
   const option = def.options[i];
+  const open = { ...realm, cards: realm.cards.filter((c) => c.id !== id) };
+  const hooked = option.hook ? option.hook(open) : { realm: open, text: '' };
+  const said = [...parts(option), ...(hooked.text ? [hooked.text] : [])];
   const noted = chronicle(
-    { ...realm, cards: realm.cards.filter((c) => c.id !== id) },
+    hooked.realm,
     'events',
-    `${def.title}: ${why}${option.did} (${optionText(option)}).`,
+    `${def.title}: ${intro}${why}${option.did} (${said.length > 0 ? said.join(', ') : 'no effect'}).`,
   );
   return applyEffect(noted, option.effect);
 }
@@ -235,6 +371,30 @@ export function answerCard(realm: Realm, id: CardId, i: 0 | 1): Realm {
 }
 
 /**
+ * Open card `id` takes its default at once, at no cost (§12). The Chronicle line says no one answered: after the
+ * full wait, or, when `away`, because the player was away (§11).
+ */
+export function answerByDefault(realm: Realm, id: CardId, away = false): Realm {
+  if (!cardOpen(realm, id)) return realm;
+  const why = away
+    ? 'away, so the default stands: '
+    : `no answer in ${CARD.years} years, so the default stands: `;
+  return close(realm, id, CARDS[id].default, why);
+}
+
+/**
+ * A disaster that happens while away (§11, §12): no card opens, its default happens at once, and the Chronicle
+ * has one line for it. A preparation that stops it outright is written instead. Unchanged when it can't happen.
+ */
+export function awayDisaster(realm: Realm, id: CardId): Realm {
+  if (!disasterPossible(realm, id)) return realm;
+  const def = CARDS[id];
+  const stopped = def.stopped?.(realm);
+  if (stopped) return chronicle(realm, 'events', `${def.title}: ${stopped}`);
+  return close(realm, id, def.default, 'Away, so the default stands: ', `${def.text} `);
+}
+
+/**
  * Live play for `dt` seconds (§12): each open card's clock runs down, and a card that reaches 0 takes its
  * default, at no cost. While `away` nothing runs (§11), so away time never answers a card.
  */
@@ -244,14 +404,7 @@ export function cardsStep(realm: Realm, dt: number, away: boolean): Realm {
     ...realm,
     cards: realm.cards.map((c) => ({ ...c, left: c.left - dt })),
   };
-  for (const c of next.cards.filter((x) => x.left <= 0)) {
-    next = close(
-      next,
-      c.id,
-      CARDS[c.id].default,
-      `no answer in ${CARD.years} years, so the default stands: `,
-    );
-  }
+  for (const c of next.cards.filter((x) => x.left <= 0)) next = answerByDefault(next, c.id);
   return next;
 }
 
@@ -282,7 +435,7 @@ export function cardViews(realm: Realm): CardView[] {
     const def = CARDS[id];
     const view = (i: 0 | 1): OptionView => ({
       label: def.options[i].label,
-      effect: optionText(def.options[i]),
+      effect: optionText(def.options[i], realm),
       block: optionBlock(realm, id, i),
       isDefault: def.default === i,
     });

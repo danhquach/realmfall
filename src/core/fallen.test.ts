@@ -37,6 +37,7 @@ function empty(seed = 1): Realm {
     mine: 0,
     blacksmith: 0,
     tavern: 0,
+    well: 0,
     barracks: 0,
     fletcher: 0,
     armory: 0,
@@ -265,26 +266,37 @@ describe('hunger while away (design §4, §11)', () => {
     expect(isFallen(realm)).toBe(false);
   });
 
-  it('the full 8 hours away: still standing, no one lost', () => {
-    // The hourly Bountiful harvests (§11) feed some growth; no one ever leaves. One replay of the
-    // whole cap, step by step, noting any step that loses someone. catchUp() of a hungry realm is
-    // covered by the "offline" test above, and catchUp() reaching the cap in loop.test.ts.
+  it('the full 8 hours away: still standing, no one lost to hunger', () => {
+    // The hourly events (§11) feed some growth, and a disaster can take a person (§12), but never the
+    // last. One replay of the whole cap, step by step, noting any step that ends the realm.
+    // catchUp() of a hungry realm is covered by the "offline" test above, and catchUp() reaching the cap
+    // in loop.test.ts.
     const start = hungry();
     const since = { since: start.time };
     let r = start;
-    let people = population(r);
-    // The first step that lost someone, if any, so a failure says where.
-    let firstDrop = -1;
+    // The first step that left no one, if any, so a failure says where.
+    let firstFall = -1;
     for (let i = 0; i < MAX_CATCHUP / STEP; i++) {
       r = tick(r, STEP, since);
-      const now = population(r);
-      if (now < people && firstDrop < 0) firstDrop = i;
-      people = now;
+      if (isFallen(r) && firstFall < 0) firstFall = i;
     }
-    expect(firstDrop).toBe(-1);
+    expect(firstFall).toBe(-1);
     expect(isFallen(r)).toBe(false);
     expect(r.time).toBe(start.time + MAX_CATCHUP);
+    expect(r.hunger).toBe(start.hunger);
   });
+
+  it.each([1, 2, 3, 4, 5])(
+    'balance run: 8 hours away on seed %i never ends fallen, disasters included (§12)',
+    (seed) => {
+      const start = { ...hungry(), seed };
+      const away = catchUp(start, MAX_CATCHUP);
+      expect(isFallen(away)).toBe(false);
+      expect(population(away)).toBeGreaterThanOrEqual(1);
+      // Disasters did happen: the run is not an empty one.
+      expect(away.chronicle.some((c) => /so the default stands/.test(c.text))).toBe(true);
+    },
+  );
 
   it('holds hunger where it was: no backlog lands on return', () => {
     // Under an hour, so no Bountiful harvest feeds them (§11).

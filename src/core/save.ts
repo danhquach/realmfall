@@ -20,6 +20,9 @@ import {
   RIVAL_NAME,
   STANCES,
   STYLES,
+  TIMED_KINDS,
+  type TimedEffect,
+  DISASTER,
   MOOD,
   PETITION,
   PETITIONABLE,
@@ -45,7 +48,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -232,6 +235,35 @@ function cards(v: unknown): OpenCard[] {
   return list;
 }
 
+/** The longest a disaster's effect runs, in seconds, by kind (§12): a drought a year, a plague its untended years. */
+const TIMED_MAX = {
+  drought: DISASTER.drought.seconds,
+  plague: DISASTER.plague.years * YEAR_SECONDS,
+} as const;
+
+/** A disaster still running (§12): a kind from the list, time left up to its full length, and its amount (a percent for a drought, people for a plague). */
+function timedEffect(v: unknown): TimedEffect {
+  const o = obj(v);
+  const kind = oneOf(own(o, 'kind'), TIMED_KINDS);
+  return {
+    kind,
+    // An effect whose time reached 0 has ended and is not saved.
+    left: num(own(o, 'left'), Number.MIN_VALUE, TIMED_MAX[kind]),
+    amount: int(
+      own(o, 'amount'),
+      1,
+      kind === 'drought' ? DISASTER.drought.percent : SAVE_LIMITS.count,
+    ),
+  };
+}
+
+/** The running disasters (§12): at most one of each kind. */
+function timed(v: unknown): TimedEffect[] {
+  const list = arr(v, TIMED_KINDS.length).map(timedEffect);
+  if (new Set(list.map((t) => t.kind)).size !== list.length) fail();
+  return list;
+}
+
 /** A recruit in training (§21): a unit type from the list and its time left, no more than a full training. */
 function recruit(v: unknown): Recruit {
   const o = obj(v);
@@ -400,6 +432,7 @@ function realm(v: unknown): Realm {
     foodBefore: num(own(o, 'foodBefore'), 0, 2 * SAVE_LIMITS.amount),
     petitions,
     cards: cards(own(o, 'cards')),
+    timed: timed(own(o, 'timed')),
     // A refusal's cool-off ends at most 5 years from now (§8).
     refusedUntil: record(own(o, 'refusedUntil'), CONSTRUCTIONS, (x) =>
       num(x, 0, time + PETITION.coolOff),

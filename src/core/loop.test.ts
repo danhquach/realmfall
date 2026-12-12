@@ -4,6 +4,7 @@ import {
   CHRONICLE_MAX,
   QUEUE_MAX,
   RESOURCES,
+  awayFrom,
   awaySummary,
   createRealm,
   order,
@@ -74,10 +75,15 @@ describe('advance', () => {
   });
 
   it('caps a single catch-up and drops the surplus', () => {
-    // Every petition refused for good, so no waiting petition sours the mood and the realm lasts all day.
+    // Every petition refused for good, so no waiting petition sours the mood; replayed as time away, so no
+    // one leaves and the realm lasts all day (§11).
     const first = createRealm(1);
     const refused = { ...first.refusedUntil, mill: Infinity, mine: Infinity, storehouse: Infinity };
-    const { realm, pending } = advance({ ...first, refusedUntil: refused }, MAX_CATCHUP * 3);
+    const { realm, pending } = advance(
+      { ...first, refusedUntil: refused },
+      MAX_CATCHUP * 3,
+      awayFrom(first),
+    );
     expect(realm.time).toBe(MAX_CATCHUP);
     expect(pending).toBe(0);
   });
@@ -149,6 +155,7 @@ function busy(seed: number): Realm {
     mine: 0,
     blacksmith: 0,
     tavern: 0,
+    well: 0,
     barracks: 0,
     fletcher: 0,
     armory: 0,
@@ -295,27 +302,35 @@ function added(before: Realm, after: Realm): ChronicleEntry[] {
 }
 
 describe('time away (§11)', () => {
-  it('8 h away: no event card opens; at most 8 good events', () => {
+  it('8 h away: no event card opens but the disasters; at most 8 events', () => {
     const start = busy(5);
-    const card = /^(Plague|Festival|Travellers at the gate|Merchant|Drought)/;
+    const card =
+      /^(Plague|Festival|Travellers at the gate|Merchant|Drought|Fire|Flood|Mine collapse)/;
+    const choice = /^(Festival|Travellers at the gate|Merchant)/;
     // Live play over the same hour would roll the cards too.
     const hour = added(start, live(start, 3600));
     expect(hour.some((c) => card.test(c.text))).toBe(true);
 
     const away = catchUp(start, MAX_CATCHUP);
     const lines = added(start, away);
-    expect(lines.filter((c) => card.test(c.text))).toEqual([]);
+    expect(lines.filter((c) => choice.test(c.text))).toEqual([]);
     expect(away.cards).toEqual(start.cards);
-    const events = lines.filter((c) => c.kind === 'events');
+    // A disaster's effect ending is its own line (§12); the 8 slots are the other lines.
+    const events = lines.filter((c) => c.kind === 'events' && !/^The \w+ ends/.test(c.text));
     expect(events).toHaveLength(8);
-    for (const e of events) expect(e.text).toMatch(/^(Bountiful harvest|Rich vein): /);
+    for (const e of events)
+      expect(e.text).toMatch(
+        /^(Bountiful harvest|Rich vein): |so the default stands|puts it out|hold the roof/,
+      );
     expect(away.chronicle.at(-1)!.text).toMatch(/; 8 events\.$/);
   });
 
-  it('has no good event in under an hour away, then one per hour', () => {
+  it('has no event in under an hour away, then one per hour', () => {
     const start = busy(6);
     const events = (seconds: number) =>
-      added(start, catchUp(start, seconds)).filter((c) => c.kind === 'events').length;
+      added(start, catchUp(start, seconds)).filter(
+        (c) => c.kind === 'events' && !/^The \w+ ends/.test(c.text),
+      ).length;
     expect(events(3599)).toBe(0);
     expect(events(3600)).toBe(1);
     expect(events(2 * 3600 - 1)).toBe(1);
@@ -369,7 +384,9 @@ describe('play', () => {
     const { realm, pending } = play(start, 0.1, 3600);
     expect(pending).toBeCloseTo(0.1);
     expect(realm).toEqual(catchUp(start, 3600));
-    expect(added(start, realm).filter((c) => c.text.startsWith('Plague'))).toEqual([]);
+    expect(
+      added(start, realm).filter((c) => /^(Festival|Travellers|Merchant)/.test(c.text)),
+    ).toEqual([]);
     expect(realm.chronicle.at(-1)!.kind).toBe('away');
     // At a dev speed the minute is still real time, and the replay is scaled.
     expect(play(start, 0, 60, 20).realm).toEqual(catchUp(start, 1200));
