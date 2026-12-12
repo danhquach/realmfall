@@ -1,8 +1,8 @@
 /** Mood's target, its reasons and how it moves each step (docs/design.md §7). */
 import { housingCap } from './buildings.ts';
 import { chronicle } from './chronicle.ts';
-import { demandTerms } from './factions.ts';
-import { type Realm } from './model.ts';
+import { demandReason, demandTerms } from './factions.ts';
+import { FACTIONS, type Realm } from './model.ts';
 import { BAND_INFO, bandLine, MOOD, moodBand } from './mood.ts';
 import {
   aleShare,
@@ -15,7 +15,7 @@ import {
   shortfall,
   tavernShare,
 } from './people.ts';
-import { petitionTerms } from './petitions.ts';
+import { PETITIONABLE, petitionReason, petitionTerms } from './petitions.ts';
 
 /** The target's base and term weights (§7). */
 export const MOOD_TERMS = {
@@ -43,6 +43,27 @@ export const MOOD_TERMS = {
   /** The realm-size term's floor, as a positive number. */
   sizeMax: 30,
 } as const;
+
+/** The reasons of the fixed terms, as the stores bar shows them (§7). */
+const REASONS = {
+  bread: 'eating bread',
+  variety: 'variety',
+  hunger: 'hungry',
+  crowded: 'crowded',
+  size: 'a large realm',
+  taverns: 'Taverns',
+  ale: 'ale',
+  chapels: 'Chapels',
+} as const;
+
+/** Every reason a term can give: the fixed ones, a petition for each petitionable building and each faction's demand. */
+export function allMoodReasons(): string[] {
+  return [
+    ...Object.values(REASONS),
+    ...PETITIONABLE.map(petitionReason),
+    ...FACTIONS.map(demandReason),
+  ];
+}
 
 /** One term of the mood target that is not 0 now, with the reason the stores bar shows for it. */
 export interface MoodTerm {
@@ -73,14 +94,14 @@ export function moodTerms(realm: Realm): MoodTerm[] {
     Math.floor(Math.max(0, people - MOOD_TERMS.sizeFree) / MOOD_TERMS.sizePer),
   );
   const terms: MoodTerm[] = [
-    { reason: 'eating bread', value: MOOD_TERMS.bread * breadShare },
-    { reason: 'variety', value: MOOD_TERMS.variety * Math.max(0, kinds - 1) },
-    { reason: 'hungry', value: -MOOD_TERMS.hunger * shortfall(realm) },
-    { reason: 'crowded', value: people >= housingCap(realm) ? -MOOD_TERMS.crowded : 0 },
-    { reason: 'a large realm', value: -size },
-    { reason: 'Taverns', value: MOOD_TERMS.taverns * tavernShare(realm) },
-    { reason: 'ale', value: MOOD_TERMS.ale * aleShare(realm) },
-    { reason: 'Chapels', value: MOOD_TERMS.chapels * chapelShare(realm) },
+    { reason: REASONS.bread, value: MOOD_TERMS.bread * breadShare },
+    { reason: REASONS.variety, value: MOOD_TERMS.variety * Math.max(0, kinds - 1) },
+    { reason: REASONS.hunger, value: -MOOD_TERMS.hunger * shortfall(realm) },
+    { reason: REASONS.crowded, value: people >= housingCap(realm) ? -MOOD_TERMS.crowded : 0 },
+    { reason: REASONS.size, value: -size },
+    { reason: REASONS.taverns, value: MOOD_TERMS.taverns * tavernShare(realm) },
+    { reason: REASONS.ale, value: MOOD_TERMS.ale * aleShare(realm) },
+    { reason: REASONS.chapels, value: MOOD_TERMS.chapels * chapelShare(realm) },
     ...petitionTerms(realm),
     ...demandTerms(realm),
   ];

@@ -64,14 +64,17 @@ body {
    Every box is the same fixed width and its lines are padded text, so changing numbers never shift a
    neighbour. Gold and the weapon goods are only invisible until they matter, so the bar keeps its height. */
 .box-grid {
-  --box-w: calc(12ch + 18px);
+  /* A box's padding and border beyond its 12ch of text, and so a slot's width. */
+  --box-x: 18px;
+  --box-w: calc(12ch + var(--box-x));
   --gap: 4px;
+  --lh: 1.25;
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
   gap: var(--gap);
   font-size: 13px;
-  line-height: 1.25;
+  line-height: var(--lh);
 }
 .boxes {
   display: contents;
@@ -127,8 +130,20 @@ body {
   border: 1px solid var(--line);
   white-space: pre;
 }
+/* The mood box (§14) is three boxes wide: its number beside its name, then its band and reasons on two
+   lines, always in full (never cut). Its three lines are as tall as any other box, so the bar keeps its height. */
 .box.mood {
-  width: calc(2 * var(--box-w) + 4px - 18px);
+  width: calc(3 * var(--box-w) + 2 * var(--gap) - var(--box-x));
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-content: start;
+}
+.box.mood .box-note {
+  grid-column: 1 / -1;
+  white-space: normal;
+  overflow: visible;
+  height: calc(2em * var(--lh));
 }
 .box-name {
   font-weight: bold;
@@ -172,8 +187,10 @@ body {
 @media (min-width: 700px) and (max-width: 1139px) {
   .box-grid {
     --gap: 3px;
+    --lh: 1.15;
+    --box-x: 14px;
     font-size: 11px;
-    line-height: 1.15;
+    line-height: var(--lh);
   }
   .box {
     padding: 2px 6px;
@@ -186,18 +203,35 @@ body {
     padding-bottom: 4px;
   }
 }
+/* The narrowest medium windows (700 to 719 px) trim 4 px of padding from every box, so the bar still fits six
+   to a row and keeps its three rows with the mood box three boxes wide. */
+@media (min-width: 700px) and (max-width: 719px) {
+  .box-grid {
+    --box-x: 10px;
+  }
+  .box {
+    padding: 2px 4px;
+  }
+  .box:not([data-state='ok']) {
+    padding: 0 2px;
+  }
+}
 /* A phone (§14): the bar is a three-column grid of smaller boxes, three rows tall and nothing more
    (a quarter of a 568 px screen at most). Goods not shown yet take no room; marked goods come first;
    the "+N more" cue in the name cell counts any that don't fit. There is no scroller inside the bar. */
 @media (max-width: 699px) {
   .app > .status {
     --box-w: 94px;
+    /* The column gap, and a box's padding and border (two sides each), which the mood box's width adds up. */
+    --col-gap: 3px;
+    --box-px: 5px;
+    --box-pad: calc(2 * var(--box-px) + 2px);
     display: grid;
     grid-template-columns: repeat(3, var(--box-w));
     grid-auto-rows: 34px;
     justify-content: space-between;
     align-content: start;
-    gap: 1px 3px;
+    gap: 1px var(--col-gap);
     /* Three rows and their gaps; the fourth row starts just past the bottom edge, so none of it shows. */
     height: 108px;
     overflow: hidden;
@@ -269,15 +303,15 @@ body {
     align-self: center;
   }
   .box {
-    width: calc(var(--box-w) - 18px);
+    width: calc(var(--box-w) - var(--box-x));
     height: 30px;
     font-size: 10px;
     line-height: 10px;
-    padding: 1px 5px;
+    padding: 1px var(--box-px);
     border-width: 1px;
   }
   .box:not([data-state='ok']) {
-    padding: 0 4px;
+    padding: 0 calc(var(--box-px) - 1px);
     border-width: 2px;
   }
   .box[data-shown='false'] {
@@ -287,23 +321,13 @@ body {
     grid-column: 2;
     grid-row: 1;
   }
-  /* The mood box takes two columns: its number beside its name, then its band and reasons on two lines. */
+  /* The mood box takes the whole of row 2: its number beside its name, then its band and reasons on two lines. */
   .box.mood {
-    grid-column: 1 / span 2;
+    grid-column: 1 / -1;
     grid-row: 2;
-    width: calc(2 * var(--box-w) + 3px - 18px);
-    display: grid;
-    grid-template-columns: auto 1fr;
-    column-gap: 8px;
-    align-content: start;
+    width: calc(3 * var(--box-w) + 2 * var(--col-gap) - var(--box-pad));
   }
   .box.mood .box-note {
-    grid-column: 1 / -1;
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
     height: 20px;
   }
 }

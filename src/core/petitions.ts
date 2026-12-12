@@ -256,10 +256,15 @@ export function petitionsEverySecond(realm: Realm, away = false): Realm {
     : openPetitions(factionsEverySecond(moveBackers(trackMood(counted))));
 }
 
+/** The mood reason a waiting petition for `c` gives (§7): "<Building> petition waiting". */
+export function petitionReason(c: Construction): string {
+  return `${CONSTRUCTION_INFO[c].name} petition waiting`;
+}
+
 /** Mood's target is lowered by 20 × backer share for each open petition (§7), reason "<Building> petition waiting". */
 export function petitionTerms(realm: Realm): { reason: string; value: number }[] {
   return realm.petitions.map((p) => ({
-    reason: `${CONSTRUCTION_INFO[p.building].name} petition waiting`,
+    reason: petitionReason(p.building),
     value: -PETITION.waitingDrop * backerShare(realm, p.backers),
   }));
 }

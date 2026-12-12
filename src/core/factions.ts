@@ -95,10 +95,15 @@ export function strikeFactor(realm: Realm): number {
   return out;
 }
 
+/** The mood reason a faction's demand gives (§7): "Farmers demand more". */
+export function demandReason(f: Faction): string {
+  return FACTION_INFO[f].name + ' demand more';
+}
+
 /** The mood target's terms for demands (§7, §8): each faction asking for more lowers it by 1 per level (DEMAND.moodPerLevel). */
 export function demandTerms(realm: Realm): { reason: string; value: number }[] {
   return FACTIONS.map((f) => ({
-    reason: FACTION_INFO[f].name + ' demand more',
+    reason: demandReason(f),
     value: -DEMAND.moodPerLevel * realm.factions[f].demand,
   }));
 }

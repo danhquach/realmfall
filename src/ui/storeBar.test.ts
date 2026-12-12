@@ -21,6 +21,41 @@ describe('the stores bar boxes (§14)', () => {
     });
   });
 
+  describe('the mood box shows its whole line (§14)', () => {
+    it('is three boxes wide with a note that wraps, is never cut and has two lines of room', () => {
+      expect(css).toMatch(/\.box\.mood \{\s*width: calc\(3 \* var\(--box-w\)/);
+      const note = /\.box\.mood \.box-note \{[^}]*\}/.exec(css)?.[0] ?? '';
+      expect(note).toMatch(/white-space: normal;/);
+      expect(note).toMatch(/overflow: visible;/);
+      expect(note).toMatch(/height: calc\(2em \* var\(--lh\)\);/);
+    });
+    it('does not clamp or ellipsize the mood note on a phone', () => {
+      const phone = css.slice(css.indexOf('@media (max-width: 699px)'));
+      const note = /\.box\.mood \.box-note \{[^}]*\}/.exec(phone)?.[0] ?? '';
+      expect(note).not.toMatch(/line-clamp|ellipsis/);
+      expect(note).toMatch(/height: 20px;/);
+    });
+  });
+
+  describe('the 700 to 719 px trim', () => {
+    const block =
+      /@media \(min-width: 700px\) and \(max-width: 719px\) \{([\s\S]*?)\n\}\n/.exec(css)?.[1] ??
+      '';
+    const px = (re: RegExp): number[] => {
+      const m = re.exec(block);
+      if (!m) throw new Error(`no match for ${String(re)}`);
+      return m.slice(1).map(Number);
+    };
+    it('keeps --box-x equal to the padding and border of an unmarked and of a marked box', () => {
+      const [boxX] = px(/--box-x: (\d+)px;/);
+      // An unmarked box has a 1px border (the base rule); a marked one a 3px border and less padding.
+      const [pad] = px(/\.box \{\s*padding: \d+px (\d+)px;/);
+      const [markedPad] = px(/\.box:not\(\[data-state='ok'\]\) \{\s*padding: \d+(?:px)? (\d+)px;/);
+      expect(2 * pad! + 2 * 1).toBe(boxX);
+      expect(2 * markedPad! + 2 * 3).toBe(boxX);
+    });
+  });
+
   describe('contrast (WCAG 2.1 AA)', () => {
     const root = css.indexOf(':root');
     const darkAt = css.indexOf('@media (prefers-color-scheme: dark)');

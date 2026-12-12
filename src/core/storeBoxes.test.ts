@@ -14,12 +14,19 @@ import {
   militaryLineShown,
   createRealm,
   moodBox,
+  moodTerms,
+  MOOD_NOTE,
+  PETITIONABLE,
   moreCue,
   peopleBox,
   rateText,
   storeBoxes,
   storehouseLevel,
   type Realm,
+  allMoodReasons,
+  BAND_INFO,
+  MOOD_BANDS,
+  wrappedLines,
 } from './realm.ts';
 import { POLICIES, decide } from './sim.ts';
 
@@ -282,6 +289,64 @@ describe('the realm boxes', () => {
     expect(box.value).toBe(' 46/100');
     expect(box.note.startsWith('Unhappy')).toBe(true);
     expect(box.label).toMatch(/^Mood 46, Unhappy/);
+  });
+});
+
+describe('the mood line is shown in full (§14)', () => {
+  const reasons = [...allMoodReasons()].sort((a, b) => b.length - a.length);
+  const [first, second] = reasons;
+
+  it('finds its reasons in the core: the fixed ones, a petition per building and a demand per faction', () => {
+    expect(reasons).toContain('crowded');
+    expect(reasons.some((r) => r.endsWith(' petition waiting'))).toBe(true);
+    expect(reasons.some((r) => r.endsWith(' demand more'))).toBe(true);
+    expect(new Set(reasons).size).toBe(reasons.length);
+  });
+
+  it('fits the longest line of every band with the two longest reasons on the lines the box has', () => {
+    for (const band of MOOD_BANDS) {
+      const line = `${BAND_INFO[band].name}: ${first}, ${second}`;
+      expect(wrappedLines(line, MOOD_NOTE.chars), line).toBeLessThanOrEqual(MOOD_NOTE.lines);
+    }
+  });
+
+  it('fits every band with every pair of reasons', () => {
+    for (const band of MOOD_BANDS)
+      for (const a of reasons)
+        for (const b of reasons)
+          if (a !== b)
+            expect(
+              wrappedLines(`${BAND_INFO[band].name}: ${a}, ${b}`, MOOD_NOTE.chars),
+            ).toBeLessThanOrEqual(MOOD_NOTE.lines);
+  });
+
+  it('lists every reason a realm can give, so no inline reason escapes the fit tests', () => {
+    const base = createRealm(1);
+    const realm: Realm = {
+      ...base,
+      petitions: PETITIONABLE.map((building) => ({ building, backers: 1, timer: 0, waited: 0 })),
+      factions: {
+        farmers: { ...base.factions.farmers, demand: 3 },
+        craftsmen: { ...base.factions.craftsmen, demand: 3 },
+        faithful: { ...base.factions.faithful, demand: 3 },
+      },
+    };
+    const terms = moodTerms(realm);
+    const known = new Set(allMoodReasons());
+    expect(terms.length).toBeGreaterThan(PETITIONABLE.length);
+    for (const term of terms) expect(known.has(term.reason), term.reason).toBe(true);
+    // The realms of a long run too: every reason ever shown is a known one.
+    play(20, 'grant-all', (r) => {
+      for (const term of moodTerms(r)) expect(known.has(term.reason), term.reason).toBe(true);
+    });
+  });
+
+  it('counts wrapped lines at spaces, splitting a word longer than a line', () => {
+    expect(wrappedLines('', 10)).toBe(1);
+    expect(wrappedLines('aaaa bbbb', 9)).toBe(1);
+    expect(wrappedLines('aaaa bbbb', 8)).toBe(2);
+    expect(wrappedLines('abcdefghijklmnop', 5)).toBe(4);
+    expect(wrappedLines('ab abcdefghij', 5)).toBe(3);
   });
 });
 

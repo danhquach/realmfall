@@ -25,6 +25,33 @@ export const LOW_SECONDS = 30;
 /** Characters on the amount line ("  120/300  "), the rate and the cue on the third line. */
 export const BOX_CHARS = { number: 5, amount: 11, rate: 7, line: 12 } as const;
 
+/**
+ * The mood box's last line (§14): its band and reasons, shown in full on `lines` lines of at least `chars`
+ * characters each, never cut. The box is three boxes wide (12 characters of text each, 36 in all, plus its
+ * padding), so 36 is what the CSS guarantees at every width; the tests wrap every line at 36.
+ */
+export const MOOD_NOTE = { lines: 2, chars: 36 } as const;
+
+/** How many lines `text` takes when it wraps at spaces into lines of at most `chars` characters (a longer word takes a line of its own, split). */
+export function wrappedLines(text: string, chars: number): number {
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(' ')) {
+    let w = word.length;
+    if (used > 0 && used + 1 + w <= chars) {
+      used += 1 + w;
+      continue;
+    }
+    if (used > 0) lines++;
+    while (w > chars) {
+      lines++;
+      w -= chars;
+    }
+    used = w;
+  }
+  return lines;
+}
+
 /** How a box is marked (§14): by a word and a border style, never by colour alone. */
 export type BoxState = 'ok' | 'full' | 'low' | 'out';
 
