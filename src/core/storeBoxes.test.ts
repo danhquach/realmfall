@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { advance } from './loop.ts';
 import {
+  ARMS,
   BOX_CHARS,
+  GOOD_LINES,
+  HEADER_LINES,
   LOW_SECONDS,
   RESOURCES,
   YEAR_SECONDS,
+  armyBox,
   boxState,
   compact,
+  militaryLineShown,
   createRealm,
   moodBox,
   moreCue,
@@ -74,6 +79,89 @@ describe('storeBoxes: a box for every good (§14)', () => {
     expect(grain.amount).toBe('  120/300  ');
     expect(grain.rate).toMatch(/^ +[+−]\d+\.\d\/s {5}$|^ +[+−]\d+\.\d\/s \w+ *$/);
     expect(grain.label).toContain('Grain: 120 of 300');
+  });
+});
+
+describe('the stores bar has two lines (§14)', () => {
+  const kingdom = [
+    'grain',
+    'flour',
+    'bread',
+    'wood',
+    'ore',
+    'stone',
+    'tools',
+    'gold',
+    'hops',
+    'ale',
+    'apples',
+  ];
+
+  it('puts every good on exactly one line, set by the one table', () => {
+    expect(Object.keys(GOOD_LINES).sort()).toEqual([...RESOURCES].sort());
+    for (const good of RESOURCES) {
+      expect(HEADER_LINES.filter((l) => GOOD_LINES[good] === l)).toHaveLength(1);
+    }
+    const boxes = storeBoxes(createRealm(1));
+    for (const b of boxes) expect(b.line).toBe(GOOD_LINES[b.good]);
+  });
+
+  it('puts the kingdom goods on line 1 and horses and the weapon goods on line 2', () => {
+    expect(RESOURCES.filter((g) => GOOD_LINES[g] === 'kingdom')).toEqual(kingdom);
+    expect(RESOURCES.filter((g) => GOOD_LINES[g] === 'military')).toEqual(['horses', ...ARMS]);
+  });
+
+  it('drops line 2 until a military good matters or a soldier stands', () => {
+    const realm = createRealm(1);
+    expect(militaryLineShown(realm)).toBe(false);
+    // Kingdom goods never open it, shown or not.
+    expect(
+      militaryLineShown({
+        ...realm,
+        buildings: { ...realm.buildings, market: 1, hopFarm: 1, brewery: 1, orchard: 1 },
+        stores: { ...realm.stores, gold: 5, hops: 5, ale: 5, apples: 5 },
+      }),
+    ).toBe(false);
+    expect(militaryLineShown({ ...realm, stores: { ...realm.stores, spears: 1 } })).toBe(true);
+    expect(militaryLineShown({ ...realm, buildings: { ...realm.buildings, fletcher: 1 } })).toBe(
+      true,
+    );
+    expect(
+      militaryLineShown({ ...realm, buildings: { ...realm.buildings, horsePasture: 1 } }),
+    ).toBe(true);
+    expect(militaryLineShown({ ...realm, army: { ...realm.army, spearman: 1 } })).toBe(true);
+  });
+
+  it('reads the army box: soldiers and armour, in the fixed lengths', () => {
+    const realm = createRealm(1);
+    const none = armyBox(realm);
+    expect(none.name).toBe('Soldiers');
+    expect(none.value.trim()).toBe('0');
+    const some = armyBox({
+      ...realm,
+      army: { ...realm.army, spearman: 7, archer: 5 },
+      stores: { ...realm.stores, armour: 4.9 },
+    });
+    expect(some.value.trim()).toBe('12');
+    expect(some.note.trim()).toBe('Armour 4');
+    expect(some.label).toBe('Soldiers: 12 standing, 4 armoured');
+  });
+
+  it('keeps the army box the same length whatever the numbers', () => {
+    const realm = createRealm(1);
+    for (const n of [0, 1, 9999, 10_000, 2.5e6, 1e300, Number.MAX_VALUE, NaN, Infinity]) {
+      const box = armyBox({
+        ...realm,
+        army: { ...realm.army, spearman: n },
+        stores: { ...realm.stores, armour: n },
+      });
+      expect(box.value).toHaveLength(BOX_CHARS.amount);
+      expect(box.note).toHaveLength(BOX_CHARS.line);
+      expect(box.label.length).toBeLessThanOrEqual(
+        'Soldiers: 99999 standing, 99999 armoured'.length,
+      );
+      expect(box.label).not.toContain('NaN');
+    }
   });
 });
 

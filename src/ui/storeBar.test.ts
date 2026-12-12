@@ -5,6 +5,22 @@ import { readFileSync } from 'node:fs';
 const css = readFileSync(new URL('../page.css', import.meta.url), 'utf8');
 
 describe('the stores bar boxes (§14)', () => {
+  describe('two lines', () => {
+    it('drops a hidden line, and an unshown military box takes no room', () => {
+      expect(css).toMatch(/\.boxes\.military\[hidden\] \{\s*display: none;/);
+      expect(css).toMatch(
+        /\.box\[data-line='military'\]\[data-shown='false'\] \{\s*display: none;/,
+      );
+    });
+    it('starts line 2 on a row of its own at every width', () => {
+      // Outside any media query: a full-width flex row.
+      expect(css).toMatch(/\n\.boxes\.military \{\s*display: flex;\s*flex: 0 0 100%;/);
+      // On a phone: a grid spanning every column of the bar's grid, so it starts a new grid row.
+      const phone = css.slice(css.indexOf('@media (max-width: 699px)'));
+      expect(phone).toMatch(/\.box\[data-first='true'\] \{\s*grid-column: 1;/);
+    });
+  });
+
   describe('contrast (WCAG 2.1 AA)', () => {
     const root = css.indexOf(':root');
     const darkAt = css.indexOf('@media (prefers-color-scheme: dark)');
