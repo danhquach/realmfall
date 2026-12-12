@@ -22,6 +22,8 @@ export const FOOD_VALUE = { grain: 1, flour: 3 } as const;
 /** docs/design.md §3 and §4. */
 export const PEOPLE = {
   houseHousing: 5,
+  /** Housing each rival conquered adds (§23). */
+  landHousing: 10,
   growthEvery: 4,
   /** Growth needs grain plus flour over this (§4). */
   growthMinFood: 5,

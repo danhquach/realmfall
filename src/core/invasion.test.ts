@@ -61,9 +61,20 @@ const none: Units = {
 const units = (a: Partial<Units>): Units => ({ ...none, ...a });
 const total = (u: Units) => UNITS.reduce((s, k) => s + u[k], 0);
 
+/** `r` with every rival at peace, so the invaders are bandits (§22) unless a test says otherwise. */
+const calm = (r: Realm): Realm => ({
+  ...r,
+  rivals: r.rivals.map((x) => ({ ...x, stance: 'peace' as const })),
+});
+
 /** The starting realm moved to game second ${seconds} (its year follows the clock, §11), with fields laid over it. */
 function at(seconds: number, over: Partial<Realm> = {}): Realm {
-  return { ...createRealm(1), time: seconds, year: 1 + Math.floor(seconds / 8), ...over };
+  return {
+    ...calm(createRealm(1)),
+    time: seconds,
+    year: 1 + Math.floor(seconds / 8),
+    ...over,
+  };
 }
 
 /** Invasions fought so far, repelled and lost. */
@@ -262,7 +273,7 @@ describe('cadence and the scout report (design §22)', () => {
   });
 
   it('ignores an announcement for another invasion and clears it', () => {
-    const r = late({}, { scouted: { slot: 5, units: units({ spearman: 3 }) } });
+    const r = late({}, { scouted: { slot: 5, units: units({ spearman: 3 }), from: null } });
     const after = arrive(r, 6, null);
     expect(after.scouted).toBeNull();
     expect(armyLines(after, r)).toEqual([]);
@@ -939,6 +950,7 @@ describe('invasions in a save (design §22)', () => {
       scouted: {
         slot: base.scouted!.slot,
         units: units(Object.fromEntries(UNITS.map((u) => [u, 1e300]))),
+        from: null,
       },
     };
     const back = parse(serialize(huge))!;
@@ -1008,7 +1020,12 @@ describe('invasions in a save (design §22)', () => {
     expect(parse(edited((r) => ((r.time = 360), (r.year = 46))))).toBeNull();
     expect(parse(edited((r) => ((r.time = 340), (r.year = 43))))).not.toBeNull();
     expect(
-      parse(serialize({ ...createRealm(1), scouted: { slot: 6, units: units({ archer: 2 }) } })),
+      parse(
+        serialize({
+          ...createRealm(1),
+          scouted: { slot: 6, units: units({ archer: 2 }), from: null },
+        }),
+      ),
     ).toBeNull();
   });
 
@@ -1056,13 +1073,16 @@ describe('the defend policy (design §18)', () => {
 
   it('trains the counter to the announced type while its weapons are in store', () => {
     const base = built(ready({}, { spears: 5, bows: 5, swords: 5, shields: 5 }), { barracks: 1 });
-    const spear = { ...base, scouted: { slot: 6, units: units({ spearman: 9, archer: 1 }) } };
+    const spear = {
+      ...base,
+      scouted: { slot: 6, units: units({ spearman: 9, archer: 1 }), from: null },
+    };
     expect(decide(spear, 'defend').training.map((t) => t.unit)).toEqual(['archer']);
     // With no bows, the swordsman is the other counter to spearmen.
     const noBows = { ...spear, stores: { ...spear.stores, bows: 0 } };
     expect(decide(noBows, 'defend').training.map((t) => t.unit)).toEqual(['swordsman']);
     // Announced archers: swordsmen counter them.
-    const archers = { ...base, scouted: { slot: 6, units: units({ archer: 9 }) } };
+    const archers = { ...base, scouted: { slot: 6, units: units({ archer: 9 }), from: null } };
     expect(decide(archers, 'defend').training.map((t) => t.unit)).toEqual(['swordsman']);
   });
 

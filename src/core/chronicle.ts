@@ -1,6 +1,14 @@
 /** The Chronicle: one line per meaningful change (docs/design.md §12). */
-import { type ChronicleEntry, type ChronicleKind, CORE_GOODS, type Realm } from './model.ts';
+import {
+  type ChronicleEntry,
+  type ChronicleKind,
+  CORE_GOODS,
+  type Realm,
+  type Unit,
+  UNITS,
+} from './model.ts';
 import { population, soldiers } from './people.ts';
+import { UNIT_INFO, type Units } from './units.ts';
 
 /** The Chronicle keeps only this many of its latest lines (§12). */
 export const CHRONICLE_MAX = 200;
@@ -21,6 +29,24 @@ export function chronicle(realm: Realm, kind: ChronicleKind, text: string): Real
 export function amount(n: number): string {
   const whole = Math.round(n);
   return Math.abs(whole) < 1e6 ? String(whole) : whole.toExponential(2);
+}
+
+/** "Spearmen" as "spearmen"; one of them as "spearman". */
+export function typeName(u: Unit, n: number): string {
+  const { name, plural } = UNIT_INFO[u];
+  return (n === 1 ? name : plural).toLowerCase();
+}
+
+/** "9 spearmen, 3 archers", the types present in table order. */
+export function mixText(units: Units): string {
+  return UNITS.filter((u) => units[u] > 0)
+    .map((u) => `${amount(units[u])} ${typeName(u, units[u])}`)
+    .join(', ');
+}
+
+/** "2 soldiers fell", "1 soldier fell" or "no soldiers fell". */
+export function fell(n: number): string {
+  return n === 0 ? 'no soldiers fell' : `${amount(n)} ${n === 1 ? 'soldier' : 'soldiers'} fell`;
 }
 
 /**

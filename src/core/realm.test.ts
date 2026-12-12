@@ -366,7 +366,6 @@ describe('createRealm', () => {
     const keys = Object.keys(createRealm(7));
     for (const parked of [
       'soldiers',
-      'rivals',
       'traits',
       'slots',
       'offers',

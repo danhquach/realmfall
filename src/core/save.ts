@@ -10,6 +10,14 @@ import {
   JOBS,
   GOALS,
   INVASION,
+  LOOT_GOODS,
+  type LootGood,
+  RIVAL,
+  RIVAL_INFO,
+  RIVAL_LEVELS,
+  RIVAL_NAME,
+  STANCES,
+  STYLES,
   MOOD,
   PETITION,
   PETITIONABLE,
@@ -25,14 +33,16 @@ import {
   type Cost,
   type Order,
   type Petition,
+  type Facts,
   type Realm,
   type Recruit,
+  type Rival,
   type Scouted,
   WALL,
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -56,6 +66,14 @@ export const SAVE_LIMITS = {
   storehouse: STOREHOUSE_MAX,
   nameChars: 40,
   textChars: CHRONICLE_TEXT_MAX,
+} as const;
+
+/** Bounds on a rival's numbers (§23): far past any reachable one, so no loop over them can freeze the page. */
+const RIVAL_LIMITS = {
+  /** Units in an army or a ceiling: 250 × 1.25^60 is about 1.6e8. */
+  units: 1e9,
+  /** Conquests: each one is a battle won. */
+  conquests: 1e6,
 } as const;
 
 /** Realm names: "Fenmere", or a numbered one "Fenmere 2". */
@@ -129,11 +147,15 @@ function text(v: unknown, pattern: RegExp, max: number): string {
 }
 
 /** A record holding exactly `keys`, each read with `read`; a missing or extra key rejects it. */
-function record<K extends string, V>(v: unknown, keys: readonly K[], read: (v: unknown) => V) {
+function record<K extends string, V>(
+  v: unknown,
+  keys: readonly K[],
+  read: (v: unknown, k: K) => V,
+) {
   const o = obj(v);
   if (Object.keys(o).some((k) => !keys.includes(k as K))) fail();
   const out = {} as Record<K, V>;
-  for (const k of keys) out[k] = read(own(o, k));
+  for (const k of keys) out[k] = read(own(o, k), k);
   return out;
 }
 
@@ -210,15 +232,87 @@ function invasions(v: unknown): Realm['invasions'] {
  * The announced invasion (§22), or null: its number and at least one unit of the types. It was announced 30 s
  * before it arrives and is gone when it does, so the clock must be inside that window.
  */
-function scouted(v: unknown, time: number): Scouted | null {
+function scouted(v: unknown, time: number, rivals: readonly Rival[]): Scouted | null {
   if (v === null) return null;
   const o = obj(v);
   const slot = int(own(o, 'slot'), 1, SAVE_LIMITS.time);
+  // Bandits, or a rival on the list that sends it (§23).
+  const from =
+    own(o, 'from') === null ? null : text(own(o, 'from'), RIVAL_NAME, SAVE_LIMITS.nameChars);
+  if (from !== null && !rivals.some((r) => r.name === from)) fail();
   const units = record(own(o, 'units'), UNITS, (x) => int(x, 0, SAVE_LIMITS.count));
   const arrives = slot * INVASION.every;
   if (time < arrives - INVASION.warn || time >= arrives) fail();
   if (UNITS.every((u) => units[u] === 0)) fail();
-  return { slot, units };
+  return { slot, units, from };
+}
+
+/** A store of good `k`: no more than a full one for an army at the rival's ceiling (§23). */
+const full = (k: LootGood, ceiling: number) => RIVAL.fullPerUnit[k] * ceiling;
+
+/** What a scout learned (§23): no newer than the clock, an army no bigger than the rival's ceiling. */
+function facts(
+  v: unknown,
+  year: number,
+  ceiling: number,
+  wall: readonly [number, number],
+): Facts | null {
+  if (v === null) return null;
+  const o = obj(v);
+  const army = record(own(o, 'army'), UNITS, (x) => int(x, 0, ceiling));
+  if (UNITS.reduce((sum, u) => sum + army[u], 0) > ceiling) fail();
+  return {
+    year: int(own(o, 'year'), 1, year),
+    army,
+    wall: int(own(o, 'wall'), wall[0], wall[1]),
+    people: int(own(o, 'people'), 0, ceiling * RIVAL.peoplePerUnit),
+    stores: record(own(o, 'stores'), LOOT_GOODS, (x, k) => int(x, 0, full(k, ceiling))),
+  };
+}
+
+/**
+ * A rival (§23): a generated name, levels, stance and style from their lists, an army no bigger
+ * than its ceiling, a wall inside its level's range, stores within a full store at its ceiling, and
+ * facts that are no newer than the clock.
+ */
+function rival(v: unknown, time: number, year: number, conquests: number): Rival {
+  const o = obj(v);
+  const level = oneOf(own(o, 'level'), RIVAL_LEVELS);
+  const wall = RIVAL_INFO[level].wall;
+  const start = int(own(o, 'start'), 1, RIVAL_LIMITS.units);
+  const ceiling = int(own(o, 'ceiling'), start, RIVAL_LIMITS.units);
+  const army = record(own(o, 'army'), UNITS, (x) => int(x, 0, ceiling));
+  if (UNITS.reduce((sum, u) => sum + army[u], 0) > ceiling) fail();
+  const plundered = own(o, 'plundered');
+  return {
+    // Numbers 0, 1, 2 and one more for each conquest (§23).
+    id: int(own(o, 'id'), 0, conquests + RIVAL.listed - 1),
+    name: text(own(o, 'name'), RIVAL_NAME, SAVE_LIMITS.nameChars),
+    level,
+    stance: oneOf(own(o, 'stance'), STANCES),
+    style: oneOf(own(o, 'style'), STYLES),
+    start,
+    ceiling,
+    army,
+    // Banked growth is under one unit (§23).
+    growth: num(own(o, 'growth'), 0, 1 - Number.EPSILON),
+    wall: int(own(o, 'wall'), wall[0], wall[1]),
+    stores: record(own(o, 'stores'), LOOT_GOODS, (x, k) => num(x, 0, full(k, ceiling))),
+    plundered: plundered === null ? null : num(plundered, 0, time),
+    facts: facts(own(o, 'facts'), year, ceiling, wall),
+  };
+}
+
+/** The listed rivals (§23): exactly three, with different numbers and names. */
+function rivals(v: unknown, time: number, year: number, conquests: number): Rival[] {
+  const list = arr(v, RIVAL.listed).map((r) => rival(r, time, year, conquests));
+  if (
+    list.length !== RIVAL.listed ||
+    new Set(list.map((r) => r.id)).size !== list.length ||
+    new Set(list.map((r) => r.name)).size !== list.length
+  )
+    fail();
+  return list;
 }
 
 function entry(v: unknown, year: number): ChronicleEntry {
@@ -261,8 +355,10 @@ function realm(v: unknown): Realm {
     const ordered = queue.reduce((sum, q) => (q.building === c ? sum + q.count : sum), 0);
     if (have + ordered > max) fail();
   }
+  const conquests = int(own(o, 'conquests'), 0, RIVAL_LIMITS.conquests);
   const petitions = arr(own(o, 'petitions'), PETITIONABLE.length).map(petition);
   if (new Set(petitions.map((p) => p.building)).size !== petitions.length) fail();
+  const listed = rivals(own(o, 'rivals'), time, year, conquests);
   const loaded: Realm = {
     seed: int(own(o, 'seed'), 0, 0xffffffff),
     name: text(own(o, 'name'), NAME, SAVE_LIMITS.nameChars),
@@ -301,7 +397,10 @@ function realm(v: unknown): Realm {
     // so the bound is the largest number below DESERT_EVERY.
     unpaid: num(own(o, 'unpaid'), 0, DESERT_EVERY - Number.EPSILON),
     invasions: invasions(own(o, 'invasions')),
-    scouted: scouted(own(o, 'scouted'), time),
+    scouted: scouted(own(o, 'scouted'), time, listed),
+    rivals: listed,
+    conquests,
+    rivalBattles: int(own(o, 'rivalBattles'), 0, SAVE_LIMITS.count),
   };
   // Output comes only from filled places (§4): no more workers than a workplace holds.
   // Builder places shrink as people leave, so builders are re-sorted, not checked.

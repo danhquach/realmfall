@@ -368,6 +368,63 @@ h3 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Rivals (§14, §23): a card per rival, every one the same size. The army and stores lines keep two
+   lines, cut short with the full text as a tooltip; the four buttons sit two by two, each two lines high. */
+.rivals .cards,
+.rivals .card {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rivals .card .fact.two {
+  height: 3em;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.rival-head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 1.5em;
+}
+.rival-head .card-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rival-head .stance {
+  flex: none;
+  color: var(--muted);
+}
+.rival-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+.rival-actions button {
+  min-width: 0;
+  height: calc(2 * 1.25em + 8px);
+  overflow: hidden;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* The middle column is narrow on a small dashboard: the buttons then take a row each, one line high. */
+@media (min-width: 1000px) and (max-width: 1139px) {
+  .rival-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rival-actions button {
+    height: calc(1.25em + 8px);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
 /* The queue keeps a row for each of its slots. */
 .queue li {
   flex-wrap: nowrap;
@@ -683,7 +740,7 @@ h3 {
   .chronicle-area {
     grid-area: log;
   }
-  /* Each area scrolls inside itself; the village is one scroll: People, Goals, the queue. */
+  /* Each area scrolls inside itself; the village is one scroll: Rivals, People, Goals, the queue. */
   .actions,
   .village-area {
     min-height: 0;

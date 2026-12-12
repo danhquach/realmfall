@@ -4,14 +4,21 @@ import {
   beats,
   canAfford,
   canOrder,
+  conquerRival,
   createRealm,
   grant,
   order,
   orderCost,
+  payTribute,
+  plunderRival,
   population,
   queued,
   recruits,
   refuse,
+  RIVAL,
+  rivalBlock,
+  scoutRival,
+  shownChance,
   soldiers,
   train,
   trainBlock,
@@ -36,7 +43,13 @@ import {
  */
 
 /** How the scripted lord answers every open petition (§8); `defend` also commands (§18). */
-export const POLICIES = ['grant-affordable', 'grant-all', 'refuse-all', 'defend'] as const;
+export const POLICIES = [
+  'grant-affordable',
+  'grant-all',
+  'refuse-all',
+  'defend',
+  'conquer',
+] as const;
 
 export type Policy = (typeof POLICIES)[number];
 
@@ -50,6 +63,8 @@ export interface YearRow {
   /** Invasions repelled and lost so far (§22). */
   repelled: number;
   lost: number;
+  /** Rivals conquered so far (§23). */
+  conquests: number;
 }
 
 export const SIM_LIMITS = {
@@ -75,6 +90,7 @@ function row(realm: Realm, year: number): YearRow {
     built: builtCount(realm),
     repelled: realm.invasions.repelled,
     lost: realm.invasions.lost,
+    conquests: realm.conquests,
   };
 }
 
@@ -113,6 +129,41 @@ function defend(realm: Realm): Realm {
   return next;
 }
 
+/** `conquer` rescouts a rival whose facts are older than this many years, and keeps this much grain after a scout (§18). */
+const CONQUER = { staleYears: 5, grainReserve: 100, sure: 0.7, tooStrong: 0.5 } as const;
+
+/**
+ * The `conquer` policy's commands (§18): `defend`'s, then the rivals, one action a second at most: scout a
+ * rival whose facts are missing or old; pay tribute with the gold to spare when a hostile rival is too
+ * strong; attack one the scouted win chance says is beatable, plundering while gold is under the
+ * tribute and the rival has not been plundered, conquering otherwise.
+ */
+function conquer(realm: Realm): Realm {
+  const next = defend(realm);
+  for (const r of next.rivals) {
+    const chance = shownChance(next, r);
+    const stale = !r.facts || next.year - r.facts.year > CONQUER.staleYears;
+    if (
+      stale &&
+      next.stores.grain >= RIVAL.scoutGrain + CONQUER.grainReserve &&
+      rivalBlock(next, r.id, 'scout') === null
+    )
+      return scoutRival(next, r.id);
+    if (chance === null) continue;
+    if (chance >= CONQUER.sure && rivalBlock(next, r.id, 'conquer') === null)
+      return next.stores.gold < RIVAL.tributeGold && r.plundered === null
+        ? plunderRival(next, r.id)
+        : conquerRival(next, r.id);
+    if (
+      chance < CONQUER.tooStrong &&
+      r.stance === 'hostile' &&
+      rivalBlock(next, r.id, 'tribute') === null
+    )
+      return payTribute(next, r.id);
+  }
+  return next;
+}
+
 /**
  * Answers every open petition by `policy` (§8): grant-all grants each one that
  * can be granted (its cost is paid when work starts, §6); grant-affordable
@@ -126,20 +177,28 @@ export function decide(realm: Realm, policy: Policy): Realm {
     else if (policy === 'grant-all' || canAfford(next, orderCost(next, building)))
       next = grant(next, building);
   }
+  if (policy === 'conquer') return conquer(next);
   return policy === 'defend' ? defend(next) : next;
 }
 
 /**
  * Plays `years` years from a fresh realm on `seed`, answering petitions by
  * `policy` once a second, and returns one row per year, taken at the end of
- * that year.
+ * that year. With `untilConquest` the run ends at the year of the first conquest (§23).
  */
-export function simulate(years: number, seed: number, policy: Policy): YearRow[] {
+export function simulate(
+  years: number,
+  seed: number,
+  policy: Policy,
+  untilConquest = false,
+): YearRow[] {
   let realm = createRealm(seed);
   const rows: YearRow[] = [];
   for (let y = 0; y < years; y++) {
     for (let s = 0; s < YEAR_SECONDS; s++) realm = advance(decide(realm, policy), 1).realm;
     rows.push(row(realm, y + 1));
+    // The balance check (§18) stops a run at its first conquest.
+    if (untilConquest && realm.conquests > 0) break;
   }
   return rows;
 }
@@ -187,6 +246,13 @@ export function formatTable(rows: readonly YearRow[]): string {
 export function invasionLine(rows: readonly YearRow[]): string {
   const last = rows.at(-1);
   return `Invasions: ${last?.repelled ?? 0} repelled, ${last?.lost ?? 0} lost.`;
+}
+
+/** The line under the invasions: how many rivals were conquered and the year of the first (§23). */
+export function conquestLine(rows: readonly YearRow[]): string {
+  const last = rows.at(-1)?.conquests ?? 0;
+  const first = rows.find((r) => r.conquests > 0);
+  return first ? `Conquests: ${last}, the first in year ${first.year}.` : 'Conquests: none.';
 }
 
 /** One line under the table: how the run ended (§16). */
