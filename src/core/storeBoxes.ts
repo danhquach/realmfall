@@ -1,0 +1,175 @@
+import { BAND_INFO, moodBand } from './mood.ts';
+import { moodLine, moodReasons } from './moodTerms.ts';
+import { shownArms } from './army.ts';
+import { housingCap } from './buildings.ts';
+import { population, rates } from './people.ts';
+import { storeCaps } from './stores.ts';
+import { CORE_GOODS, RESOURCES, type Realm, type Resource } from './model.ts';
+
+/**
+ * The stores bar's boxes (docs/design.md §14): one per good, then the realm's people and mood.
+ * Every line is padded to a fixed length, so a box is the same width whatever the numbers do.
+ */
+
+/** A good that falls and would be empty within this many seconds is marked "Low" (§14). */
+export const LOW_SECONDS = 30;
+
+/** Characters on the amount line ("  120/300  "), the rate and the cue on the third line. */
+export const BOX_CHARS = { number: 5, amount: 11, rate: 7, line: 12 } as const;
+
+/** How a box is marked (§14): by a word and a border style, never by colour alone. */
+export type BoxState = 'ok' | 'full' | 'low' | 'out';
+
+const CUES: Record<BoxState, string> = { ok: '', full: 'Full', low: 'Low', out: 'Out' };
+
+/** One good's box: three padded lines, how it is marked and whether it shows yet. */
+export interface StoreBox {
+  good: Resource;
+  /** The good's name, capitalised. */
+  name: string;
+  /** "  120/300  ": the amount and the cap, 11 characters. */
+  amount: string;
+  /** "  +1.2/s Full": the rate and the cue, 12 characters. */
+  rate: string;
+  state: BoxState;
+  /** The cue word alone ("Full", "Low", "Out"); empty when unmarked. */
+  cue: string;
+  /** Gold and the weapon goods show only while they matter (§14); the other goods always do. */
+  shown: boolean;
+  /** The whole box in a sentence, for the tooltip. */
+  label: string;
+}
+
+/** How many goods cut off from the phone bar carry each mark (§14). */
+export type HiddenMarks = Partial<Record<Exclude<BoxState, 'ok'>, number>>;
+
+/** Worst first: a good that is out matters more than one running low, then one at its cap. */
+const WORST_FIRST = ['out', 'low', 'full'] as const;
+
+/**
+ * The phone bar's toggle (§14): "+8 more" while some shown goods don't fit, with the worst mark among
+ * them after it ("+8 · 1 Out", the cue word as on the box), and "Show less" while the bar is open.
+ * Its label names every hidden mark. It is hidden when nothing is cut off and the bar is closed.
+ */
+export function moreCue(
+  hidden: number,
+  expanded: boolean,
+  marks: HiddenMarks = {},
+): { visible: boolean; text: string; label: string } {
+  if (expanded) return { visible: true, text: 'Show less', label: 'Show fewer goods' };
+  if (hidden <= 0) return { visible: false, text: '', label: '' };
+  const found = WORST_FIRST.filter((s) => (marks[s] ?? 0) > 0);
+  const worst = found[0];
+  const label = `Show ${hidden} more ${hidden === 1 ? 'good' : 'goods'}${
+    found.length > 0
+      ? `: ${found.map((s) => `${marks[s]} ${CUES[s].toLowerCase()}`).join(', ')}`
+      : ''
+  }`;
+  return {
+    visible: true,
+    text: worst ? `+${hidden} · ${marks[worst]} ${CUES[worst]}` : `+${hidden} more`,
+    label,
+  };
+}
+
+/** The people box and the mood box: a name, a value and a note, each padded. */
+export interface RealmBox {
+  name: string;
+  value: string;
+  note: string;
+  state: BoxState;
+  label: string;
+}
+
+/** A whole number of at most 5 characters: "9999", "15k", "2M", then "G", "T" and "9e307". */
+export function compact(n: number): string {
+  if (!Number.isFinite(n)) return '?';
+  const v = Math.max(0, Math.floor(n));
+  if (v < 10_000) return String(v);
+  const units: [number, string][] = [
+    [1e3, 'k'],
+    [1e6, 'M'],
+    [1e9, 'G'],
+    [1e12, 'T'],
+  ];
+  for (let i = units.length - 1; i >= 0; i--) {
+    const [size, unit] = units[i]!;
+    if (v >= size && v < size * 1000) return `${Math.floor(v / size)}${unit}`;
+  }
+  return v.toExponential(0).replace('+', '');
+}
+
+/** A rate as "+1.2/s" (at most 7 characters); a drain too small to show is not a minus. */
+export function rateText(rate: number): string {
+  const r = Math.round((Number.isFinite(rate) ? rate : 0) * 10) / 10;
+  const mag = Math.min(Math.abs(r), 9.99e14);
+  const body = mag < 100 ? mag.toFixed(1) : compact(mag);
+  return `${r < 0 ? '−' : '+'}${body}/s`;
+}
+
+/** Marks a good (§14): "Out" at 0 and falling, "Full" at its cap, "Low" when falling and empty soon. */
+export function boxState(amount: number, cap: number, rate: number): BoxState {
+  const falling = Math.round(rate * 10) < 0;
+  if (falling && amount < 1) return 'out';
+  if (cap > 0 && amount >= cap) return 'full';
+  if (falling && amount / -rate <= LOW_SECONDS) return 'low';
+  return 'ok';
+}
+
+function capitalise(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** A box for every good in RESOURCES, in that order, so a new good gets one without any change here. */
+export function storeBoxes(realm: Realm): StoreBox[] {
+  const r = rates(realm);
+  const caps = storeCaps(realm);
+  const arms = new Set<Resource>(shownArms(realm));
+  return RESOURCES.map((good) => {
+    const amount = realm.stores[good];
+    const cap = caps[good];
+    const state = boxState(amount, cap, r[good]);
+    const cue = CUES[state];
+    const rate = rateText(r[good]);
+    const name = capitalise(good);
+    return {
+      good,
+      name,
+      amount: `${compact(amount).padStart(BOX_CHARS.number)}/${compact(cap).padEnd(BOX_CHARS.number)}`,
+      rate: `${rate.padStart(BOX_CHARS.rate)} ${cue.padEnd(4)}`,
+      state,
+      cue,
+      shown: (CORE_GOODS as readonly Resource[]).includes(good) || arms.has(good),
+      label: `${name}: ${Math.floor(amount)} of ${cap}, ${rate.replace('−', '-')}${cue ? `, ${cue.toLowerCase()}` : ''}`,
+    };
+  });
+}
+
+/** The people box: people and housing, "Full" when there is no room (§5). */
+export function peopleBox(realm: Realm): RealmBox {
+  const people = population(realm);
+  const housing = housingCap(realm);
+  const free = housing - people;
+  const state: BoxState = free <= 0 ? 'full' : 'ok';
+  return {
+    name: 'People',
+    value: `${compact(people).padStart(BOX_CHARS.number)}/${compact(housing).padEnd(BOX_CHARS.number)}`,
+    note: (free <= 0 ? 'No room' : `Room ${compact(free)}`).padEnd(BOX_CHARS.line),
+    state,
+    label: `People: ${people} housed in room for ${housing}`,
+  };
+}
+
+/** The mood box: the number, its band word and the two biggest reasons (§7). */
+export function moodBox(realm: Realm): RealmBox {
+  const mood = Math.floor(realm.mood);
+  const band = BAND_INFO[moodBand(realm.mood)].name;
+  const reasons = moodReasons(realm);
+  return {
+    name: 'Mood',
+    value: `${String(mood).padStart(3)}/100`,
+    note: reasons.length > 0 ? `${band}: ${reasons.join(', ')}` : band,
+    state: 'ok',
+    label: moodLine(realm),
+  };
+}
