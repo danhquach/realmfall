@@ -633,21 +633,26 @@ h3 {
 .queue li.empty .label {
   color: var(--muted);
 }
-/* A category heading (§5, §14) over its group of buildings. */
-.group-head h3 {
-  margin: 4px 0 0;
-  font-size: 0.85em;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
+/* The Buildings tabs (§14): a button per category, wrapping inside the tile so the page never scrolls
+   sideways; the row stays in view while a long list scrolls under it. */
+.building-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 0 6px;
+  background: var(--bg);
 }
-.group-head + li {
-  border-top: 0;
+.building-tabs [role='tab'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.rows li.group-head {
-  display: block;
-  padding: 0;
-  border-top: 0;
+.building-tabs [aria-selected='true'] {
+  font-weight: bold;
+  border-bottom-width: 3px;
 }
 /* Buildings (§14): a row per building, sprite, name and count, what it gives, and its command. */
 .building-list li {

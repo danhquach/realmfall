@@ -45,13 +45,13 @@ import {
   refuse,
   slotPetitions,
   unmetNeeds,
-  type Category,
   type CardId,
   type Construction,
   type Cost,
   type Realm,
   type Requester,
 } from '../core/realm.ts';
+import { standing, tabForKey, tabGroups } from './buildingTabs.ts';
 import { button, el, fullText, keepFocus, panel, setEnabled, setLabel, setText } from './dom.ts';
 import { makeEventCards, paintEventCard } from './eventCards.ts';
 import { mountGoalsPanel } from './goalsPanel.ts';
@@ -74,13 +74,6 @@ function withStatus(tile: HTMLElement, status: HTMLElement): void {
 function formatCost(cost: Cost): string {
   const parts = RESOURCES.filter((k) => cost[k] !== undefined).map((k) => `${cost[k]} ${k}`);
   return parts.length > 0 ? parts.join(', ') : 'free';
-}
-
-/** A category's heading row inside a list (§5, §14). */
-function groupHead(category: Category): HTMLLIElement {
-  const li = el('li', 'group-head');
-  li.append(el('h3', undefined, CATEGORY_NAMES[category]));
-  return li;
 }
 
 /** One petition card: the building whose petition it shows now, its lines and its controls. */
@@ -194,15 +187,43 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   const ownSites = el('p', 'own-sites');
   peoplePanel.append(jobList, toolsText, ownSites);
 
-  const buildList = el('ul', 'rows building-list');
-  buildList.setAttribute('role', 'list');
-  // Grouped by category, each under its heading (§5, §14).
-  let lastCategory: Category | null = null;
+  // One tab per category, in order, each with its own list (§5, §14). The chosen tab lives here, so
+  // the redraws keep it.
+  const tabList = el('div', 'building-tabs');
+  tabList.setAttribute('role', 'tablist');
+  tabList.setAttribute('aria-label', 'Building categories');
+  const tabs = tabGroups().map((group, i) => {
+    const tab = button('', () => selectTab(i));
+    tab.setAttribute('role', 'tab');
+    tab.id = `building-tab-${group.category}`;
+    const list = el('ul', 'rows building-list');
+    list.setAttribute('role', 'list');
+    const pane = el('div', 'tab-panel');
+    pane.setAttribute('role', 'tabpanel');
+    pane.setAttribute('aria-labelledby', tab.id);
+    pane.append(list);
+    return { group, tab, list, pane };
+  });
+  let chosenTab = 0;
+  const selectTab = (i: number, focus = false) => {
+    chosenTab = i;
+    tabs.forEach((t, j) => {
+      t.tab.setAttribute('aria-selected', String(j === i));
+      t.tab.tabIndex = j === i ? 0 : -1;
+      t.pane.hidden = j !== i;
+    });
+    if (focus) tabs[i]!.tab.focus();
+  };
+  tabList.addEventListener('keydown', (e) => {
+    const to = tabForKey(e.key, chosenTab, tabs.length);
+    if (to === null) return;
+    e.preventDefault();
+    selectTab(to, true);
+  });
+  tabList.append(...tabs.map((t) => t.tab));
+  selectTab(0);
   const buildRows = GROUPED.map((c) => {
-    if (CONSTRUCTION_INFO[c].category !== lastCategory) {
-      lastCategory = CONSTRUCTION_INFO[c].category;
-      buildList.append(groupHead(lastCategory));
-    }
+    const { list: buildList } = tabs.find((t) => t.group.buildings.includes(c))!;
     const label = el('span', 'label');
     const detail = el('span', 'detail');
     const btn = button('', () => act((r) => order(r, c, row.count)));
@@ -345,7 +366,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   withStatus(queuePanel, queueStatus);
   petitionList.append(...eventCards.map((c) => c.li));
   petitionsPanel.append(petitionList);
-  buildingsPanel.append(buildList);
+  buildingsPanel.append(tabList, ...tabs.map((t) => t.pane));
   queuePanel.append(queueList);
   layout.petitions.append(petitionsPanel);
   layout.buildings.append(buildingsPanel);
@@ -498,6 +519,12 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
       if (view) paintEventCard(card, view);
     });
 
+    for (const t of tabs) {
+      setText(
+        t.tab,
+        `${CATEGORY_NAMES[t.group.category]} ${standing(t.group, (c) => built(realm, c))}`,
+      );
+    }
     for (const row of buildRows) {
       const { c, li, label, detail, btn, count } = row;
       const { name, levelled } = CONSTRUCTION_INFO[c];
