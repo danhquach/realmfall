@@ -720,7 +720,7 @@ describe('upkeep and desertion (design §21)', () => {
     expect(paying.stores.gold).toBeCloseTo(3, 12);
   });
 
-  it('is not charged yet: the Market (#164) has to bring gold first', () => {
+  it('is not charged until a Market stands: the Market (#164) brings the gold', () => {
     expect(upkeepCharged(guards({ spearman: 3 }))).toBe(false);
     const r = run(guards({ spearman: 3 }), 30);
     expect(soldiers(r)).toBe(3);
@@ -728,6 +728,19 @@ describe('upkeep and desertion (design §21)', () => {
     expect(r.chronicle.filter((c) => c.text.includes('deserted'))).toEqual([]);
     const away = tick(guards({ spearman: 3 }), 30, { since: 0 });
     expect(soldiers(away)).toBe(3);
+  });
+
+  it('is charged once a Market stands, and then the soldiers draw gold and desert without it', () => {
+    // Three spearmen draw 0.3 gold/s; a Market brings 1.
+    const market = (gold: number) =>
+      guards({ spearman: 3 }, gold, { buildings: { ...camp().buildings, market: 1 } });
+    expect(upkeepCharged(market(0))).toBe(true);
+    const paid = run(market(0), 30);
+    expect(soldiers(paid)).toBe(3);
+    expect(paid.stores.gold).toBeCloseTo(30 * 0.7, 6);
+    // With the gold out and 30 soldiers drawing more than one Market brings, they leave.
+    const many = guards({ spearman: 30 }, 0, { buildings: { ...camp().buildings, market: 1 } });
+    expect(soldiers(run(many, 30))).toBeLessThan(30);
   });
 });
 
@@ -763,6 +776,7 @@ describe('what the Army tile shows (design §14, §21)', () => {
   it('shows gold and the weapon goods only once they matter', () => {
     expect(shownArms(createRealm(1))).toEqual([]);
     expect(shownArms(camp({}, { gold: 1 }))).toEqual(['gold']);
+    expect(shownArms(camp({ market: 1 }))).toEqual(['gold']);
     expect(shownArms(camp({ fletcher: 1 }))).toEqual(['bows', 'crossbows']);
     expect(shownArms(camp({ armory: 1 }))).toEqual([
       'spears',

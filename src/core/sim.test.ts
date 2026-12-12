@@ -168,6 +168,15 @@ describe('the conquer policy (design §18, §23)', () => {
     });
   });
 
+  it.each([1, 2, 3, 4, 5])('never stalls over 200 years on seed %i, soldiers paid', (seed) => {
+    // Seed 4 loses people to two invasions after year 140 and climbs back under its peak for 20 years (§16).
+    expect(stallYear(simulate(200, seed, 'conquer'))).toBeNull();
+  });
+
+  it.each([1, 2, 3, 4, 5])('defend never stalls over 200 years on seed %i', (seed) => {
+    expect(stallYear(simulate(200, seed, 'defend'))).toBeNull();
+  });
+
   it('keeps defend repelling more than it loses while it also fights rivals', () => {
     for (let seed = 1; seed <= 5; seed++) {
       const last = simulate(100, seed, 'conquer').at(-1)!;
@@ -184,7 +193,7 @@ describe('the conquer policy (design §18, §23)', () => {
     expect(poor.rivals.every((x) => x.facts === null)).toBe(true);
   });
 
-  it('pays tribute to a hostile rival that is too strong when it has the gold', () => {
+  it('never pays tribute, even to a hostile rival that is too strong when it has the gold (§18)', () => {
     const r = createRealm(1);
     const hostile = {
       ...r,
@@ -196,9 +205,9 @@ describe('the conquer policy (design §18, §23)', () => {
           i === 2 ? { year: 1, army: x.army, wall: x.wall, people: 30, stores: x.stores } : null,
       })),
     };
-    const paid = decide(hostile, 'conquer');
-    expect(paid.stores.gold).toBe(30);
-    expect(paid.rivals[2]!.stance).toBe('peace');
+    const kept = decide(hostile, 'conquer');
+    expect(kept.stores.gold).toBe(60);
+    expect(kept.rivals[2]!.stance).toBe('hostile');
   });
 
   it('attacks only what the scouted chance says is beatable (70%)', () => {
@@ -339,6 +348,26 @@ describe('stallYear', () => {
   it('is the year that ends 20 years with no new peak', () => {
     const rows = Array.from({ length: 30 }, (_, i) => r(i + 1, 10, 5));
     expect(stallYear(rows)).toBe(SIM_LIMITS.stallYears + 1);
+  });
+
+  it('is null while the people climb back from a loss, and the year the climb ends', () => {
+    // 100 people at the peak, 70 after a loss in year 6 (the last thing built), then 1.5 more a year: under the peak for
+    // 20 years with nothing built, but growing.
+    const climb = (years: number) =>
+      Array.from({ length: years }, (_, i) =>
+        r(i + 1, i < 5 ? 100 : Math.min(100, 70 + 1.5 * (i - 5)), Math.min(i + 1, 6)),
+      );
+    expect(stallYear(climb(30))).toBeNull();
+    // It ends at the peak again, so it is no longer climbing and nothing was built: 20 years on, a stall.
+    const flat = [...climb(30), ...Array.from({ length: 40 }, (_, i) => r(31 + i, 100, 6))];
+    expect(stallYear(flat)).toBe(45);
+  });
+
+  it('is still a stall when the people only jitter or keep sinking', () => {
+    const jitter = Array.from({ length: 40 }, (_, i) => r(i + 1, i < 3 ? 100 : 99 + (i % 2), 5));
+    expect(stallYear(jitter)).toBe(SIM_LIMITS.stallYears + 1);
+    const sinking = Array.from({ length: 40 }, (_, i) => r(i + 1, i === 0 ? 100 : 100 - i, 5));
+    expect(stallYear(sinking)).toBe(SIM_LIMITS.stallYears + 1);
   });
 
   it('is the year the realm falls', () => {

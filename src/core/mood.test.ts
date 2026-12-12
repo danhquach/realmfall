@@ -53,6 +53,7 @@ const village = (people: number, houses: number, mood: number = MOOD.start): Rea
     blacksmith: 0,
     tavern: 0,
     chapel: 0,
+    market: 0,
     well: 0,
     barracks: 0,
     fletcher: 0,

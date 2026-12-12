@@ -12,7 +12,6 @@ import {
   optionBlock,
   order,
   orderCost,
-  payTribute,
   plunderRival,
   population,
   queued,
@@ -27,6 +26,8 @@ import {
   train,
   trainBlock,
   CORE_GOODS,
+  MARKET,
+  upkeepOwed,
   type Construction,
   type Realm,
   type Resource,
@@ -79,6 +80,8 @@ export const SIM_LIMITS = {
   defaultPolicy: 'grant-affordable' satisfies Policy,
   /** Years with no new building, Storehouse level or population peak that count as a stall. */
   stallYears: 20,
+  /** A realm with no new peak is still growing, not stalled, while its people are this much above where they were stallYears before (a realm climbing back from a loss). */
+  recoveryGrowth: 0.02,
 } as const;
 
 /** Buildings standing plus Storehouse and Wall levels. */
@@ -126,6 +129,12 @@ function defend(realm: Realm): Realm {
   for (const c of ['barracks', 'fletcher', 'armory'] as const)
     if (next.buildings[c] === 0 && (c === 'barracks' || next.buildings.barracks > 0))
       next = orderWhenAffordable(next, c);
+  // Soldiers draw upkeep once a Market stands (§21): keep Markets enough for the gold they draw (§18).
+  if (
+    next.buildings.barracks > 0 &&
+    (next.buildings.market === 0 || upkeepOwed(next) > next.buildings.market * MARKET.gold)
+  )
+    next = orderWhenAffordable(next, 'market');
   next = orderWhenAffordable(next, 'wall');
   if ((soldiers(next) + recruits(next)) / population(next) < DEFEND_SHARE) {
     const unit = defenderToTrain(next);
@@ -135,13 +144,14 @@ function defend(realm: Realm): Realm {
 }
 
 /** `conquer` rescouts a rival whose facts are older than this many years, and keeps this much grain after a scout (§18). */
-const CONQUER = { staleYears: 5, grainReserve: 100, sure: 0.7, tooStrong: 0.5 } as const;
+const CONQUER = { staleYears: 5, grainReserve: 100, sure: 0.7 } as const;
 
 /**
  * The `conquer` policy's commands (§18): `defend`'s, then the rivals, one action a second at most: scout a
- * rival whose facts are missing or old; pay tribute with the gold to spare when a hostile rival is too
- * strong; attack one the scouted win chance says is beatable, plundering while gold is under the
- * tribute and the rival has not been plundered, conquering otherwise.
+ * rival whose facts are missing or old; attack one the scouted win chance says is beatable, plundering
+ * while gold is under the tribute and the rival has not been plundered, conquering otherwise. It never
+ * pays tribute: with a Market the gold is always there, and a rival paid off to peace keeps its full
+ * army, so buying peace pushed the first conquest to year 96 on seed 3 (§18).
  */
 function conquer(realm: Realm): Realm {
   const next = defend(realm);
@@ -159,12 +169,6 @@ function conquer(realm: Realm): Realm {
       return next.stores.gold < RIVAL.tributeGold && r.plundered === null
         ? plunderRival(next, r.id)
         : conquerRival(next, r.id);
-    if (
-      chance < CONQUER.tooStrong &&
-      r.stance === 'hostile' &&
-      rivalBlock(next, r.id, 'tribute') === null
-    )
-      return payTribute(next, r.id);
   }
   return next;
 }
@@ -255,13 +259,14 @@ export function simulate(
 
 /**
  * The first year that ends a stall (§16): the realm fell, or SIM_LIMITS.stallYears
- * years passed with no new building, Storehouse level or population peak.
+ * years passed with no new building, Storehouse level or population peak and the people
+ * are not climbing back either (SIM_LIMITS.recoveryGrowth above their number that many years before).
  * Null when the run never stalls.
  */
 export function stallYear(rows: readonly YearRow[]): number | null {
   let peak = { built: -1, population: -1 };
   let since = 0;
-  for (const r of rows) {
+  for (const [i, r] of rows.entries()) {
     if (r.population === 0) return r.year;
     const progress = r.built > peak.built || r.population > peak.population;
     peak = {
@@ -269,7 +274,10 @@ export function stallYear(rows: readonly YearRow[]): number | null {
       population: Math.max(peak.population, r.population),
     };
     since = progress ? 0 : since + 1;
-    if (since >= SIM_LIMITS.stallYears) return r.year;
+    const before = rows[i - SIM_LIMITS.stallYears];
+    const recovering =
+      before !== undefined && r.population >= before.population * (1 + SIM_LIMITS.recoveryGrowth);
+    if (since >= SIM_LIMITS.stallYears && !recovering) return r.year;
   }
   return null;
 }

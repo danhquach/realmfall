@@ -92,6 +92,12 @@ export const CHAPEL = {
   covers: 40,
 } as const;
 
+/** What a Market gives (§5, §3): it has no worker places and uses no goods. */
+export const MARKET = {
+  /** Gold per second each Market brings in as tax from trade: 8 a year. */
+  gold: 1,
+} as const;
+
 /** People one Mill makes flour for, once bakers turn it into bread: its miller places × grain ground × 5 food ÷ food eaten per person (§5): 30. */
 export const MILL_COVERS = (PLACES.mill * RATES.millerGrain * FOOD_VALUE.bread) / RATES.eats;
 
@@ -681,7 +687,7 @@ export function rates(realm: Realm, dt = 1): Record<Resource, number> {
       made.wood,
     ore: power(realm, 'miner') * RATES.minerOre * fed - smithed * TOOLS.smithOre - made.ore,
     tools: smithed - toolsInUse(realm) / TOOLS.wearSeconds,
-    gold: 0,
+    gold: realm.buildings.market * MARKET.gold,
     ...made.goods,
   };
 }

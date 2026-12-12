@@ -38,6 +38,7 @@ function empty(seed = 1): Realm {
     blacksmith: 0,
     tavern: 0,
     chapel: 0,
+    market: 0,
     well: 0,
     barracks: 0,
     fletcher: 0,
