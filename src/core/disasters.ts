@@ -74,6 +74,11 @@ export function destroy(realm: Realm, b: Building, n: number): Realm {
     : realm;
 }
 
+/** True with a Chapel standing: it halves a plague like a Well does, and the two do not stack (§12). */
+export function hasChapel(realm: Realm): boolean {
+  return realm.buildings.chapel > 0;
+}
+
 /** True with a Well standing: each one takes a building off a fire's toll, and any one halves a plague and a drought (§12). */
 export function hasWell(realm: Realm): boolean {
   return realm.buildings.well > 0;
@@ -151,11 +156,11 @@ export function drought(realm: Realm, channels: boolean): Damage {
   };
 }
 
-/** A plague (§12): a share of the civilians fall sick, at least 1, out of their jobs until it ends; less with a Well. */
+/** A plague (§12): a share of the civilians fall sick, at least 1, out of their jobs until it ends; less with a Well or a Chapel. */
 export function plague(realm: Realm, tended: boolean): Damage {
   const { tendPercent, percent, tendYears, years } = DISASTER.plague;
   const base = tended ? tendPercent : percent;
-  const share = hasWell(realm) ? base / 2 : base;
+  const share = hasWell(realm) || hasChapel(realm) ? base / 2 : base;
   const sick = Math.min(civilians(realm), Math.max(1, Math.ceil((civilians(realm) * share) / 100)));
   const long = tended ? tendYears : years;
   if (sick === 0 || timedOf(realm, 'plague')) return { realm, text: 'no one falls sick' };

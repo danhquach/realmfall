@@ -250,6 +250,19 @@ describe('disasters (design §12)', () => {
       expect(sickOf(wells, 1)).toBe(7);
     });
 
+    it('is halved by a Chapel like a Well, and the two do not stack; a Chapel does not touch fire or drought', () => {
+      const sickOf = (r: Realm, i: 0 | 1) => sickCount(answered(r, 'plague', i));
+      const big = { ...base(), idle: 42 };
+      const chapel = withBuildings(big, { chapel: 1 });
+      expect(sickOf(chapel, 0)).toBe(4);
+      expect(sickOf(chapel, 1)).toBe(7);
+      expect(sickOf(withBuildings(big, { chapel: 1, well: 1 }), 0)).toBe(4);
+      expect(sickOf(withBuildings(big, { chapel: 3 }), 0)).toBe(4);
+      expect(fireToll(chapel)).toBe(fireToll(big));
+      expect(droughtPercent(answered(chapel, 'drought', 1))).toBe(60);
+      expect(droughtPercent(answered(chapel, 'drought', 0))).toBe(25);
+    });
+
     it('cannot run twice at once, and needs 7 people', () => {
       const r = answered(base(), 'plague', 0);
       expect(CARDS.plague.when(r)).toBe(false);
@@ -382,12 +395,14 @@ describe('disasters (design §12)', () => {
       expect(parse(serialize(away))).toEqual(away);
     });
 
-    it('never ends fallen on seeds 1 to 5 over 8 hours, even from a single person', () => {
-      for (const seed of [1, 2, 3, 4, 5]) {
+    // One test per seed: five 8-hour replays in one test ran near CI's 20 s limit (#149).
+    it.each([1, 2, 3, 4, 5])(
+      'never ends fallen on seed %i over 8 hours, even from a single person',
+      (seed) => {
         const lone: Realm = { ...stage(), seed, idle: 1, jobs: noJobs() };
         expect(isFallen(catchUp(lone, MAX_CATCHUP))).toBe(false);
-      }
-    });
+      },
+    );
   });
 
   describe('the card as the player sees it', () => {

@@ -207,7 +207,7 @@ export const CARDS: Record<CardId, CardDef> = {
   plague: {
     title: 'Plague',
     text: 'Sickness spreads through the village.',
-    // TODO(#163 RF-431 Chapel): a Chapel (or a healer) prepares against a plague like a Well does (design §12 Plague): halve the sick in plague().
+    // A Well or a Chapel halves the sick, in plague() (§12).
     when: (r) => population(r) >= DISASTER.plague.minPeople && !timedOf(r, 'plague'),
     options: [
       {

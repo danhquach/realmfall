@@ -581,7 +581,7 @@ describe('competing petitions and the judged policy (design §8, §18)', () => {
 
   /** For each 40-year stretch of a judged run, how many petitions each faction raised. */
   const opened = (seed: number, policy: 'judged' | 'grant-all'): Record<Faction, number>[] => {
-    const stretches = Array.from({ length: 5 }, () => ({ farmers: 0, craftsmen: 0 }));
+    const stretches = Array.from({ length: 5 }, () => ({ farmers: 0, craftsmen: 0, faithful: 0 }));
     let realm = createRealm(seed);
     let open = new Set<Construction>();
     for (let s = 0; s < 200 * YEAR_SECONDS; s++) {
@@ -596,24 +596,33 @@ describe('competing petitions and the judged policy (design §8, §18)', () => {
     return stretches;
   };
 
-  it('has petitions from every faction in each of the first 160 years of a grant-all run, in every 40, on seeds 1 to 5 (§8)', () => {
+  /** The factions whose petitions come from the growth of the realm, so they keep coming (§8). The faithful ask only while mood sits low. */
+  const GROWING = FACTIONS.filter((f) => f !== 'faithful');
+
+  it('has petitions from the farmers and the craftsmen in each of the first 160 years of a grant-all run, in every 40, on seeds 1 to 5 (§8)', () => {
     // After that grant-all has built everything the realm can use and its Craftsmen have nothing left to ask (§8).
     for (let seed = 1; seed <= 5; seed++)
       for (const [i, stretch] of opened(seed, 'grant-all').slice(0, 4).entries())
-        for (const f of FACTIONS)
+        for (const f of GROWING)
           expect(
             stretch[f],
             `seed ${seed}, years ${i * 40 + 1}-${i * 40 + 40}, ${f}`,
           ).toBeGreaterThan(0);
   });
 
-  it('has petitions from every faction in every 40 years of a judged run, on seeds 1 to 5 (§8)', () => {
+  it('has petitions from the farmers and the craftsmen in every 40 years of a judged run, on seeds 1 to 5 (§8)', () => {
     for (let seed = 1; seed <= 5; seed++)
       for (const [i, stretch] of opened(seed, 'judged').entries())
-        for (const f of FACTIONS)
+        for (const f of GROWING)
           expect(
             stretch[f],
             `seed ${seed}, years ${i * 40 + 1}-${i * 40 + 40}, ${f}`,
           ).toBeGreaterThan(0);
+  });
+
+  it('has a Chapel petition from the faithful in a judged run on at least 4 of seeds 1 to 5, early in the realm (§8)', () => {
+    // Mood sat under 50 for a year with the Taverns serving everyone: a realm that stays happy never asks.
+    const asked = [1, 2, 3, 4, 5].filter((seed) => opened(seed, 'judged')[0]!.faithful > 0);
+    expect(asked.length).toBeGreaterThanOrEqual(4);
   });
 });

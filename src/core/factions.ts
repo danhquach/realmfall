@@ -12,7 +12,6 @@ import {
 /** The stocks two petitions can both lean on (§8): the wood in store and the one crew of builders. */
 export type Stock = 'wood' | 'builders';
 
-// TODO(#163 RF-431 Chapel): add the third faction, the faithful, with the Chapel's petitions (design §8 *Factions*): an entry in FACTIONS (model.ts), its name and weight here, the Chapel in PETITION_SIDE, and a line in the save's faction record (save.ts); then re-run the balance check (`npm run sim`, §8 *Balance*).
 /**
  * A faction's name and its weight (§8): the share of all the realm's work its people do, which stops
  * while they strike. The rest of the work, woodcutting and the soldiers', belongs to no faction.
@@ -20,6 +19,7 @@ export type Stock = 'wood' | 'builders';
 export const FACTION_INFO: Record<Faction, { name: string; weight: number }> = {
   farmers: { name: 'Farmers', weight: 0.5 },
   craftsmen: { name: 'Craftsmen', weight: 0.3 },
+  faithful: { name: 'Faithful', weight: 0.1 },
 };
 
 /**
@@ -49,6 +49,7 @@ export const PETITION_SIDE: Partial<
   mill: { faction: 'farmers', claims: ['builders'] },
   bakery: { faction: 'farmers', claims: ['wood'] },
   tavern: { faction: 'farmers', claims: ['wood'] },
+  chapel: { faction: 'faithful', claims: ['builders'] },
   mine: { faction: 'craftsmen', claims: ['builders'] },
   blacksmith: { faction: 'craftsmen', claims: ['wood'] },
   storehouse: { faction: 'craftsmen', claims: ['wood'] },

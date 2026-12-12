@@ -114,6 +114,7 @@ export function createRealm(seed: number): Realm {
       mine: 0,
       blacksmith: 0,
       tavern: 0,
+      chapel: 0,
       well: 0,
       barracks: 0,
       fletcher: 0,
@@ -130,6 +131,7 @@ export function createRealm(seed: number): Realm {
     factions: {
       farmers: { demand: 0, calm: 0, strike: 0 },
       craftsmen: { demand: 0, calm: 0, strike: 0 },
+      faithful: { demand: 0, calm: 0, strike: 0 },
     },
     refusedUntil: {
       house: 0,
@@ -140,6 +142,7 @@ export function createRealm(seed: number): Realm {
       mine: 0,
       blacksmith: 0,
       tavern: 0,
+      chapel: 0,
       well: 0,
       barracks: 0,
       fletcher: 0,

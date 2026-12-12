@@ -60,7 +60,7 @@ describe('the Buildings tile (§14)', () => {
     const realm = createRealm(3);
     for (const c of CONSTRUCTIONS)
       expect(buildingDetail(realm, c)).toMatch(
-        /^(Room for|Raises|Fire,|\+\d+% defence|\d+ of \d+ )/,
+        /^(Room for|Raises|Fire,|Mood for|\+\d+% defence|\d+ of \d+ )/,
       );
   });
 });

@@ -154,6 +154,7 @@ describe('when a petition opens (§8)', () => {
         mine: 0,
         blacksmith: 0,
         tavern: 0,
+        chapel: 0,
         well: 0,
         barracks: 0,
         fletcher: 0,
@@ -169,14 +170,23 @@ describe('when a petition opens (§8)', () => {
     expect(r.petitions[0]).toMatchObject({ building: 'storehouse' });
   });
 
-  it('has a rule for every building that can be petitioned for: the Mill, Bakery, Mine, Blacksmith, Tavern and Storehouse today', () => {
-    expect(PETITIONABLE).toEqual(['mill', 'bakery', 'mine', 'blacksmith', 'tavern', 'storehouse']);
+  it('has a rule for every building that can be petitioned for: the Mill, Bakery, Mine, Blacksmith, Tavern, Chapel and Storehouse today', () => {
+    expect(PETITIONABLE).toEqual([
+      'mill',
+      'bakery',
+      'mine',
+      'blacksmith',
+      'tavern',
+      'chapel',
+      'storehouse',
+    ]);
     expect(Object.keys(PETITION_RULES)).toEqual([
       'mill',
       'bakery',
       'mine',
       'blacksmith',
       'tavern',
+      'chapel',
       'storehouse',
     ]);
     expect(CONSTRUCTIONS).toContain('storehouse');
