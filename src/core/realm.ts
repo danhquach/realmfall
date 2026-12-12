@@ -2,6 +2,7 @@
 export * from './model.ts';
 export * from './goals.ts';
 export * from './events.ts';
+export * from './cards.ts';
 export * from './chronicle.ts';
 export * from './stores.ts';
 export * from './storeBoxes.ts';
@@ -40,6 +41,7 @@ import {
   randomEvent,
 } from './events.ts';
 import { isFallen, markFallen } from './fallen.ts';
+import { cardsStep } from './cards.ts';
 import { petitionsEverySecond } from './petitions.ts';
 import { trainingStep, upkeep, upkeepCharged } from './army.ts';
 import { invasionSlots } from './invasion.ts';
@@ -118,6 +120,7 @@ export function createRealm(seed: number): Realm {
     // Set by the everySecond() call below to the grain and bread in store.
     foodBefore: 0,
     petitions: [],
+    cards: [],
     refusedUntil: {
       house: 0,
       wheatFarm: 0,
@@ -226,8 +229,10 @@ export function everySecond(realm: Realm, away = false): Realm {
  * Army (§21): recruits train (also while away), and the upkeep step runs only when
  * upkeepCharged() says so (not yet: gold has no income until the Market, #164).
  *
+ * Event cards (§12): open cards count down their 15 years of play and take their default at 0.
+ *
  * Away (§11): while `away` is set, the economy runs as above but what needs a
- * decision waits: only good events, at most one per hour away; mood and hunger
+ * decision waits: only good events, at most one per hour away; event cards open none and stop their clocks; mood and hunger
  * are held where they were, so no one leaves and the realm can't fall. A
  * shortfall still slows work and stops growth.
  */
@@ -325,6 +330,8 @@ function step(realm: Realm, dt: number, away: Away | null, end = realm.time + dt
   if (upkeepCharged(next)) next = upkeep(next, dt, away !== null);
   next = updateMood(realm, { ...next, hunger }, dt, away !== null);
   next = construct(next, buildRate(realm) * dt);
+  // Open event cards wait, and take their default after 15 years of play, never while away (§12).
+  next = cardsStep(next, dt, away !== null);
   // Years and events run in time order, so each event meets the year of its moment.
   const toYear = (at: number) => {
     const year = 1 + Math.floor(at / YEAR_SECONDS);

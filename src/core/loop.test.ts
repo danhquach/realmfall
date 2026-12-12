@@ -295,19 +295,20 @@ function added(before: Realm, after: Realm): ChronicleEntry[] {
 }
 
 describe('time away (§11)', () => {
-  it('8 h away: no Plague or Festival; at most 8 good events', () => {
+  it('8 h away: no event card opens; at most 8 good events', () => {
     const start = busy(5);
-    // Live play over the same hour would roll the waiting events too.
+    const card = /^(Plague|Festival|Travellers at the gate|Merchant|Drought)/;
+    // Live play over the same hour would roll the cards too.
     const hour = added(start, live(start, 3600));
-    expect(hour.some((c) => /^(Plague|Festival)/.test(c.text))).toBe(true);
+    expect(hour.some((c) => card.test(c.text))).toBe(true);
 
     const away = catchUp(start, MAX_CATCHUP);
     const lines = added(start, away);
-    expect(lines.filter((c) => /^(Plague|Festival)/.test(c.text))).toEqual([]);
+    expect(lines.filter((c) => card.test(c.text))).toEqual([]);
+    expect(away.cards).toEqual(start.cards);
     const events = lines.filter((c) => c.kind === 'events');
     expect(events).toHaveLength(8);
-    for (const e of events)
-      expect(e.text).toMatch(/^(Bountiful harvest|Rich vein|Travellers settle): /);
+    for (const e of events) expect(e.text).toMatch(/^(Bountiful harvest|Rich vein): /);
     expect(away.chronicle.at(-1)!.text).toMatch(/; 8 events\.$/);
   });
 

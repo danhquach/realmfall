@@ -8,6 +8,7 @@ import {
   apportion,
   battleChance,
   createRealm,
+  openCard,
   population,
   type Realm,
 } from './realm.ts';
@@ -125,9 +126,9 @@ describe('the conquer policy (design §18, §23)', () => {
       // The year of the first conquest can hold a second one: the run ends at the year's end.
       expect(last.conquests).toBeGreaterThanOrEqual(1);
       expect(last.conquests).toBeLessThanOrEqual(2);
-      // Design §18 documents the first conquest in years 50 to 77.
-      expect(last.year).toBeGreaterThanOrEqual(50);
-      expect(last.year).toBeLessThanOrEqual(77);
+      // Design §18 documents the first conquest in years 38 to 78.
+      expect(last.year).toBeGreaterThanOrEqual(38);
+      expect(last.year).toBeLessThanOrEqual(78);
       expect(last.year).toBeLessThan(150);
       expect(rows.slice(0, -1).every((r) => r.conquests === 0)).toBe(true);
       expect(conquestLine(rows)).toBe(
@@ -267,6 +268,32 @@ describe('decide', () => {
 
   it('gives no commands, and does nothing with no petition open', () => {
     for (const p of POLICIES) expect(decide(createRealm(1), p)).toEqual(createRealm(1));
+  });
+});
+
+describe('event cards in the sim (design §12, §18)', () => {
+  const festival = () => openCard(createRealm(1), 'festival');
+
+  it('pays for the first option when the stores hold its cost, under every policy', () => {
+    for (const policy of POLICIES) {
+      const after = decide(festival(), policy);
+      expect(after.cards).toEqual([]);
+      expect(after.stores.grain).toBe(60);
+    }
+  });
+
+  it('leaves a card it cannot pay for to its default', () => {
+    const poor = { ...festival(), stores: { ...createRealm(1).stores, grain: 39 } };
+    for (const policy of POLICIES) expect(decide(poor, policy).cards).toHaveLength(1);
+  });
+
+  it('never stalls over 100 years with cards, on seeds 1 to 5, under every policy but refuse-all', () => {
+    for (const policy of ['grant-affordable', 'grant-all', 'defend', 'conquer'] as const)
+      for (const seed of [1, 2, 3, 4, 5]) {
+        const rows = simulate(100, seed, policy);
+        expect(stallYear(rows), `${policy} seed ${seed}`).toBeNull();
+        expect(rows.at(-1)!.population).toBeGreaterThan(0);
+      }
   });
 });
 

@@ -6,7 +6,10 @@ import {
   canOrder,
   conquerRival,
   createRealm,
+  answerCard,
+  CARDS,
   grant,
+  optionBlock,
   order,
   orderCost,
   payTribute,
@@ -169,9 +172,15 @@ function conquer(realm: Realm): Realm {
  * can be granted (its cost is paid when work starts, §6); grant-affordable
  * grants only those whose cost the stores already hold and leaves the rest
  * waiting; refuse-all refuses each one. `defend` grants when affordable and adds its commands.
+ * Every policy also answers each open event card (§12): it pays for the option that is not the default when the stores
+ * hold its cost, and otherwise leaves the card to its default.
  */
 export function decide(realm: Realm, policy: Policy): Realm {
   let next = realm;
+  for (const { id } of realm.cards) {
+    const pay = (1 - CARDS[id].default) as 0 | 1;
+    if (optionBlock(next, id, pay) === null) next = answerCard(next, id, pay);
+  }
   for (const { building } of realm.petitions) {
     if (policy === 'refuse-all') next = refuse(next, building);
     else if (policy === 'grant-all' || canAfford(next, orderCost(next, building)))

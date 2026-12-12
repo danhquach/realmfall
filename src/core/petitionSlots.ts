@@ -1,12 +1,12 @@
-/** Where open petitions sit among the cards of the Petitions tile (docs/design.md §8, §14). */
+/** Where open petitions and event cards sit among the cards of the Petitions tile (docs/design.md §8, §12, §14). */
 import type { Construction } from './model.ts';
 
 /**
  * The cards, a group (one building category) after another in category order: per group, the
  * building each card shows (null for a free or closed card), and how many of its cards are on show.
  */
-export interface PetitionSlots {
-  slots: (Construction | null)[][];
+export interface PetitionSlots<T extends string = Construction> {
+  slots: (T | null)[][];
   shown: number[];
   /** When (ms) a petition first had to wait for the pointer to leave, or null while none waits. */
   waitingSince: number | null;
@@ -16,18 +16,20 @@ export interface PetitionSlots {
 export const DEFER_MAX_MS = 2000;
 
 /** No building on any card, nothing on show, for `groups` groups of the given sizes. */
-export function emptySlots(sizes: readonly number[]): PetitionSlots {
+export function emptySlots<T extends string = Construction>(
+  sizes: readonly number[],
+): PetitionSlots<T> {
   return {
-    slots: sizes.map((n) => Array<Construction | null>(n).fill(null)),
+    slots: sizes.map((n) => Array<T | null>(n).fill(null)),
     shown: sizes.map(() => 0),
     waitingSince: null,
   };
 }
 
 /**
- * Seats the `open` petitions on the cards (§14): a card keeps its petition until it closes, and a
- * new petition takes the first free card of its group (`groupOf`), so a Grant or Refuse button never
- * swaps petitions under the pointer. A closed card in front of an open one keeps its place, empty.
+ * Seats the `open` entries on the cards (§14): petitions, and event cards (§12) as one more group
+ * after them. A card keeps its entry until it closes, and a new entry takes the first free card of its group (`groupOf`), so a Grant or Refuse button never
+ * swaps entries under the pointer. A closed card in front of an open one keeps its place, empty.
  *
  * While the player points at or is focused in the list (`settle` false) nothing on show may move:
  * a petition that would show a card in a group in front of a group with cards on show waits, and
@@ -36,13 +38,13 @@ export function emptySlots(sizes: readonly number[]): PetitionSlots {
  * screen keeps :hover after a tap, so it is seated then, though the gaps stay open until `settle`.
  * Returns new state; `prev` is not changed.
  */
-export function slotPetitions(
-  prev: PetitionSlots,
-  open: readonly Construction[],
-  groupOf: (c: Construction) => number,
+export function slotPetitions<T extends string = Construction>(
+  prev: PetitionSlots<T>,
+  open: readonly T[],
+  groupOf: (c: T) => number,
   settle: boolean,
   now = 0,
-): PetitionSlots {
+): PetitionSlots<T> {
   const overdue = prev.waitingSince !== null && now - prev.waitingSince >= DEFER_MAX_MS;
   let waiting = false;
   const slots = prev.slots.map((g) => g.map((c) => (c !== null && open.includes(c) ? c : null)));

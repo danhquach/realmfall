@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFER_MAX_MS, emptySlots, slotPetitions } from './petitionSlots.ts';
-import type { Construction } from './model.ts';
+import type { CardId, Construction } from './model.ts';
 
 // Two groups as in the Petitions tile: Civil (tavern, storehouse), Industrial (mill, mine, blacksmith).
 const GROUP: Partial<Record<Construction, number>> = {
@@ -121,5 +121,55 @@ describe('slotPetitions (§14)', () => {
     const copy = JSON.stringify(a);
     seat(['tavern'], true, a);
     expect(JSON.stringify(a)).toBe(copy);
+  });
+
+  describe('with event cards as a last group (§12, §14)', () => {
+    type Entry = Construction | CardId;
+    // Civil and Industrial petitions as above, then the two places of the event cards.
+    const GROUPS: Record<string, number> = { ...GROUP, festival: 2, merchant: 2, drought: 2 };
+    const mixed = (open: Entry[], settle = true, prev = emptySlots<Entry>([2, 3, 2]), now = 0) =>
+      slotPetitions<Entry>(prev, open, (c) => GROUPS[c]!, settle, now);
+
+    it('seats event cards after the petitions, on their own places', () => {
+      const s = mixed(['festival', 'tavern', 'merchant']);
+      expect(s.slots).toEqual([
+        ['tavern', null],
+        [null, null, null],
+        ['festival', 'merchant'],
+      ]);
+    });
+
+    it('holds a new petition that would sit in front of an event card on show, while the pointer is in the list', () => {
+      const on = mixed(['festival']);
+      const held = mixed(['festival', 'mill'], false, on, 100);
+      expect(held.slots[1]).toEqual([null, null, null]);
+      expect(held.slots[2]).toEqual(['festival', null]);
+      expect(held.waitingSince).toBe(100);
+      // Once the pointer leaves, it is seated.
+      expect(mixed(['festival', 'mill'], true, held, 200).slots[1]).toEqual(['mill', null, null]);
+    });
+
+    it('seats a held petition after DEFER_MAX_MS even with the pointer still in the list', () => {
+      const on = mixed(['festival']);
+      const held = mixed(['festival', 'mill'], false, on, 100);
+      const later = mixed(['festival', 'mill'], false, held, 100 + DEFER_MAX_MS);
+      expect(later.slots[1]).toEqual(['mill', null, null]);
+      expect(later.waitingSince).toBeNull();
+    });
+
+    it('seats a new event card at once, behind the petitions, while the pointer is in the list', () => {
+      const on = mixed(['tavern', 'mill']);
+      const next = mixed(['tavern', 'mill', 'drought'], false, on);
+      expect(next.slots[2]).toEqual(['drought', null]);
+      expect(next.waitingSince).toBeNull();
+      expect(next.slots[0]).toEqual(['tavern', null]);
+    });
+
+    it('keeps an event card on its place when the one before it is answered', () => {
+      const on = mixed(['festival', 'merchant']);
+      const after = mixed(['merchant'], false, on);
+      expect(after.slots[2]).toEqual([null, 'merchant']);
+      expect(mixed(['merchant'], true, on).slots[2]).toEqual(['merchant', null]);
+    });
   });
 });

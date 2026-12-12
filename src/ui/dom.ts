@@ -43,6 +43,14 @@ export function setEnabled(b: HTMLButtonElement, enabled: boolean): void {
   if (b.getAttribute('aria-disabled') !== value) b.setAttribute('aria-disabled', value);
 }
 
+/**
+ * When focus is inside `gone`, which is about to be emptied or hidden, moves it to `to`, so a
+ * keyboard player isn't dropped to the top of the page (§14).
+ */
+export function keepFocus(gone: HTMLElement, to: HTMLElement): void {
+  if (gone.contains(document.activeElement)) to.focus();
+}
+
 /** A line cut short on screen keeps its whole text as a tooltip. */
 export function fullText(line: HTMLElement): void {
   const text = line.textContent ?? '';

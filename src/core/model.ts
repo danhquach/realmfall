@@ -160,6 +160,18 @@ export interface ChronicleEntry {
   text: string;
 }
 
+/** The event cards (docs/design.md §12), in table order. */
+export const CARD_IDS = ['travellers', 'plague', 'festival', 'merchant', 'drought'] as const;
+
+export type CardId = (typeof CARD_IDS)[number];
+
+/** An event card waiting for the lord's answer (§12). */
+export interface OpenCard {
+  id: CardId;
+  /** Seconds of play left before its default happens; held while away (§11). */
+  left: number;
+}
+
 /** A recruit in training (§21): a person who becomes a soldier when `left` runs out. */
 export interface Recruit {
   unit: Unit;
@@ -259,6 +271,8 @@ export interface Realm {
   foodBefore: number;
   /** Open petitions, in the order opened (§8). */
   petitions: Petition[];
+  /** Open event cards, in the order opened, at most 2 (§12). */
+  cards: OpenCard[];
   /** Game time until which each building's refused petition can't return (§8); 0 or past for none. */
   refusedUntil: Record<Construction, number>;
   /** Whole seconds each store has sat at its cap, up to a year, 0 below it (§8). */

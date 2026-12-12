@@ -498,8 +498,9 @@ The economy idles, decisions wait. While you're away the village only grows.
   - desertion (§21): no soldier deserts while away, even with no gold;
   - scout reports (§22): none is written while away, and an invasion costs no soldier and no building (below);
   - rivals (§23): no scout, tribute, plunder or conquest happens while away; the rivals themselves still grow, a year at a time, and never past their ceilings, so being away never makes one unbeatable;
-  - Plague and Festival.
-- **Good events** (Bountiful harvest, Rich vein, Travellers settle) still
+  - event cards (§12): none opens, and an open card's clock stops where it was, so being away never
+    answers a card.
+- **Good events** (Bountiful harvest, Rich vein) still
   happen, at most one per hour away: the first event
   slot after each full hour.
 - **Invasions** (§22) are fought automatically, also at most one per hour away: the first
@@ -531,17 +532,53 @@ decision worse? If yes, it waits for the player.
 
 ## 12. Events
 
-One random event every 25 s, written to the Chronicle:
+One random event every 25 s of play, written to the Chronicle. Some happen at once; the rest are
+**event cards** that ask the lord to choose. Each event that can happen is equally likely. None
+touches gold or rivals.
+
+**Events that need no choice:**
 
 | Event | Effect | Only when |
 |---|---|---|
 | Bountiful harvest | +50 + 3 × population grain | — |
-| Plague | −2 people | Population > 6 |
 | Rich vein | +15 ore | A Mine stands |
-| Travellers settle | +3 people | At least 3 free housing |
-| Festival | +10 mood | — |
 
-Each event that can happen is equally likely. None touches gold or rivals.
+### Event cards
+
+A card has a title, a line of text and **two options**. Each option has a **cost** (goods taken when it
+is chosen, so it can only be chosen when the stores hold them) and an **effect** (goods lost or gained,
+people, mood). The two always differ in cost and effect. One option is the card's **default**: it
+always costs nothing, and it is what happens if the card goes unanswered.
+
+| Card | Option 1 | Option 2 | Default | Only when |
+|---|---|---|---|---|
+| Travellers at the gate | Take them in: −30 grain, +3 people (they arrive idle and need 3 free housing) | Turn them away: mood −3 | 2 | At least 3 free housing |
+| Plague | Tend the sick: −40 grain, −1 person | Let it run: −3 people | 2 | Population over 6 |
+| Festival | Hold a feast: −40 grain, mood +10 | No feast: mood −2 | 2 | — |
+| Merchant | Buy tools: −60 grain, +6 tools | Send him away: nothing | 2 | — |
+| Drought | Dig channels: −30 wood | Wait for rain: −40 grain | 2 | A Wheat farm stands |
+
+A loss takes what the store holds and no more; a gain stops at the store's cap (§3); the Chronicle line
+gives the card's amounts. A person who
+leaves is chosen as in §4 (hunger, mood and the plague all send the same people away first).
+
+- **Open cards.** At most **2 cards are open at once**, and a card is never open twice. A roll that picks
+  a card while two are open, or that card is already open, is not made: only the events that can happen
+  count (Bountiful harvest and Rich vein, which need no choice, can always be picked when they can happen).
+  Opening a card writes its title and text to the Chronicle.
+- **Answering.** The player chooses an option on the card (§14); its cost is taken and its effect
+  happens at once. An option whose cost the stores don't hold can't be chosen, and its button says what is
+  missing. An option that brings people needs that much free housing, and says so.
+- **Waiting.** A card waits **15 years** (120 s of play). If it is still open then, its default happens
+  by itself, with no cost. Years are counted only in play: **while away (§11) a card's clock stops**, so
+  being away never answers a card, by default or otherwise, and no card opens.
+- **Chronicle.** Every answer is one Events line, by the player or by the default: "Travellers at the
+  gate: took the travellers in (-30 grain, +3 people)." or, by default, "Plague: no answer in 15 years, so
+  the default stands: let the plague run (-3 people)."
+- **Save.** The open cards are saved with the years left on each (§11); a save is checked like the rest:
+  at most 2 cards, each from the list above, no card twice, and no more time left than a full wait.
+
+New cards (Disasters, #155) are rows of this table: data, not code.
 
 ## 13. Chronicle
 
@@ -557,7 +594,7 @@ and count toward its cap.
 | Petitions | Petitions opened, granted, refused and withdrawn |
 | Commands | Orders and cancels: every cancel is the lord's, whoever asked for the site |
 | Buildings | Sites started, finished and waiting for their cost, and the sites people plan; the first Bakery has its own line when it opens, "The first Bakery opens: bakers turn flour into bread, the best food." |
-| Events | Random events (§12) |
+| Events | Random events, and each event card opened and answered, by the player or by default (§12) |
 | Army | Scout reports, invasions and how they ended, desertions, and every scout, tribute, plunder, conquest and battle against a rival (§21, §22, §23) |
 | Away | The time-away summary (§11) |
 | Realm | Mood band changes, goals reached, the realm's fall |
@@ -581,7 +618,7 @@ The screen reads like a dashboard: each part is a tile with a fixed size and
 place, and only lists scroll inside their tile. The aim is easy reading, so
 every tile keeps one thing per row rather than packing more in.
 
-There are three areas under the stores bar: **Your decisions** (Petitions and
+There are three areas under the stores bar: **Your decisions** (Petitions, which also holds the event cards, and
 Buildings); **the village** (Rivals, People, Goals, the Army and the build queue); and the
 **Chronicle**.
 
@@ -589,15 +626,15 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
   wide and centred.
   Your decisions fill the left column, Petitions over Buildings; Rivals, People and Goals fill the middle, Rivals on top so a tribute is never out of sight, one column that scrolls as one;
   the build queue runs under both, its five slots in
-  one row; the Army sits at the top of the right column, over the Chronicle, which takes the rest. Keyboard and reading order
-  go area by area: Petitions, Buildings, Rivals, People, Goals, the Army, the queue, the
+  one row; the Army sits at the top of the right column, over the Chronicle, which takes the rest.
+  Keyboard and reading order go area by area: Petitions (and events), Buildings, Rivals, People, Goals, the Army, the queue, the
   Chronicle.
 - **Medium (700 to 999 px, or wider but under 700 px tall):** Your decisions on the left; the village over
   the Chronicle on the right, half the height each. The village scrolls as
   one.
 - **Phone (under 700 px):** a tab bar under the stores bar (**Build**,
   **Realm**, **Chronicle**; Build first) picks the area shown with the full
-  height. The Build tab shows how many petitions wait ("Build 3"), from any
+  height. The Petitions tile (with the event cards in it, their full text shown) is in the Build tab; the tab shows how many petitions and event cards wait ("Build 3"), from any
   tab.
 - **Density:** tight spacing; Goals fold to the "Next:" line and start
   folded, so the next goal is always in view. Buttons are at least 44 px on
@@ -628,11 +665,16 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    **Layout.** The boxes wrap in rows after the name and year: wide windows (1140 px and up) take two rows (the bar about 135 px); a window from 700 to 1139 px has smaller boxes and takes up to three rows (the bar 147 px: 21% of 700 px tall, 24.5% of 600 px). On a phone (under 700 px) the boxes are smaller and the bar is a grid of three columns and exactly three rows (125 px in all: 22% of a 568 px screen, under 25% on any screen 500 px tall or more). It has no scroller of its own. Row 1 holds the name and year, the people box and **New game**; the mood box takes two columns of row 2, its number beside its name and its band and reasons on two lines (cut only past about 50 characters, the full text still a tooltip); the other boxes follow, three to a row. Goods not shown yet take no room on a phone (`display: none`; on a wide screen they stay as invisible slots). The boxes keep the goods-list order and never move, marked or not (a steady screen). A shown good that doesn't fit is counted by a **"+N more" button** under the year (a real button: keyboard reachable, `aria-expanded`, its label "Show N more goods"). When a hidden good is marked the button names the worst mark with the box's own cue word ("+8 · 1 Out", worst first: Out, Low, Full), and its label names them all ("Show 8 more goods: 1 out, 2 full"), so a mark is never out of sight. Its text and `aria-expanded` change on the press itself. Pressing it opens the bar to its full height, every shown box in view in the same order, and the button reads "Show less"; pressing it again closes the bar. It is hidden while nothing is cut off and the bar is closed. Its tap area reaches over the name and year above it and the mood box below it: 44 px tall on a touch screen, 28 px with a mouse, and its focus ring is not clipped. The closed bar stays at three rows (125 px, 22% of a 568 px screen); an open one can take half the screen, and pushes the tile below it down rather than covering it. With only the core goods shown, four of the six boxes fit in the bar on a 568 px-tall phone; the full list is in the same order at any width.
 2. **Notices:** the New game question and the fallen realm (§4). They float
    over the screen just under the stores bar, so they never push it down.
-3. **Petitions:** what needs the lord's answer. A card per open petition, grouped by
+3. **Petitions and events:** what needs the lord's answer, one list in one tile. A card per open petition comes first, grouped by
    its building's category (§5; the card's title names it, "Tavern · Civil"), in the order Civil,
    Industrial, and within a group in the order they opened (see *A steady screen*), with Grant and Refuse.
-   Petitions open only while the player is playing (§11), so the tile is
-   often empty: "No petitions."
+   After them come the **event cards** (§12), at most 2, in the order they opened, each with the same card look: its title and the
+   years it has left, its text, and its two options, each one button that says what it costs and does
+   ("Take them in: -30 grain, +3 people"); the default's ends "(default)". An option the stores can't pay for, or that has
+   no room for its people, is greyed and says why on its button ("Take them in: needs 30 grain", like Train, §21).
+   Pressing an option answers the card at once. Petitions and cards open only while the player is playing (§11), so the tile is
+   often empty: "Nothing open." The tile keeps its fixed height and its entries scroll inside it when more are open than fit.
+   On a phone the card's text wraps, so all of it is readable.
 4. **Buildings:** one row per building, grouped by category under a heading (Civil, Industrial,
    Agriculture, Military, §5) and in the order of the building list within each group,
    always in the same place: its sprite (§15), name and how many stand
@@ -680,10 +722,12 @@ player's pointer or focus.
   Civil card) waits and is seated once they leave, or after 2 s at most (the
   wait is capped so a touch screen, which keeps hover after a tap, never hides a
   petition: there only focus in the list counts, not hover). Once they leave, the gaps
-  close up. The seating rule is `slotPetitions()` in `src/core/petitionSlots.ts`.
+  close up. The event cards are one more group in that list, after the petitions, and follow the same rule: a new
+  card takes the first free card of its group at once, and a new petition never seats in front of a card on show while
+  the pointer is in the list. The seating rule is `slotPetitions()` in `src/core/petitionSlots.ts`.
 - Lines cut short on screen keep their full text as a tooltip.
 - The build queue keeps a slot for each of its 5 sites; a free slot says so.
-- Petitions keep a fixed-height tile whether or not any are open, so
+- The Petitions and events tile keeps a fixed-height tile whether or not any are open, so
   Buildings never moves when one opens.
 - A building's row never changes size: on the dashboard its button is a
   fixed width, wide enough for the longest order; in narrower columns it
@@ -737,7 +781,8 @@ Everything above is untested. The balance runner (§18) must check at least:
 4. Petitions: shortage thresholds, backer growth, the 5-year cool-off and
    the grant and refuse mood swings.
 5. Bread (worth 5 food, 1 baker per Bakery), tools (+50%, 10-year wear), Tavern reach and supply.
-6. Storehouse caps and costs, and the event mix.
+6. Storehouse caps and costs, the event mix and the event cards' costs (§12): a policy that pays for cards
+   whenever it can should never stall.
 7. The Army (§21): the making times and inputs, the 0.1 gold/s upkeep (not charged until the Market, #164), the counter
    multipliers and the armour bonus.
 8. Invasions (§22): the 60 s cadence and 30 s warning, the grace years, the strength formula and
@@ -779,6 +824,8 @@ it. The Army (§21) was added after it (#156), invasions with the Wall (§22, #1
   30 gold and a hostile rival's scouted win chance is under 50%; and attack a rival whose scouted win
   chance is at least 70%, plundering it while gold is under 30 and the rival has not been
   plundered, conquering otherwise (a rival in the list is tried in order, one action a second at most).
+- Every policy also answers the open event cards (§12), once a second: it pays for the option that is not
+  the default when the stores hold its cost, and otherwise leaves the card to its default.
 - Its table shows the six core goods (grain to tools, bread included). The other policies give no commands,
   so they never build an Army or a Wall and face every invasion with no defence (§22).
 - Balance checks on the runner (§16): grant when affordable never stalls over
@@ -1651,4 +1698,4 @@ The `conquer` policy (§18) scouts, bargains and attacks by the rules above. The
 **the first conquest comes on every seed 1–5** within 150 years, and prints the conquests under the table. A test also checks that at the year of the first
 conquest a Land of start size (30 units, any style) is out of reach (the scripted army's win chance under 25%) and so is a Country (under 10%).
 
-**Checked with the balance runner** (`npm run sim -- --policy conquer`, seeds 1–5, 200 years): the first conquest comes in years 50–77 (50, 64, 58, 77, 70), and 2–6 rivals fall in 200 years (2, 3, 4, 6, 3). At that first conquest a start-size Land is at most a 17% win chance and a Country at most 4%. With hostile rivals invading, `defend` still repels more invasions than it loses over 100 years on every seed (its Town is the reason Towns start at 10 units, not more).
+**Checked with the balance runner** (`npm run sim -- --policy conquer`, seeds 1–5, 200 years): the first conquest comes in years 38–78 (38, 56, 43, 78, 76), and 1–6 rivals fall in 200 years (2, 3, 3, 6, 1). At that first conquest a start-size Land is under a 25% win chance and a Country under 10% (a test checks it). With hostile rivals invading, `defend` still repels more invasions than it loses over 100 years on every seed (its Town is the reason Towns start at 10 units, not more).

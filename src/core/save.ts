@@ -1,6 +1,8 @@
 import {
   BUILD_MAX,
   BUILDINGS,
+  CARD,
+  CARD_IDS,
   CHRONICLE_KINDS,
   CHRONICLE_MAX,
   CHRONICLE_TEXT_MAX,
@@ -31,6 +33,7 @@ import {
   places,
   type ChronicleEntry,
   type Cost,
+  type OpenCard,
   type Order,
   type Petition,
   type Facts,
@@ -42,7 +45,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -212,6 +215,23 @@ function petition(v: unknown): Petition {
   };
 }
 
+/** An open event card (§12): a card from the list and its time left, no more than a full wait. */
+function card(v: unknown): OpenCard {
+  const o = obj(v);
+  return {
+    id: oneOf(own(o, 'id'), CARD_IDS),
+    // A card whose time reached 0 has already taken its default, so only a positive time is saved.
+    left: num(own(o, 'left'), Number.MIN_VALUE, CARD.years * YEAR_SECONDS),
+  };
+}
+
+/** The open event cards (§12): at most 2, none twice. */
+function cards(v: unknown): OpenCard[] {
+  const list = arr(v, CARD.maxOpen).map(card);
+  if (new Set(list.map((c) => c.id)).size !== list.length) fail();
+  return list;
+}
+
 /** A recruit in training (§21): a unit type from the list and its time left, no more than a full training. */
 function recruit(v: unknown): Recruit {
   const o = obj(v);
@@ -379,6 +399,7 @@ function realm(v: unknown): Realm {
     // Grain plus bread a second ago: two stores' worth.
     foodBefore: num(own(o, 'foodBefore'), 0, 2 * SAVE_LIMITS.amount),
     petitions,
+    cards: cards(own(o, 'cards')),
     // A refusal's cool-off ends at most 5 years from now (§8).
     refusedUntil: record(own(o, 'refusedUntil'), CONSTRUCTIONS, (x) =>
       num(x, 0, time + PETITION.coolOff),
