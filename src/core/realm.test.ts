@@ -340,6 +340,7 @@ describe('tick', () => {
         quarry: 0,
         hopFarm: 0,
         horsePasture: 0,
+        stable: 0,
         orchard: 0,
         brewery: 0,
         tavern: 0,
@@ -381,6 +382,7 @@ describe('createRealm', () => {
       quarry: 0,
       hopFarm: 0,
       horsePasture: 0,
+      stable: 0,
       orchard: 0,
       brewery: 0,
       tavern: 0,
@@ -579,6 +581,7 @@ describe('jobs and places (design §4)', () => {
           quarry: 0,
           hopFarm: 0,
           horsePasture: 0,
+          stable: 0,
           orchard: 0,
           brewery: 0,
           tavern: 0,
@@ -944,6 +947,7 @@ describe('growth (design §4)', () => {
         quarry: 0,
         hopFarm: 0,
         horsePasture: 0,
+        stable: 0,
         orchard: 0,
         brewery: 0,
         tavern: 0,
@@ -1336,6 +1340,7 @@ describe('starvation (design §4)', () => {
         quarry: 0,
         hopFarm: 0,
         horsePasture: 0,
+        stable: 0,
         orchard: 0,
         brewery: 0,
         tavern: 0,
@@ -2158,7 +2163,7 @@ describe('construction queue (design §5)', () => {
 
   it('House, Wheat farm, camp, Mill, Mine and Storehouse level 1 need nothing, the Bakery a Mill', () => {
     for (const c of CONSTRUCTIONS) {
-      if (!['bakery', 'brewery', 'blacksmith', 'barracks', 'armory', 'wall'].includes(c))
+      if (!['bakery', 'brewery', 'blacksmith', 'barracks', 'armory', 'stable', 'wall'].includes(c))
         expect(unmetNeeds(crew(0), c)).toEqual([]);
     }
     expect(needText({ building: 'wheatFarm', level: 1 })).toBe('Wheat farm');
@@ -2168,7 +2173,7 @@ describe('construction queue (design §5)', () => {
 
   it('tops each construction at its maximum', () => {
     expect(CONSTRUCTIONS.map((c) => CONSTRUCTION_INFO[c].max)).toEqual([
-      ...Array(19).fill(Infinity),
+      ...Array(20).fill(Infinity),
       STOREHOUSE_MAX,
       WALL.max,
     ]);
@@ -2261,6 +2266,7 @@ describe('construction queue (design §5)', () => {
         quarry: 0,
         hopFarm: 0,
         horsePasture: 0,
+        stable: 0,
         orchard: 0,
         brewery: 0,
         tavern: 0,
@@ -2554,6 +2560,7 @@ describe('people build basic needs (design §6)', () => {
         quarry: 0,
         hopFarm: 0,
         horsePasture: 0,
+        stable: 0,
         orchard: 0,
         brewery: 0,
         tavern: 0,

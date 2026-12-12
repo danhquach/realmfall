@@ -20,6 +20,7 @@ import {
   scoutReport,
   storeCaps,
   tick,
+  train,
   type Realm,
 } from './realm.ts';
 import { CARD, DEMAND, PETITION, YEAR_SECONDS, openCard } from './realm.ts';
@@ -77,6 +78,7 @@ function played(): Realm {
       quarry: 0,
       hopFarm: 0,
       horsePasture: 0,
+      stable: 0,
       orchard: 0,
       brewery: 0,
       tavern: 0,
@@ -154,6 +156,7 @@ describe('save round trip', () => {
       quarry: 0,
       hopFarm: 0,
       horsePasture: 0,
+      stable: 0,
       orchard: 0,
       brewery: 0,
     });
@@ -205,7 +208,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(29);
+    expect(SAVE_VERSION).toBe(30);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -313,6 +316,7 @@ describe('save round trip', () => {
       'mine',
       'orchard',
       'quarry',
+      'stable',
       'tavern',
       'well',
       'wheatFarm',
@@ -470,6 +474,7 @@ describe('parse rejects bad saves', () => {
         quarry: 0,
         hopFarm: 0,
         horsePasture: 0,
+        stable: 0,
         orchard: 0,
         brewery: 0,
         tavern: 0,
@@ -834,6 +839,7 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
       quarry: 0,
       hopFarm: 0,
       horsePasture: 0,
+      stable: 0,
       orchard: 0,
       brewery: 0,
       tavern: 0,
@@ -1185,6 +1191,7 @@ describe('levels and build counts in a save', () => {
         quarry: 0,
         hopFarm: 0,
         horsePasture: 0,
+        stable: 0,
         orchard: 0,
         brewery: 0,
         tavern: 0,
@@ -2019,10 +2026,10 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 29: a save from before the Horse pasture starts a new game', () => {
-    expect(SAVE_VERSION).toBe(29);
+  it('is version 30: a save from before the Stable starts a new game', () => {
+    expect(SAVE_VERSION).toBe(30);
     const old = saved(garrisoned());
-    old.version = 28;
+    old.version = 29;
     expect(parse(JSON.stringify(old))).toBeNull();
   });
 
@@ -3379,6 +3386,95 @@ describe('the Horse pasture and horses in a save (design §3, §5)', () => {
     const over = parse(corrupt(['stores', 'horses'], 1e9));
     expect(over).not.toBeNull();
     expect(tick(over!, 1).stores.horses).toBe(storeCaps(over!).horses);
+  });
+});
+
+describe('the Stable in a save (design §5, §21)', () => {
+  it('round-trips a Stable and a recruit of cavalry, and a new game starts with none', () => {
+    const r = played();
+    const riding: Realm = {
+      ...r,
+      buildings: { ...r.buildings, barracks: 1, stable: 2 },
+      stores: { ...r.stores, horses: 3, swords: 3 },
+      training: [{ unit: 'cavalry', left: 2 }],
+      army: { ...r.army, cavalry: 4 },
+    };
+    expect(parse(serialize(riding))).toEqual(riding);
+    expect(createRealm(1).buildings.stable).toBe(0);
+  });
+
+  it('needs the Stable key in the buildings and its cool-off', () => {
+    expect(parse(without(['buildings', 'stable']))).toBeNull();
+    expect(parse(without(['refusedUntil', 'stable']))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 0.5],
+    ['NaN or Infinity (saved as null)', null],
+    ['a string', '1'],
+    ['an array', [1]],
+    ['past the limit', 1e301],
+    ['an object with a prototype key', JSON.parse('{"__proto__":{"polluted":true}}')],
+  ])('rejects a Stable count that is %s', (_, n) => {
+    expect(parse(corrupt(['buildings', 'stable'], n))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['text with a bidi override', 'stable' + String.fromCodePoint(0x202e) + 'evil'],
+    ['text with a zero-width space', 'sta' + String.fromCodePoint(0x200b) + 'ble'],
+    ['an oversized key', 's'.repeat(100_000)],
+    ['a prototype key', '__proto__'],
+    ['a constructor key', 'constructor'],
+    ['the plural', 'stables'],
+  ])('rejects an unknown building key that is %s', (_, key) => {
+    const save = saved();
+    const part = save.realm.buildings as Record<string, unknown>;
+    save.realm.buildings = JSON.parse(
+      JSON.stringify(part).replace('{', `{${JSON.stringify(key)}:{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('rejects an oversized or hostile cavalry recruit and army count', () => {
+    for (const n of [-1, 1.5, null, '2', 1e301]) {
+      expect(parse(corrupt(['army', 'cavalry'], n))).toBeNull();
+    }
+  });
+
+  it('writes the first-Stable Chronicle line as plain text that loads back', () => {
+    const r = played();
+    const text =
+      'The first Stable opens: the Barracks can now train cavalry from a horse and a sword.';
+    const next: Realm = {
+      ...r,
+      chronicle: [...r.chronicle, { year: r.year, kind: 'buildings' as const, text }],
+    };
+    expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
+  });
+
+  it('rejects a Chronicle line that hides text with bidi or zero-width characters', () => {
+    for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
+      const r = played();
+      const text = 'The first Stable opens' + String.fromCodePoint(code) + '.';
+      const line = { year: r.year, kind: 'buildings' as const, text };
+      expect(parse(serialize({ ...r, chronicle: [...r.chronicle, line] }))).not.toEqual(
+        expect.objectContaining({ chronicle: expect.arrayContaining([line]) }),
+      );
+    }
+  });
+
+  it('plays on from a load exactly as without one', () => {
+    const r = played();
+    const riding: Realm = {
+      ...r,
+      buildings: { ...r.buildings, barracks: 1, stable: 1 },
+      stores: { ...r.stores, horses: 5, swords: 5 },
+    };
+    const trained = train(riding, 'cavalry');
+    expect(advance(parse(serialize(trained))!, 120).realm).toEqual(advance(trained, 120).realm);
   });
 });
 

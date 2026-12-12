@@ -59,6 +59,7 @@ const village = (people: number, houses: number, mood: number = MOOD.start): Rea
     quarry: 0,
     hopFarm: 0,
     horsePasture: 0,
+    stable: 0,
     orchard: 0,
     brewery: 0,
     tavern: 0,
