@@ -4,6 +4,7 @@ import {
   CHRONICLE_MAX,
   goalLine,
   isFallen,
+  lateReport,
   markFallen,
   tick,
   type Away,
@@ -74,7 +75,7 @@ export function catchUp(realm: Realm, away: number): Realm {
   if (isFallen(realm)) return markFallen(realm);
   const seconds = Number.isFinite(away) ? away : 0;
   if (seconds < AWAY_SUMMARY_MIN) return advance(realm, seconds).realm;
-  return summarise(realm, advance(realm, seconds, awayFrom(realm)).realm);
+  return lateReport(summarise(realm, advance(realm, seconds, awayFrom(realm)).realm));
 }
 
 /**
@@ -116,5 +117,5 @@ export function play(
   const elapsed = Number.isFinite(real) ? real * speed : 0;
   if (!(real >= AWAY_SUMMARY_MIN) || elapsed === 0) return advance(realm, pending + elapsed);
   const away = advance(realm, pending + elapsed, awayFrom(realm));
-  return { realm: summarise(realm, away.realm), pending: away.pending };
+  return { realm: lateReport(summarise(realm, away.realm)), pending: away.pending };
 }

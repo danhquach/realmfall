@@ -3,11 +3,13 @@ import {
   BUILDINGS,
   CHRONICLE_KINDS,
   CHRONICLE_MAX,
+  CHRONICLE_TEXT_MAX,
   CONSTRUCTION_INFO,
   CONSTRUCTIONS,
   DESERT_EVERY,
   JOBS,
   GOALS,
+  INVASION,
   MOOD,
   PETITION,
   PETITIONABLE,
@@ -25,10 +27,12 @@ import {
   type Petition,
   type Realm,
   type Recruit,
+  type Scouted,
+  WALL,
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -51,7 +55,7 @@ export const SAVE_LIMITS = {
   /** Far past any reachable level; caps stay finite up to ~640. */
   storehouse: STOREHOUSE_MAX,
   nameChars: 40,
-  textChars: 200,
+  textChars: CHRONICLE_TEXT_MAX,
 } as const;
 
 /** Realm names: "Fenmere", or a numbered one "Fenmere 2". */
@@ -195,6 +199,28 @@ function recruit(v: unknown): Recruit {
   };
 }
 
+/** Invasions fought (§22): repelled, lost, and how many of them were fought live, which can't be more than all. */
+function invasions(v: unknown): Realm['invasions'] {
+  const count = record(v, ['repelled', 'lost', 'live'], (x) => int(x, 0, SAVE_LIMITS.count));
+  if (count.live > count.repelled + count.lost) fail();
+  return count;
+}
+
+/**
+ * The announced invasion (§22), or null: its number and at least one unit of the types. It was announced 30 s
+ * before it arrives and is gone when it does, so the clock must be inside that window.
+ */
+function scouted(v: unknown, time: number): Scouted | null {
+  if (v === null) return null;
+  const o = obj(v);
+  const slot = int(own(o, 'slot'), 1, SAVE_LIMITS.time);
+  const units = record(own(o, 'units'), UNITS, (x) => int(x, 0, SAVE_LIMITS.count));
+  const arrives = slot * INVASION.every;
+  if (time < arrives - INVASION.warn || time >= arrives) fail();
+  if (UNITS.every((u) => units[u] === 0)) fail();
+  return { slot, units };
+}
+
 function entry(v: unknown, year: number): ChronicleEntry {
   const o = obj(v);
   return {
@@ -215,6 +241,7 @@ function realm(v: unknown): Realm {
   if (new Set(goals).size !== goals.length) fail();
   const buildings = record(own(o, 'buildings'), BUILDINGS, count);
   const storehouse = int(own(o, 'storehouse'), 0, SAVE_LIMITS.storehouse);
+  const wall = int(own(o, 'wall'), 0, WALL.max);
   const queue = arr(own(o, 'queue'), QUEUE_MAX).map(order);
   // One site is worked at a time (§6), and a level starts only once no lower level of it is queued.
   const started = queue.filter((q) => q.started);
@@ -230,7 +257,7 @@ function realm(v: unknown): Realm {
   // Built plus queued stays within each building's max (the Storehouse's top level).
   for (const c of CONSTRUCTIONS) {
     const max = CONSTRUCTION_INFO[c].max;
-    const have = c === 'storehouse' ? storehouse : buildings[c];
+    const have = c === 'storehouse' ? storehouse : c === 'wall' ? wall : buildings[c];
     const ordered = queue.reduce((sum, q) => (q.building === c ? sum + q.count : sum), 0);
     if (have + ordered > max) fail();
   }
@@ -251,6 +278,7 @@ function realm(v: unknown): Realm {
     unrest: num(own(o, 'unrest'), 0, MOOD.angryLeaveEvery),
     buildings,
     storehouse,
+    wall,
     queue,
     // Grain plus flour a second ago: two stores' worth.
     foodBefore: num(own(o, 'foodBefore'), 0, 2 * SAVE_LIMITS.amount),
@@ -272,6 +300,8 @@ function realm(v: unknown): Realm {
     // Seconds of unpaid upkeep banked toward a desertion: play never banks a whole one (§21),
     // so the bound is the largest number below DESERT_EVERY.
     unpaid: num(own(o, 'unpaid'), 0, DESERT_EVERY - Number.EPSILON),
+    invasions: invasions(own(o, 'invasions')),
+    scouted: scouted(own(o, 'scouted'), time),
   };
   // Output comes only from filled places (§4): no more workers than a workplace holds.
   // Builder places shrink as people leave, so builders are re-sorted, not checked.

@@ -11,6 +11,7 @@ const KIND_NAMES: Record<ChronicleKind, string> = {
   commands: 'Commands',
   events: 'Events',
   buildings: 'Buildings',
+  army: 'Army',
   away: 'Away',
   realm: 'Realm',
 };

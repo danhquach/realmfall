@@ -14,6 +14,7 @@ import { isFallen } from './fallen.ts';
 import { workSpeed } from './mood.ts';
 import { JOB_WORDS, PEOPLE, places, population, shortfall, toolsHeld } from './people.ts';
 import { strength } from './tools.ts';
+import { WALL, wallPercent } from './wall.ts';
 import { acceptPetition, refuseCost } from './refusal.ts';
 import {
   addStore,
@@ -160,6 +161,17 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     needs: [],
     laterNeeds: { from: 2, needs: [{ building: 'mine', level: 1 }] },
   },
+  wall: {
+    name: 'Wall',
+    // TODO(#154 RF-425): switch the Wall's cost to stone from the Quarry once stone exists.
+    cost: { wood: 100, ore: 30 },
+    costGrowth: 2,
+    work: 50,
+    workGrowth: 2,
+    max: WALL.max,
+    levelled: true,
+    needs: [{ building: 'barracks', level: 1 }],
+  },
 };
 
 /** Sites the queue holds at most (§6). */
@@ -170,7 +182,7 @@ export const BUILD_MAX = 10;
 
 /** How many of `c` are built, or its level. */
 export function built(realm: Realm, c: Construction): number {
-  return c === 'storehouse' ? realm.storehouse : realm.buildings[c];
+  return c === 'storehouse' ? realm.storehouse : c === 'wall' ? realm.wall : realm.buildings[c];
 }
 
 /** How many of `c` the queue will build: the sum of its orders' counts. */
@@ -597,6 +609,8 @@ function finishSite(realm: Realm, index: number): Realm {
       'buildings',
       `Raised the Storehouse to level ${n}.`,
     );
+  if (c === 'wall')
+    return chronicle({ ...realm, queue, wall: n }, 'buildings', `Raised the Wall to level ${n}.`);
   const next = { ...realm, queue, buildings: { ...realm.buildings, [c]: n } };
   const { name, levelled } = CONSTRUCTION_INFO[c];
   const text = levelled ? `Raised ${name} to level ${n}.` : `Built ${orderLabel(c, n, count)}.`;
@@ -654,6 +668,7 @@ const WORKPLACE_JOB: Partial<Record<Construction, Job>> = {
 export function buildingDetail(realm: Realm, c: Construction): string {
   if (c === 'house') return `Room for ${housingCap(realm)} people`;
   if (c === 'storehouse') return "Raises every store's cap";
+  if (c === 'wall') return `+${wallPercent(realm.wall)}% defence`;
   // Each Barracks trains one recruit at a time (§21).
   if (c === 'barracks') {
     const n = realm.buildings.barracks;

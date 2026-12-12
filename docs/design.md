@@ -161,8 +161,8 @@ A realm with no one left has fallen, and the run is over.
 ## 5. Buildings
 
 **Build more** of a building: every one costs the same and takes the same
-build work as the first, however many stand. **Upgrade** (the Storehouse
-only): each level costs more and does more.
+build work as the first, however many stand. **Upgrade** (the Storehouse and
+the Wall): each level costs more and does more.
 
 | Building | Cost | Build work | Needs | Worker places | Gives |
 |---|---|---|---|---|---|
@@ -177,9 +177,10 @@ only): each level costs more and does more.
 | Fletcher | 60 wood | 40 | — | 1 fletcher | Bows and crossbows (§21) |
 | Armory | 80 wood, 30 ore | 60 | A Blacksmith | 2 armourers | Spears, halberds, swords, shields and armour (§21) |
 | Storehouse level n | see below | 30 × 2ⁿ⁻¹ | Level n − 1; a Mine from level 2 | — | Bigger caps |
+| Wall level n | 100 × 2ⁿ⁻¹ wood, 30 × 2ⁿ⁻¹ ore | 50 × 2ⁿ⁻¹ | Level n − 1; a Barracks; at most level 5 | — | +20% defence per level against invasions (§22) |
 
 House, Farm and Woodcutter's camp are the **basic buildings**: people start
-them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Barracks, Fletcher and Armory are commands only: nobody petitions for them (§21).
+them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Barracks, Fletcher, Armory and Wall are commands only: nobody petitions for them (§21, §22). TODO(#154 RF-425): the Wall's cost switches to stone from the Quarry once stone exists.
 
 A building whose requirement is later lost keeps working (nothing is ever
 destroyed in the first build).
@@ -440,14 +441,20 @@ The economy idles, decisions wait. While you're away the village only grows.
   - hunger departures: no one leaves from hunger and the realm can't fall,
     though a shortfall still slows work and stops growth;
   - desertion (§21): no soldier deserts while away, even with no gold;
+  - scout reports (§22): none is written while away, and an invasion costs no soldier and no building (below);
   - Plague and Festival.
 - **Good events** (Bountiful harvest, Rich vein, Travellers settle) still
   happen, at most one per hour away: the first event
   slot after each full hour.
+- **Invasions** (§22) are fought automatically, also at most one per hour away: the first
+  invasion slot (every 60 s) after each full hour. The grace period (§22) still applies. Defended
+  with the army and Wall as they stand: a lost defence costs stores only (§22 *Away*), no
+  soldier falls and no building burns, and a won one costs nothing. So being away never shrinks
+  the population, and a realm with no army still isn't fallen after 8 hours.
 - Goals reached while away are written after the "Away" line.
 - The "Away" Chronicle line sums up the absence: time away, the change in
   grain, flour, wood, ore and tools, and in people (with "(+3 soldiers)" after them when soldiers were trained
-  meanwhile), the buildings finished and the good events (gold and weapons are left out, to keep the line short).
+  meanwhile), the buildings finished and the good events (invasions have their own lines, gold and weapons are left out, to keep the line short).
 
 The test for every new system: does being away make the player's next
 decision worse? If yes, it waits for the player.
@@ -495,8 +502,9 @@ and count toward its cap.
 | Commands | Orders and cancels: every cancel is the lord's, whoever asked for the site |
 | Buildings | Sites started, finished and waiting for their cost, and the sites people plan |
 | Events | Random events (§12) |
+| Army | Scout reports, invasions and how they ended, and desertions (§21, §22) |
 | Away | The time-away summary (§11) |
-| Realm | Mood band changes, goals reached, desertions (§21), the realm's fall |
+| Realm | Mood band changes, goals reached, the realm's fall |
 
 **The log pane.** The Chronicle is its own pane of fixed size, newest line at
 the top; its lines scroll inside it, so a new line never moves the rest of the
@@ -557,7 +565,7 @@ Buildings); **the village** (People, Goals, the Army and the build queue); and t
    often empty: "No petitions."
 4. **Buildings:** one row per building, in the order of the building list
    (§5), always in the same place: its sprite (§15), name and how many stand
-   (the Storehouse: its level), what it gives or employs ("Room for 15
+   (the Storehouse and the Wall: their level), what it gives or employs ("Room for 15
    people", "6 of 6 farmers"), and its command (§9): how many to build
    (− ×1 +) and a Build or Upgrade button with the cost on one line. A
    building whose requirement isn't met is dimmed and its button says what it
@@ -571,7 +579,10 @@ Buildings); **the village** (People, Goals, the Army and the build queue); and t
 7. **Army** (§21): a row per unit type, always the same six, each with how many
    stand, its weapons in store and a **Train** button that says what it needs
    when it can't be pressed ("Needs: a Barracks", "Needs spears: 0 / 1", "Queue full"); under them the
-   training list with a Cancel per recruit, and the line "12 soldiers · 12 armed · 5 armoured".
+   training list with a Cancel per recruit, and the line "12 soldiers · 12 armed · 5 armoured". Under that, the
+   **Wall line** ("Wall level 2 (+40% defence)", §22) and the **warning line**: while an invasion is
+   announced, "Bandits arrive in 24 s: about 10, mostly spearmen, some archers." (§22), so the player can train the counter.
+   Without one it is empty, and its three lines of height are kept either way (a longer warning is cut there, its full text a tooltip).
 8. **Build queue:** a slot per site (§6), each with its progress, who asked
    for it and Cancel.
 9. **Chronicle** pane (§13).
@@ -603,7 +614,7 @@ player's pointer or focus.
   fills the row under the name, two lines high.
 - A command's button keeps one size whatever it says.
 - The People tile keeps a row for every job.
-- The Army tile keeps a row for every unit type, and its training list a fixed height of its own that scrolls inside.
+- The Army tile keeps a row for every unit type, a Wall line and a three-line warning line (empty when no invasion is announced), and its training list a fixed height of its own that scrolls inside.
   Its count line wraps in a narrow column and always keeps two lines, so it never changes height. On a short window the tile scrolls
   inside itself and the Chronicle keeps room for its filters and a few lines (11em).
 
@@ -619,7 +630,7 @@ player's pointer or focus.
 - **Transparent background,** PNG, no metadata naming a machine, user or tool
   account.
 - **Sprite set:** House, Farm, Woodcutter's camp, Mill, Mine, Blacksmith,
-  Storehouse, Tavern, Barracks, Fletcher, Armory, building site, villager, ground and tree. Ground is the
+  Storehouse, Tavern, Barracks, Fletcher, Armory, Wall, building site, villager, ground and tree. Ground is the
   one full tile: it is the background the others stand on.
 - **Source:** each sprite is drawn as text in `src/art/sprites.ts` (one
   character per pixel: a palette index 0–f or "." for transparent);
@@ -652,11 +663,14 @@ Everything above is untested. The balance runner (§18) must check at least:
 6. Storehouse caps and costs, and the event mix.
 7. The Army (§21): the making times and inputs, the 0.1 gold/s upkeep (not charged until the Market, #154), the counter
    multipliers and the armour bonus.
+8. Invasions (§22): the 60 s cadence and 30 s warning, the grace years, the strength formula and
+   early cap, the Wall's +20%, the losses and loot, and whether a realm with no army survives
+   them without stalling (§18 *defend*).
 
 ## 17. First build scope
 
 A playable web build of §3–§15 with save and time away. Nothing in §20 is in
-it. The Army (§21) was added after it (#156).
+it. The Army (§21) was added after it (#156), and invasions with the Wall (§22, #157).
 
 ## 18. Tech
 
@@ -668,17 +682,25 @@ it. The Army (§21) was added after it (#156).
 - `npm run sim` plays a run headless with a named petition policy (grant all,
   refuse all, grant when affordable) and prints people, mood and stores per
   year (`--years N`, `--seed N`, `--policy NAME`; default 100 years on seed 1
-  with `grant-affordable`; the others are `grant-all` and `refuse-all`),
+  with `grant-affordable`; the others are `grant-all`, `refuse-all` and `defend`),
   to compare balance changes run against run. The lord only answers
   petitions, once a second: grant when affordable grants a petition once the
   stores hold its cost; no commands are given. Under the table it says how the
   run ended: fallen, stalled (20 years with no new building, Storehouse level
-  or population peak) or never stalled.
-- Its table shows the five core goods (grain to tools); the scripted lord gives no commands, so it never builds an Army.
+  or population peak, the Wall's levels counting as buildings) or never stalled; and how many
+  invasions were repelled and how many lost (§22).
+- **`defend`** is grant when affordable plus commands (§9, §21, §22), once a second: once
+  affordable, order a Barracks, then once it stands a Fletcher and an Armory (when its Blacksmith stands); keep
+  training the unit that counters the announced invasion's most numerous type while its weapons
+  are in store (any unit with weapons in store when none is announced), as long as soldiers are
+  under one sixth of the population; and raise the Wall a level whenever it can be ordered and paid.
+- Its table shows the five core goods (grain to tools). The other policies give no commands,
+  so they never build an Army or a Wall and face every invasion with no defence (§22).
 - Balance checks on the runner (§16): grant when affordable never stalls over
-  100 years on seed 1; refuse all ends fallen or stagnant. As §7 expects, a
+  100 years on seed 1, invasions included; refuse all ends fallen or stagnant. As §7 expects, a
   refusing realm stalls near 290 people, which takes it about 280 years, so
-  that check runs 400 years.
+  that check runs 400 years. `defend` repels more invasions than it loses over its first
+  60 years on seed 1.
 
 ## 19. Next systems
 
@@ -689,7 +711,7 @@ After the playable build, ordered by how much they add to the endless loop:
 2. **Citizen tiers.** Peasants → artisans → scholars, each needing more goods
    and unlocking better jobs and new petitions.
 3. **A village picture** again, once it can show the true counts, with walking villagers.
-4. **The parked systems** (§20), each decided and redesigned here first. The Army is done (§21); its Wall, the Stable and the rivals are next.
+4. **The parked systems** (§20), each decided and redesigned here first. The Army (§21) and invasions with the Wall (§22) are done; the Stable and the rivals are next.
 
 ### Future upgrades (not planned)
 
@@ -717,7 +739,8 @@ game. They are kept below **word for word** from the previous design, to be
 decided after the playable build. Only their heading levels changed; the §
 numbers inside them point to the previous design's sections, not this one.
 The Army was parked here too and is now designed anew in §21; where the text
-below says "Army" or "§6", read §21.
+below says "Army" or "§6", read §21. Raids were parked here as well and are
+superseded by §22 *Invasions*: where the text below says "raid", read §22.
 
 ### 7. Rivals
 
@@ -903,29 +926,6 @@ garrisons and bandits. At a rival capital, E is multiplied by its wall bonus
   only half as much loot.
 - **Loss:** lose ⌈50%⌉ of soldiers. The rival gains +10% power and turns hostile.
 
-#### Raids
-
-Every 45 s a random hostile rival raids with strength E × (0.4–0.8). It targets
-your weakest garrisoned site next to its land, or your capital if none is.
-
-- **Grace period:** there are no raids before year 10. From year 10 they
-  come once your first Barracks is finished (one still in the construction
-  queue doesn't count). From year 30 they come with or without a Barracks, so
-  skipping it doesn't buy peace. A raid due during the grace period is
-  skipped, not saved up.
-- **Until your first conquest,** a raid's strength is at most
-  max(1.5 × your field army power, 10), so an early realm faces raids it can
-  answer. An empty army still loses to them (strength 10 against a defence
-  of 0). After the first conquest the cap no longer applies.
-
-- **Raid on the capital:** if field army power × (1 + 0.2 × your wall level)
-  ≥ raid strength, the raid is repelled. Otherwise the raiders take 25% of the
-  food and wood above the Storehouse's safe amount (§5), but no more than they
-  can carry: raid strength × 10 in total, split between food and wood in
-  proportion to what's exposed.
-- **Raid on a site:** if the garrison's power ≥ raid strength, it holds.
-  Otherwise the garrison is lost and the rival takes the site.
-
 ### 8. World map
 
 The world is a graph of named places joined by roads, not a tile grid. It's
@@ -1014,7 +1014,7 @@ With 30 mixed soldiers (factor 1.1): 3 × 1.1 ≈ 3.3 years there, 3.3 back. Wit
 
 **While marching:**
 
-- The army doesn't defend the capital, so raids on the capital face only the
+- The army doesn't defend the capital, so raids on the capital (superseded by §22) face only the
   soldiers left at home.
 - Marching units eat 1.5× food (supply lines).
 - The target keeps growing (its level's rate, up to its ceiling, §7), so the win chance shown when
@@ -1113,7 +1113,7 @@ Slots and the level cap bound the total: at most three traits, each at most
 | Source | How | Reward |
 |---|---|---|
 | Conquest | Annex a rival capital (§7) | Its trait |
-| Milestones | One-off goals: 50 people · hold 5 sites · win 10 battles · Storehouse level 3 · repel 5 raids | Pick 1 of 3 rolled traits |
+| Milestones | One-off goals: 50 people · hold 5 sites · win 10 battles · Storehouse level 3 · repel 5 raids (superseded by §22) | Pick 1 of 3 rolled traits |
 | Challenges | While none is active, one is offered every 15 years with a deadline in years (e.g. stockpile 500 food in 3 years, claim a site in 4 years, repel the next raid). Failing costs nothing. | Pick 1 of 2 rolled traits |
 | Market trader | Needs at least one Market. Every 10 years the trader offers 3 rolled traits, each at a random price within its tier's range. | Buy any of them |
 
@@ -1206,7 +1206,7 @@ From *Time* and *Away time*:
   each store, people and soldiers, the good events and trader restocks, and
   that the realm was at peace.
 - **Waits for the player** (skipped, not saved up):
-  - raids;
+  - raids (superseded by §22);
   - Plague and Change of heart;
   - challenge offers; an active challenge's deadline pauses, so it has the
     same years left when you return, and it is neither met nor failed until
@@ -1225,7 +1225,7 @@ From *Chronicle*:
 
 | Kind      | Lines                                                         |
 | --------- | ------------------------------------------------------------- |
-| Raids     | Raids on the capital, repelled or not                         |
+| Raids     | Raids on the capital, repelled or not (superseded by §22)     |
 | Battles   | Battles won and lost                                          |
 | Rivals    | Scouts (with what they revealed), failed scouts, tribute and Change of heart |
 | Traits    | Trait gains, duplicates, slots, swaps, upgrades and sales     |
@@ -1301,8 +1301,8 @@ From *Next systems*:
 ## 21. Army
 
 Soldiers, the buildings that arm them and the unit types that counter each
-other (#156). It redesigns the parked Army (§20) for this game. Not here: the
-Wall and battles (#157), rivals, and everything that needs the Market, the Stable
+other (#156). It redesigns the parked Army (§20) for this game. Battles and the Wall
+are in §22 (#157). Not here: rivals, and everything that needs the Market, the Stable
 or Horse pastures (#154); those are marked where they would plug in.
 
 **Every number below is a starting value and untested** (§16).
@@ -1386,7 +1386,7 @@ empty enemy mix gives ×1. **Armour:** each whole armour in store equips one
 soldier, handed out in table order (Spearmen first) like tools (§5), never used
 up; an armoured soldier fights at ×1.25. The army's power is the sum over its
 soldiers. This is the pure function `armyPower(units, enemyMix, {defending, armoured})`
-that battles (#157) will use; nothing in this build reads it yet.
+that invasion battles (§22) use.
 
 ### Training
 
@@ -1421,7 +1421,7 @@ that battles (#157) will use; nothing in this build reads it yet.
 - **Upkeep:** each soldier draws gold every second (table above); recruits draw none.
 - **Desertion:** with the gold store at 0 and upkeep owed, one soldier deserts every 2 s
   (the unit with the highest upkeep first, then the most numerous, then the first
-  in the table). He becomes idle, and the Chronicle writes it (Realm):
+  in the table). He becomes idle, and the Chronicle writes it (Army, §13):
   "A Spearman deserted: no gold for upkeep." As soon as the upkeep is paid again
   the 2 s count starts over.
 - **Away:** no soldier deserts while away (§11); the count waits for the player.
@@ -1437,3 +1437,139 @@ per unit type, how many stand, the goods it needs and in store, and its Train
 button; the training list; and "N soldiers · N armed · M armoured", where armed is
 every soldier (the weapon is taken when they are ordered, so none stands unarmed) and
 armoured is the whole armour in store, up to the soldiers.
+
+## 22. Invasions
+
+Outsiders attack the realm, and the army and the Wall defend it (#157). It redesigns the
+parked Raids (§20) for this game. The invaders are **bandits** for now; once the rivals
+return (#158), hostile rivals' armies invade too, with their own strength and mix, by the
+same rules. Soldiers fight by the counter table and power of §21.
+
+**Every number below is a starting value and untested** (§16).
+
+### Cadence and the scout report
+
+An invasion arrives every **60 s** of game time: invasion n at n × 60 s. It is announced
+**30 s** before it arrives, by a **scout report**:
+
+- The Chronicle writes it (Army, §13): "Scouts report bandits on the road: about 10, mostly
+  spearmen, some archers and swordsmen. They arrive in 30 s."
+- The Army tile shows the **warning line** (§14) with the countdown: "Bandits arrive in 24 s:
+  about 10, mostly spearmen, some archers and swordsmen."
+- It is rough on purpose. **About:** the count rounded to the nearest 5, at least 5. **Mix:** the
+  most numerous type is "mostly", the others present are "some" ("all spearmen" when there is
+  only one).
+
+The invaders are fixed when the scout report is written, from the realm as it stands then, and
+the player has the 30 s to train the counter. The roll for them comes from the invasion's own
+stream, derived from the run's seed and its number n, so offline catch-up replays the same
+invasions (like the events of §12).
+
+A scout report is not written while away. When an absence ends inside the 30 s before an
+invasion, the scouts report it at once with the seconds left ("They arrive in 20 s."), so it is
+announced and fought as usual, not skipped.
+
+### Grace period
+
+- No invasion before **year 15**.
+- From year 15, an invasion comes only once the first **Barracks** stands (one still in the
+  build queue doesn't count).
+- From **year 30** they come with or without a Barracks, so skipping it doesn't buy peace.
+
+The year is the one at the scout report. An invasion due in the grace period is skipped, not
+saved up: no scout report, no Chronicle line.
+
+### Invaders
+
+- **Count:** 2 + ⌊population / 8⌋, rolled ±25% (rounded, at least 1).
+- **Mix:** bandits are mostly spearmen, with some archers and swordsmen, rolled per invasion:
+
+| Type | Share of the count |
+|---|---|
+| Spearman | 50–70%, less the cavalry |
+| Archer | 30–70% of the rest after the spearmen |
+| Swordsman | what remains |
+| Cavalry | from year 60: 0–10%, taken from the spearmen |
+
+  The count is split by these shares, each type rounded down and the left-over units going to
+  the types with the biggest remainders (a tie goes to the first in the table of §21).
+- **Early cap:** for the first **5 invasions fought live** (repelled or lost; skipped ones and
+  those fought while away don't count, so time away never spends the cap), the invaders' power E (below) is capped at max(1.5 × D, the power of 3 spearmen against
+  your army), D being your defending power (below). The cap scales every type's count down (rounded
+  down, at least one spearman is left), so an early realm faces invasions it can answer, and
+  an empty army (D = 0) still loses to 3 spearmen. After the fifth the cap no longer applies. (#158
+  may change "first 5" to "until the first conquest".)
+
+### The Wall
+
+A building like the Storehouse: each level costs more and does more (§5). Level n costs
+100 × 2ⁿ⁻¹ wood and 30 × 2ⁿ⁻¹ ore with 50 × 2ⁿ⁻¹ build work, up to level 5, and needs a
+Barracks. It is ordered by command only (§9); no petition opens for it (§8).
+
+| Level | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Cost | 100 wood, 30 ore | 200 wood, 60 ore | 400 wood, 120 ore | 800 wood, 240 ore | 1,600 wood, 480 ore |
+| Defence | +20% | +40% | +60% | +80% | +100% |
+
+Each level gives **+20% defence**: the army's power when defending is multiplied by
+1 + 0.2 × the Wall's level.
+
+### Battle
+
+- **Your defending power D** = armyPower(your soldiers, the invaders' mix, defending) × (1 + 0.2 ×
+  Wall level). Archers get their +25% defending, and armour in store equips soldiers as in §21.
+- **Invader power E** = armyPower(the invaders, your soldiers' mix). The invaders wear no armour.
+- **Win chance** = D² / (D² + E²); 0 when D is 0. Squaring favours the stronger side: twice the
+  enemy's power gives 80%. The battle is rolled once from the invasion's stream: repelled when
+  the roll is under the win chance.
+
+| Result | Soldiers lost | Stores | Buildings |
+|---|---|---|---|
+| Repelled | ⌈soldiers × 0.3 × (1 − win chance)⌉ | — | — |
+| Lost | ⌈50%⌉ of the soldiers | 25% of grain, flour, wood, ore and gold taken, at most 10 per invader in all | One burns when E > 2 × D |
+
+- **Soldiers lost** are spread over the types in proportion to how many of each stand: each type
+  loses its share rounded down, and the left-over losses go to the types with the biggest
+  remainders (a tie goes to the first in the table of §21). They are gone: people lost. Recruits and
+  civilians are never touched, and burning spares the Farms and Mills, so an invasion alone can't
+  make the realm fall (§4). Loot is small (10 per invader at most) and never touches the Farms.
+- **Loot:** each of the five goods loses 25% of its store (rounded down). Past the limit of 10 per
+  invader in all, every good's share is scaled down to fit the limit, so the split stays in
+  proportion to what was there. Weapons and tools are never taken.
+- **Burning:** the building the invaders burn is the most numerous of Woodcutter's camp, Mine, Tavern,
+  Blacksmith, Fletcher, Armory and Barracks (a tie goes to the first in that order). Food is
+  never burned: a Farm or a Mill, a House, the Storehouse and the Wall never burn. With none of
+  the others standing, nothing burns.
+
+### Away
+
+Invasions are fought while away (§11), at most one per hour away: the first invasion slot after each full
+hour, with no scout report. The grace period applies. The invaders are rolled from the realm at that moment.
+While away, a **lost** defence costs stores only: the loot is taken, but no soldier falls and
+no building burns. A **repelled** one costs nothing. So being away never shrinks the population and
+the realm can't fall that way.
+
+### Chronicle
+
+Every invasion that is fought, and its result, is written (Army, §13), with the real count and
+mix:
+
+- "Bandits (14: 9 spearmen, 3 archers, 2 swordsmen) were driven off; 2 soldiers fell."
+- "Bandits (14: 9 spearmen, 3 archers, 2 swordsmen) broke through: they took 90 grain, 30 wood;
+  6 soldiers fell; they burned a Woodcutter's camp."
+
+With no soldier lost the line says "no soldiers fell"; while away it says nothing of soldiers or
+fire. A line that would be too long drops the mix and keeps the count.
+
+### Save
+
+The save keeps the Wall's level, how many invasions were repelled, how many lost and how many of
+those were fought live (the first five live ones are capped), and the announced invasion, if any: its number and the units it holds. Each
+is checked against its allow-list on load, and an announcement must be for the
+invasion now being waited for.
+
+### Screen
+
+The Army tile (§14) shows the Wall line and the warning line. The Buildings tile has the Wall's row with
+its Upgrade command. The warning line keeps three lines of height whether or not it has text, so
+nothing moves when an invasion is announced.

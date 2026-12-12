@@ -8,6 +8,8 @@ import {
   TRAIN,
   armyLine,
   cancelTraining,
+  invasionWarning,
+  wallLine,
   shownArms,
   train,
   trainingView,
@@ -233,6 +235,9 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   // row per queue place made once so a focused Cancel keeps focus.
   const armyPanel = panel('Army');
   const armyText = el('p', 'army-line');
+  // The Wall (§22) and the announced invasion (§22): the warning keeps three lines of height empty or not (§14).
+  const wallText = el('p', 'wall-line');
+  const warnText = el('p', 'warn-line');
   const unitList = el('ul', 'rows units');
   unitList.setAttribute('role', 'list');
   const unitUi = UNITS.map((unit) => {
@@ -262,7 +267,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
     return { li, label, cancel };
   });
   withStatus(armyPanel, trainStatus);
-  armyPanel.append(armyText, unitList, trainList);
+  armyPanel.append(armyText, wallText, warnText, unitList, trainList);
   layout.army.append(armyPanel);
 
   // Open petitions, highest backers first (§8, §14): a card each. One card per building that can
@@ -355,6 +360,10 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
 
     setText(armyText, armyLine(realm));
     fullText(armyText);
+    setText(wallText, wallLine(realm));
+    fullText(wallText);
+    setText(warnText, invasionWarning(realm) ?? '');
+    fullText(warnText);
     unitRows(realm).forEach(({ name, count, stock, block }, i) => {
       const { label, detail, btn } = unitUi[i]!;
       setText(label, `${name}  ${count}`);

@@ -659,7 +659,7 @@ describe('upkeep and desertion (design §21)', () => {
     expect(r.unpaid).toBe(0);
     expect(r.chronicle.at(-1)).toEqual({
       year: 1,
-      kind: 'realm',
+      kind: 'army',
       text: 'A Spearman deserted: no gold for upkeep.',
     });
     r = upkeep(upkeep(r, 1), 1);

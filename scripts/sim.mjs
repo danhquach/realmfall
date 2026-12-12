@@ -17,7 +17,7 @@ if ('error' in args) {
 }
 const rows = sim.simulate(args.years, args.seed, args.policy);
 console.log(sim.formatTable(rows));
-console.log(`\n${sim.verdict(rows)}`);
+console.log(`\n${sim.verdict(rows)}\n${sim.invasionLine(rows)}`);
 const seconds = ((performance.now() - started) / 1000).toFixed(2);
 console.log(
   `${args.years} years, seed ${args.seed}, policy ${args.policy}, in ${seconds} s total.`,

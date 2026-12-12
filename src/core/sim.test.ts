@@ -5,6 +5,7 @@ import {
   SIM_LIMITS,
   decide,
   formatTable,
+  invasionLine,
   parseArgs,
   simulate,
   stallYear,
@@ -58,6 +59,43 @@ describe('simulate', () => {
     const at100 = (p: (typeof POLICIES)[number]) => simulate(100, 1, p).at(-1)!;
     expect(at100('grant-all').built).toBeGreaterThan(at100('refuse-all').built);
     expect(at100('grant-affordable').population).toBeGreaterThan(at100('refuse-all').population);
+  });
+
+  it('defend repels more invasions than it loses over 60 years on the default seed (§18, §22)', () => {
+    const rows = simulate(60, SIM_LIMITS.defaultSeed, 'defend');
+    const last = rows.at(-1)!;
+    expect(last.repelled).toBeGreaterThan(last.lost);
+    expect(stallYear(rows)).toBeNull();
+    expect(invasionLine(rows)).toBe(`Invasions: ${last.repelled} repelled, ${last.lost} lost.`);
+  });
+
+  it('defend repels more than it loses over 100 years on seeds 1 to 5, and never stalls', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const rows = simulate(100, seed, 'defend');
+      const last = rows.at(-1)!;
+      expect(last.repelled).toBeGreaterThan(last.lost);
+      expect(stallYear(rows)).toBeNull();
+    }
+  });
+
+  it('the policies that give no commands meet every invasion with no defence', () => {
+    const last = simulate(100, 1, 'grant-affordable').at(-1)!;
+    expect(last.repelled).toBe(0);
+    expect(last.lost).toBeGreaterThan(0);
+  });
+
+  it('counts invasions per year, never going down', () => {
+    const rows = simulate(100, 1, 'defend');
+    rows.forEach((r, i) => {
+      if (i === 0) return;
+      expect(r.repelled).toBeGreaterThanOrEqual(rows[i - 1]!.repelled);
+      expect(r.lost).toBeGreaterThanOrEqual(rows[i - 1]!.lost);
+    });
+  });
+
+  it('accepts the defend policy on the command line', () => {
+    expect(parseArgs(['--policy', 'defend'])).toMatchObject({ policy: 'defend' });
+    expect(invasionLine([])).toBe('Invasions: 0 repelled, 0 lost.');
   });
 
   it('returns no rows for zero years', () => {
@@ -114,6 +152,8 @@ describe('stallYear', () => {
     year,
     population,
     built,
+    repelled: 0,
+    lost: 0,
     mood: 50,
     stores: {
       grain: 0,
