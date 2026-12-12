@@ -38,6 +38,14 @@ describe('storeBoxes: a box for every good (§14)', () => {
     }
   });
 
+  it('shows hops once any are in store or a Hop farm stands', () => {
+    const realm = createRealm(1);
+    const shown = (r: typeof realm) => storeBoxes(r).find((b) => b.good === 'hops')!.shown;
+    expect(shown(realm)).toBe(false);
+    expect(shown({ ...realm, stores: { ...realm.stores, hops: 1 } })).toBe(true);
+    expect(shown({ ...realm, buildings: { ...realm.buildings, hopFarm: 1 } })).toBe(true);
+  });
+
   it('shows the core goods at once and gold and weapons only while they matter', () => {
     const fresh = storeBoxes(createRealm(1));
     expect(fresh.filter((b) => b.shown).map((b) => b.good)).toEqual([

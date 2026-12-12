@@ -40,6 +40,7 @@ function played(): Realm {
       wood: 200,
       ore: 50,
       stone: 0,
+      hops: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -71,6 +72,7 @@ function played(): Realm {
       mine: 0,
       blacksmith: 0,
       quarry: 0,
+      hopFarm: 0,
       tavern: 0,
       chapel: 0,
       market: 0,
@@ -87,6 +89,7 @@ function played(): Realm {
       woodcutter: 0,
       miner: 0,
       quarryman: 0,
+      hopper: 0,
       smith: 0,
       keeper: 0,
       builder: 0,
@@ -140,6 +143,7 @@ describe('save round trip', () => {
       mine: 0,
       blacksmith: 0,
       quarry: 0,
+      hopFarm: 0,
     });
     expect(realm.queue.map((o) => o.building)).toEqual(['house', 'wheatFarm', 'camp']);
     expect(realm.queue[0]).toMatchObject({
@@ -189,7 +193,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(25);
+    expect(SAVE_VERSION).toBe(26);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -288,6 +292,7 @@ describe('save round trip', () => {
       'camp',
       'chapel',
       'fletcher',
+      'hopFarm',
       'house',
       'market',
       'mill',
@@ -448,6 +453,7 @@ describe('parse rejects bad saves', () => {
         mine: 0,
         blacksmith: 0,
         quarry: 0,
+        hopFarm: 0,
         tavern: 0,
         chapel: 0,
         market: 0,
@@ -806,6 +812,7 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
       mine: 2,
       blacksmith: 3,
       quarry: 0,
+      hopFarm: 0,
       tavern: 0,
       chapel: 0,
       market: 0,
@@ -1120,6 +1127,7 @@ describe('construction queue in a save', () => {
         woodcutter: 0,
         miner: 0,
         quarryman: 0,
+        hopper: 0,
         smith: 0,
         keeper: 0,
         builder: SAVE_LIMITS.count,
@@ -1149,6 +1157,7 @@ describe('levels and build counts in a save', () => {
         mine: 0,
         blacksmith: 0,
         quarry: 0,
+        hopFarm: 0,
         tavern: 0,
         chapel: 0,
         market: 0,
@@ -1397,6 +1406,7 @@ describe('a loaded realm runs', () => {
       wood: 0,
       ore: 0,
       stone: 0,
+      hops: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -1879,6 +1889,7 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
         wood: 0,
         ore: 0,
         stone: 0,
+        hops: 0,
         tools: 0,
         gold: 0,
         spears: 0,
@@ -1957,10 +1968,10 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 25: a save from before the Quarry starts a new game', () => {
-    expect(SAVE_VERSION).toBe(25);
+  it('is version 26: a save from before the Hop farm starts a new game', () => {
+    expect(SAVE_VERSION).toBe(26);
     const old = saved(garrisoned());
-    old.version = 24;
+    old.version = 25;
     expect(parse(JSON.stringify(old))).toBeNull();
   });
 
@@ -3024,5 +3035,151 @@ describe('the Quarry and stone in a save (design §3, §5)', () => {
     const over = parse(corrupt(['stores', 'stone'], 1e9));
     expect(over).not.toBeNull();
     expect(tick(over!, 1).stores.stone).toBe(storeCaps(over!).stone);
+  });
+});
+
+describe('the Hop farm and hops in a save (design §3, §5)', () => {
+  /** A played realm with `farms` Hop farms standing and `jobs` changed, as a save string. */
+  const withHopFarm = (farms: number, jobs: Partial<Realm['jobs']>) => {
+    const r = played();
+    return JSON.stringify(
+      saved({
+        ...r,
+        buildings: { ...r.buildings, hopFarm: farms },
+        jobs: { ...r.jobs, ...jobs },
+      }),
+    );
+  };
+
+  it('round-trips hops, hoppers and a Hop farm, and a new game starts with none', () => {
+    const r = played();
+    const growing: Realm = {
+      ...r,
+      buildings: { ...r.buildings, hopFarm: 2 },
+      jobs: { ...r.jobs, hopper: 3 },
+      stores: { ...r.stores, hops: 77.25 },
+    };
+    expect(parse(serialize(growing))).toEqual(growing);
+    expect(createRealm(1).stores.hops).toBe(0);
+    expect(createRealm(1).jobs.hopper).toBe(0);
+    expect(createRealm(1).buildings.hopFarm).toBe(0);
+  });
+
+  it('needs every new key: the hops store, the hopper job, the Hop farm, its cool-off and its cap count', () => {
+    expect(parse(without(['stores', 'hops']))).toBeNull();
+    expect(parse(without(['jobs', 'hopper']))).toBeNull();
+    expect(parse(without(['buildings', 'hopFarm']))).toBeNull();
+    expect(parse(without(['refusedUntil', 'hopFarm']))).toBeNull();
+    expect(parse(without(['atCap', 'hops']))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['NaN or Infinity (saved as null)', null],
+    ['a string', '5'],
+    ['past the limit', 1e301],
+    ['an array', [3]],
+    ['an object with a prototype key', JSON.parse('{"__proto__":{"polluted":true}}')],
+  ])('rejects a hops store that is %s', (_, hops) => {
+    expect(parse(corrupt(['stores', 'hops'], hops))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 1.5],
+    ['past a year', 9],
+    ['a string', '1'],
+  ])('rejects a hops cap count that is %s', (_, n) => {
+    expect(parse(corrupt(['atCap', 'hops'], n))).toBeNull();
+  });
+
+  it('keeps hoppers within their places: two per Hop farm', () => {
+    expect(parse(withHopFarm(1, { hopper: 2 }))).not.toBeNull();
+    expect(parse(withHopFarm(2, { hopper: 4 }))).not.toBeNull();
+    expect(parse(withHopFarm(1, { hopper: 3 }))).toBeNull();
+    expect(parse(withHopFarm(0, { hopper: 1 }))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 0.5],
+    ['NaN (saved as null)', null],
+    ['a string', '1'],
+    ['past the limit', 1e301],
+  ])('rejects a hopper or Hop farm count that is %s', (_, n) => {
+    expect(parse(corrupt(['jobs', 'hopper'], n))).toBeNull();
+    expect(parse(corrupt(['buildings', 'hopFarm'], n))).toBeNull();
+  });
+
+  it.each([
+    ['text with a bidi override', 'hopFarm' + String.fromCodePoint(0x202e) + 'evil'],
+    ['text with a zero-width space', 'hop' + String.fromCodePoint(0x200b) + 'Farm'],
+    ['an oversized key', 'h'.repeat(100_000)],
+    ['a prototype key', '__proto__'],
+    ['a constructor key', 'constructor'],
+    ['the plural', 'hopFarms'],
+    ['the job as a building', 'hopper'],
+  ])('rejects an unknown building key that is %s', (_, key) => {
+    const save = saved();
+    const part = save.realm.buildings as Record<string, unknown>;
+    save.realm.buildings = JSON.parse(
+      JSON.stringify(part).replace('{', `{${JSON.stringify(key)}:{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['jobs', 'hoppers'],
+    ['jobs', '__proto__'],
+    ['stores', 'hop'],
+    ['stores', 'constructor'],
+  ] as const)('rejects an unknown key %s.%s', (field, key) => {
+    const save = saved();
+    const part = save.realm[field] as Record<string, unknown>;
+    save.realm[field] = JSON.parse(
+      JSON.stringify(part).replace('{', `{"${key}":{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('writes the first-Hop-farm Chronicle line as plain text that loads back', () => {
+    const r = played();
+    const text = 'The first Hop farm opens: hoppers grow hops, which the Brewery will brew.';
+    const next: Realm = {
+      ...r,
+      chronicle: [...r.chronicle, { year: r.year, kind: 'buildings' as const, text }],
+    };
+    expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
+  });
+
+  it('rejects a Chronicle line that hides text with bidi or zero-width characters', () => {
+    for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
+      const r = played();
+      const text = 'The first Hop farm opens: hoppers grow hops' + String.fromCodePoint(code) + '.';
+      const line = { year: r.year, kind: 'buildings' as const, text };
+      expect(parse(serialize({ ...r, chronicle: [...r.chronicle, line] }))).not.toEqual(
+        expect.objectContaining({ chronicle: expect.arrayContaining([line]) }),
+      );
+    }
+  });
+
+  it('plays on from a load exactly as without one', () => {
+    const r = played();
+    const growing: Realm = {
+      ...r,
+      buildings: { ...r.buildings, hopFarm: 1 },
+      jobs: { ...r.jobs, hopper: 2 },
+      stores: { ...r.stores, hops: 20 },
+    };
+    expect(advance(parse(serialize(growing))!, 300).realm).toEqual(advance(growing, 300).realm);
+  });
+
+  it('keeps the hops a hostile save holds to the cap once it plays', () => {
+    const over = parse(corrupt(['stores', 'hops'], 1e9));
+    expect(over).not.toBeNull();
+    expect(tick(over!, 1).stores.hops).toBe(storeCaps(over!).hops);
   });
 });

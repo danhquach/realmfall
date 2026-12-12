@@ -54,6 +54,7 @@ const NOBODY = {
   woodcutter: 0,
   miner: 0,
   quarryman: 0,
+  hopper: 0,
   smith: 0,
   keeper: 0,
   builder: 0,
@@ -95,6 +96,7 @@ function works(
       wood: 0,
       ore: 0,
       stone: 0,
+      hops: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -115,6 +117,7 @@ function works(
       mine: 0,
       blacksmith: 0,
       quarry: 0,
+      hopFarm: 0,
       tavern: 0,
       chapel: 0,
       market: 0,
@@ -178,6 +181,7 @@ describe('the Mine and the Blacksmith (§5)', () => {
         wood: 200,
         ore: 50,
         stone: 0,
+        hops: 0,
         tools: 0,
         gold: 0,
         spears: 0,
@@ -213,6 +217,7 @@ describe('the Mine and the Blacksmith (§5)', () => {
         wood: 500,
         ore: 100,
         stone: 0,
+        hops: 0,
         tools: 0,
         gold: 0,
         spears: 0,
@@ -500,6 +505,7 @@ describe('smiths (§3, §4, §5)', () => {
       smith: 1,
       miner: 3,
       quarryman: 0,
+      hopper: 0,
       woodcutter: 2,
     });
     expect(r.stores.ore).toBe(0);
@@ -540,6 +546,7 @@ describe('smiths (§3, §4, §5)', () => {
       smith: 1,
       miner: 1,
       quarryman: 0,
+      hopper: 0,
     });
     // Drain the ore: 1.5 stored, +0.4/s dug, 0.2/s used; the smith is never ore-limited.
     const a = tick(start, 10);
@@ -569,6 +576,7 @@ describe('smiths (§3, §4, §5)', () => {
       smith: 1,
       miner: 1,
       quarryman: 0,
+      hopper: 0,
       woodcutter: 2,
       farmer: 2,
     });
@@ -594,6 +602,7 @@ describe('tools (§5)', () => {
       woodcutter: 2,
       miner: 3,
       quarryman: 0,
+      hopper: 0,
       smith: 1,
       keeper: 0,
       builder: 3,
@@ -633,6 +642,7 @@ describe('tools (§5)', () => {
       woodcutter: 5,
       miner: 6,
       quarryman: 0,
+      hopper: 0,
       builder: 9,
       fletcher: 0,
       armourer: 0,
