@@ -64,7 +64,10 @@ export function awaySummary(realm: Realm, before: Realm, seconds: number): Realm
   const change = (of: (r: Realm) => number) => `${amount(of(before))} to ${amount(of(realm))}`;
   // Lines are shared, never copied, so the new ones are those `before` lacks.
   const old = new Set(before.chronicle);
-  const events = realm.chronicle.filter((c) => !old.has(c) && c.kind === 'events').length;
+  // A disaster running out ("The plague ends") is no event of its own (§12).
+  const events = realm.chronicle.filter(
+    (c) => !old.has(c) && c.kind === 'events' && !/^The (plague|drought) ends/.test(c.text),
+  ).length;
   // Soldiers trained meanwhile (§21): said only when there are some, so the line stays short.
   const trained = soldiers(realm) - soldiers(before);
   const army =

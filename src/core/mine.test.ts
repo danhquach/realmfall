@@ -113,6 +113,7 @@ function works(
       mine: 0,
       blacksmith: 0,
       tavern: 0,
+      well: 0,
       barracks: 0,
       fletcher: 0,
       armory: 0,

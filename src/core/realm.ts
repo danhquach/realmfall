@@ -3,6 +3,8 @@ export * from './model.ts';
 export * from './goals.ts';
 export * from './events.ts';
 export * from './cards.ts';
+export * from './timed.ts';
+export * from './disasters.ts';
 export * from './chronicle.ts';
 export * from './stores.ts';
 export * from './storeBoxes.ts';
@@ -36,12 +38,13 @@ import {
   awayEventDue,
   EVENT,
   eventRng,
-  GOOD_EVENTS,
+  AWAY_EVENTS,
   possibleEvents,
   randomEvent,
 } from './events.ts';
 import { isFallen, markFallen } from './fallen.ts';
 import { cardsStep } from './cards.ts';
+import { timedStep } from './disasters.ts';
 import { petitionsEverySecond } from './petitions.ts';
 import { trainingStep, upkeep, upkeepCharged } from './army.ts';
 import { invasionSlots } from './invasion.ts';
@@ -110,6 +113,7 @@ export function createRealm(seed: number): Realm {
       mine: 0,
       blacksmith: 0,
       tavern: 0,
+      well: 0,
       barracks: 0,
       fletcher: 0,
       armory: 0,
@@ -121,6 +125,7 @@ export function createRealm(seed: number): Realm {
     foodBefore: 0,
     petitions: [],
     cards: [],
+    timed: [],
     refusedUntil: {
       house: 0,
       wheatFarm: 0,
@@ -130,6 +135,7 @@ export function createRealm(seed: number): Realm {
       mine: 0,
       blacksmith: 0,
       tavern: 0,
+      well: 0,
       barracks: 0,
       fletcher: 0,
       armory: 0,
@@ -229,11 +235,12 @@ export function everySecond(realm: Realm, away = false): Realm {
  * Army (§21): recruits train (also while away), and the upkeep step runs only when
  * upkeepCharged() says so (not yet: gold has no income until the Market, #164).
  *
- * Event cards (§12): open cards count down their 15 years of play and take their default at 0.
+ * Event cards (§12): open cards count down their 15 years of play and take their default at 0. A drought or a plague
+ * running counts down its time too, in play and away alike, and a plague's sick are back idle when it ends.
  *
  * Away (§11): while `away` is set, the economy runs as above but what needs a
- * decision waits: only good events, at most one per hour away; event cards open none and stop their clocks; mood and hunger
- * are held where they were, so no one leaves and the realm can't fall. A
+ * decision waits: only events, at most one per hour away, a disaster taking its default at once (§12); event cards open none and stop their clocks; mood and hunger
+ * are held where they were, so no one leaves from them and the realm can't fall (a disaster never takes the last person). A
  * shortfall still slows work and stops growth.
  */
 export function tick(realm: Realm, dt: number, away: Away | null = null): Realm {
@@ -263,7 +270,7 @@ interface Happening {
   run: (realm: Realm) => Realm;
 }
 
-/** Every event and invasion in (from, to], in time order. While `away`, only the hourly good events and invasions (§11). */
+/** Every event and invasion in (from, to], in time order. While `away`, only the hourly events and invasions (§11). */
 function happenings(seed: number, from: number, to: number, away: Away | null): Happening[] {
   const list: Happening[] = [];
   for (let n = Math.floor(from / EVENT.every) + 1; n <= Math.floor(to / EVENT.every); n++) {
@@ -274,14 +281,15 @@ function happenings(seed: number, from: number, to: number, away: Away | null): 
         at,
         run: (r) => {
           const rng = eventRng(seed, n);
-          // Only the good events that can happen now: a vein needs a Mine (§12).
-          const possible = possibleEvents(r);
+          // Only the events that can happen now: a vein needs a Mine, a disaster its condition (§12).
+          const possible = possibleEvents(r, true);
           return applyEvent(
             r,
             pick(
               rng,
-              GOOD_EVENTS.filter((e) => possible.includes(e)),
+              AWAY_EVENTS.filter((e) => possible.includes(e)),
             ),
+            true,
           );
         },
       });
@@ -332,6 +340,8 @@ function step(realm: Realm, dt: number, away: Away | null, end = realm.time + dt
   next = construct(next, buildRate(realm) * dt);
   // Open event cards wait, and take their default after 15 years of play, never while away (§12).
   next = cardsStep(next, dt, away !== null);
+  // A disaster's effect runs down in play and while away alike: the economy is replayed in full (§11, §12).
+  next = timedStep(next, dt);
   // Years and events run in time order, so each event meets the year of its moment.
   const toYear = (at: number) => {
     const year = 1 + Math.floor(at / YEAR_SECONDS);

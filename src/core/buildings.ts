@@ -143,6 +143,17 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     levelled: false,
     needs: [],
   },
+  well: {
+    name: 'Well',
+    category: 'civil',
+    cost: { wood: 50 },
+    costGrowth: 1,
+    work: 30,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [],
+  },
   barracks: {
     name: 'Barracks',
     category: 'military',
@@ -719,6 +730,7 @@ const WORKPLACE_JOB: Partial<Record<Construction, Job>> = {
 export function buildingDetail(realm: Realm, c: Construction): string {
   if (c === 'house') return `Room for ${housingCap(realm)} people`;
   if (c === 'storehouse') return "Raises every store's cap";
+  if (c === 'well') return 'Fire, plague, drought';
   if (c === 'wall') return `+${wallPercent(realm.wall)}% defence`;
   // Each Barracks trains one recruit at a time (§21).
   if (c === 'barracks') {

@@ -53,7 +53,7 @@ export type Job = (typeof JOBS)[number];
 
 /**
  * Buildings and how many of each stand (docs/design.md §5): House, Wheat farm, Woodcutter's camp, Mill, Bakery, Mine,
- * Blacksmith, Tavern, Barracks, Fletcher and Armory.
+ * Blacksmith, Tavern, Well, Barracks, Fletcher and Armory.
  */
 export const BUILDINGS = [
   'house',
@@ -64,6 +64,7 @@ export const BUILDINGS = [
   'mine',
   'blacksmith',
   'tavern',
+  'well',
   'barracks',
   'fletcher',
   'armory',
@@ -160,8 +161,17 @@ export interface ChronicleEntry {
   text: string;
 }
 
-/** The event cards (docs/design.md §12), in table order. */
-export const CARD_IDS = ['travellers', 'plague', 'festival', 'merchant', 'drought'] as const;
+/** The event cards (docs/design.md §12), in table order; the last five are the disasters. */
+export const CARD_IDS = [
+  'travellers',
+  'festival',
+  'merchant',
+  'fire',
+  'flood',
+  'drought',
+  'plague',
+  'collapse',
+] as const;
 
 export type CardId = (typeof CARD_IDS)[number];
 
@@ -170,6 +180,20 @@ export interface OpenCard {
   id: CardId;
   /** Seconds of play left before its default happens; held while away (§11). */
   left: number;
+}
+
+/** The effects that last a while (§12 Disasters): a drought and a plague. */
+export const TIMED_KINDS = ['drought', 'plague'] as const;
+
+export type TimedKind = (typeof TIMED_KINDS)[number];
+
+/** A disaster still running (§12): at most one of each kind. */
+export interface TimedEffect {
+  kind: TimedKind;
+  /** Seconds of game time left, counted also while away; the effect ends at 0. */
+  left: number;
+  /** A drought: the percent farms lose. A plague: the people sick, who are in the population but do not work (§4). */
+  amount: number;
 }
 
 /** A recruit in training (§21): a person who becomes a soldier when `left` runs out. */
@@ -273,6 +297,8 @@ export interface Realm {
   petitions: Petition[];
   /** Open event cards, in the order opened, at most 2 (§12). */
   cards: OpenCard[];
+  /** Disasters still running (§12), at most one of each kind. */
+  timed: TimedEffect[];
   /** Game time until which each building's refused petition can't return (§8); 0 or past for none. */
   refusedUntil: Record<Construction, number>;
   /** Whole seconds each store has sat at its cap, up to a year, 0 below it (§8). */

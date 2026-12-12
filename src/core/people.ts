@@ -3,6 +3,7 @@ import { ARMS, type Arms, type Job, JOBS, type Realm, type Resource, RESOURCES }
 import { workSpeed } from './mood.ts';
 import { addStore, storeCaps } from './stores.ts';
 import { crewFor, equip, equippedFor, strength, TOOLS } from './tools.ts';
+import { droughtPercent, sickCount } from './timed.ts';
 import { leavingUnit, MAKES, RECIPES, UNIT_INFO } from './units.ts';
 
 /** Per-second values from docs/design.md §3. Starting points for balancing. */
@@ -52,9 +53,9 @@ export function recruits(realm: Realm): number {
   return realm.training.length;
 }
 
-/** Everyone in the realm: civilians, soldiers and recruits (§4). */
+/** Everyone in the realm: civilians, soldiers, recruits and the sick (§4, §12). */
 export function population(realm: Realm): number {
-  return civilians(realm) + soldiers(realm) + recruits(realm);
+  return civilians(realm) + soldiers(realm) + recruits(realm) + sickCount(realm);
 }
 
 /** Worker places per workplace (§5), and the builder places of §4. */
@@ -160,9 +161,9 @@ function power(realm: Realm, job: Job): number {
   return strength(realm.jobs[job], equippedFor(realm.stores.tools, realm.jobs, job));
 }
 
-/** Grain one farmer without a tool grows per second: 1.5 × the mood work speed (§4, §7). */
+/** Grain one farmer without a tool grows per second: 1.5 × the mood work speed, less a drought's loss (§4, §7, §12). */
 export function farmerOutput(realm: Realm): number {
-  return RATES.farmerGrain * workSpeed(realm);
+  return RATES.farmerGrain * workSpeed(realm) * (1 - droughtPercent(realm) / 100);
 }
 
 /** Grain per second all the farmers grow, tools included (§5 Tools). */
@@ -409,16 +410,23 @@ export function peopleLine(realm: Realm): string {
  * each row keeps its place as people change jobs.
  */
 export function jobRows(realm: Realm): { name: string; count: number }[] {
-  const counts = [...JOBS.map((j) => realm.jobs[j]), soldiers(realm), recruits(realm), realm.idle];
+  const counts = [
+    ...JOBS.map((j) => realm.jobs[j]),
+    soldiers(realm),
+    recruits(realm),
+    realm.idle,
+    sickCount(realm),
+  ];
   return JOB_ROW_NAMES.map((name, i) => ({ name, count: counts[i]! }));
 }
 
-/** The People tile's row names, in jobRows() order: "Farmers" … "Armourers", "Soldiers", "Recruits", "Idle". */
+/** The People tile's row names, in jobRows() order: "Farmers" … "Armourers", "Soldiers", "Recruits", "Idle", "Sick". */
 export const JOB_ROW_NAMES: readonly string[] = [
   ...JOBS.map((j) => JOB_WORDS[j][1].charAt(0).toUpperCase() + JOB_WORDS[j][1].slice(1)),
   'Soldiers',
   'Recruits',
   'Idle',
+  'Sick',
 ];
 
 /** Food the realm eats per second, in food units (§3). */
@@ -703,12 +711,21 @@ export function dropRecruit(realm: Realm, index: number): Realm {
 }
 
 /**
- * Removes one person who leaves (§4 Starvation): idle people first, then recruits (the newest first,
+ * Removes one person who leaves (§4 Starvation): the sick first (§12), then idle people, then recruits (the newest first,
  * their weapons back in the store), fletchers, armourers, miners, smiths, Tavern keepers,
  * woodcutters, builders, bakers, millers, soldiers (the type a desertion would pick, §21) and farmers, so
  * farmers stay longest.
  */
 export function loseOne(realm: Realm): Realm {
+  const plague = realm.timed.find((t) => t.kind === 'plague');
+  if (plague)
+    return {
+      ...realm,
+      timed:
+        plague.amount > 1
+          ? realm.timed.map((t) => (t === plague ? { ...t, amount: t.amount - 1 } : t))
+          : realm.timed.filter((t) => t !== plague),
+    };
   if (realm.idle > 0) return { ...realm, idle: realm.idle - 1 };
   if (realm.training.length > 0) return dropRecruit(realm, realm.training.length - 1);
   for (const job of LEAVE_BEFORE_SOLDIERS) {

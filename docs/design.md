@@ -21,8 +21,9 @@ them. For anything more they petition you, and every answer has a price.
    everything is not safe.
 3. **People speak for themselves.** A petition always starts from a real
    shortage and shows how many people back it ("14 of 32").
-4. **Time away never makes things worse.** While you're away the village only
-   grows; nothing that needs your answer happens (§11).
+4. **Time away is gentle.** While you're away the village keeps working and
+   what needs your answer waits; only disasters still strike, at their default
+   answer and never the last person (§11, §12).
 5. **The story writes itself.** The Chronicle turns the simulation into a
    history of your realm (§13).
 6. **Text first, picture second.** The pixel village is a picture of the
@@ -104,7 +105,7 @@ The opening is fed with room to spare: food first needs 4 farmers (6 grain/s aga
 
 ## 4. People
 
-Population is everyone in the realm: civilians, soldiers and recruits in training (§21). The lord never assigns anyone.
+Population is everyone in the realm: civilians, soldiers, recruits in training (§21) and the sick (§12). The lord never assigns anyone.
 
 ### Jobs and workplaces
 
@@ -127,11 +128,11 @@ takes from the people the earlier steps left over:
 7. **Farmers again:** any farm places still empty.
 8. Anyone left over is **idle**: they eat and do nothing.
 
-Only **civilians** are sorted: everyone except soldiers and recruits (§21). Soldiers and recruits keep out of the jobs (the sort rebuilds the jobs from the civilians each second), but they are part of the population: they eat, need housing and count for mood, petitions and the Mill's and the Bakery's reach. Builder places (2 + ⌊population / 10⌋) count them too.
+Only **civilians** are sorted: everyone except soldiers, recruits (§21) and the sick (§12). Soldiers, recruits and the sick keep out of the jobs (the sort rebuilds the jobs from the civilians each second), but they are part of the population: they eat, need housing and count for mood, petitions and the Mill's and the Bakery's reach. Builder places (2 + ⌊population / 10⌋) count them too. The sick do no work until the plague that made them sick ends, and then they are idle civilians again.
 
 "Output" here includes tools and the mood work factor (§7). The same seed and
 the same decisions always give the same assignment. The People tile shows who
-does what, one row per job, then soldiers, recruits and the idle (6 farmers, 2 woodcutters, 2 idle at the start; §14).
+does what, one row per job, then soldiers, recruits, the idle and the sick (6 farmers, 2 woodcutters, 2 idle at the start; §14).
 
 ### Growth
 
@@ -150,7 +151,7 @@ As before, measured against grain plus bread.
   make, so s never depends on itself. Flour no baker bakes counts for nothing.
 - **People leave:** hunger builds at s per second; each 4 points of hunger,
   one person leaves. Hunger resets to 0 once grain or bread is above 0.
-- **Who leaves first:** idle people, then recruits (the newest first; their weapons go back to the store, §21), fletchers, armourers, miners, smiths, Tavern keepers, woodcutters, builders, bakers, millers, soldiers (chosen as in desertion, §21) and farmers, in that order, so farmers stay longest.
+- **Who leaves first:** the sick (§12), then idle people, then recruits (the newest first; their weapons go back to the store, §21), fletchers, armourers, miners, smiths, Tavern keepers, woodcutters, builders, bakers, millers, soldiers (chosen as in desertion, §21) and farmers, in that order, so farmers stay longest.
 - **Penalty:** while s > 0 every job except farming (millers and bakers included) works at (1 − s), and the
   realm does not grow. Farming is not reduced, so starvation can't feed on
   itself.
@@ -166,7 +167,7 @@ A realm with no one left has fallen, and the run is over.
 - **Chronicle:** one line, "Hearthmoor has fallen: everyone has left." (kind
   Realm, §13), written once. Reloads, offline catch-up and a background tab
   coming back never write it again, and a realm that had already fallen gets
-  no "Away" line. A realm can't fall while away: no one leaves while you're away (§11).
+  no "Away" line. A realm can't fall while away: no one leaves from hunger or mood while you're away, and a disaster never takes the last person, away or not (§11, §12).
 - **Notice:** from the first frame the realm is fallen (also right after a
   load or offline catch-up), a notice under the stores bar says "Hearthmoor
   has fallen." with a **Start a new realm** button (§11). Petitions,
@@ -183,6 +184,7 @@ the Wall): each level costs more and does more.
 |---|---|---|---|---|---|---|
 | House | Civil | 25 wood | 20 | — | — | +5 housing |
 | Tavern | Civil | 70 wood | 50 | — | 1 keeper | Mood for up to 30 people (§7) |
+| Well | Civil | 50 wood | 30 | — | — | Prepares against fire, plague and drought (§12 *Disasters*) |
 | Storehouse level n | Civil | see below | 30 × 2ⁿ⁻¹ | Level n − 1; a Mine from level 2 | — | Bigger caps |
 | Woodcutter's camp | Industrial | 20 wood | 15 | — | 2 woodcutters | Wood |
 | Mill | Industrial | 60 wood | 40 | — | 2 millers | Flour; each Mill makes enough for 30 people's bread |
@@ -195,7 +197,7 @@ the Wall): each level costs more and does more.
 | Armory | Military | 80 wood, 30 ore | 60 | A Blacksmith | 2 armourers | Spears, halberds, swords, shields and armour (§21) |
 | Wall level n | Military | 100 × 2ⁿ⁻¹ wood, 30 × 2ⁿ⁻¹ ore | 50 × 2ⁿ⁻¹ | Level n − 1; a Barracks; at most level 5 | — | +20% defence per level against invasions (§22) |
 
-Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a heading per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18). The Bakery adds a bread store, a baker job and a `bakery` building to the save (SAVE_VERSION 19); a save of an older version starts a new game.
+Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a heading per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18). The Bakery adds a bread store, a baker job and a `bakery` building to the save (SAVE_VERSION 19). The Well adds a `well` building, and the disasters add card ids and a `timed` list (§12), at SAVE_VERSION 21; a save of an older version starts a new game.
 
 ### Roster
 
@@ -205,6 +207,7 @@ The full set of buildings, built and planned. A **planned** building is not in t
 |---|---|---|---|
 | Civil | House | Built | Housing |
 | Civil | Tavern | Built | Mood from food (§7) |
+| Civil | Well | Built | Prepares against fire, plague and drought (§12) |
 | Civil | Storehouse | Built | Bigger caps |
 | Civil | Chapel | Planned (#163) | Mood, with its own petitions |
 | Civil | Market | Planned (#164) | Brings in gold as tax from trade; gold is a good capped by the Storehouse and pays army upkeep (§21) |
@@ -230,10 +233,13 @@ The full set of buildings, built and planned. A **planned** building is not in t
 - **Army hooks** left for the planned buildings: when the Market lands, turn on `upkeepCharged()` (§21 *Upkeep and desertion*); when the Horse pasture and the Stable land, turn on the cavalry training gate (§21 *Training*); when the Quarry lands, switch the Wall's cost to stone. Each of the three re-runs the army, invasion and conquest balance (`npm run sim -- --policy defend|conquer`). Each is a TODO block at its hook point, named for the ticket that lands it: `TODO(#164 RF-432 Market)` (`upkeepCharged()`) and `TODO(#170 RF-438 Stable)` (the cavalry gate) in `src/core/army.ts`, `TODO(#169 RF-437 Horse pasture)` (the horse need) in `src/core/units.ts`, and `TODO(#165 RF-433 Quarry)` (the Wall's cost) in `src/core/buildings.ts`.
 
 House, Wheat farm and Woodcutter's camp are the **basic buildings**: people start
-them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Barracks, Fletcher, Armory and Wall are commands only: nobody petitions for them (§21, §22). TODO(#165 RF-433 Quarry): the Wall's cost switches to stone from the Quarry once stone exists.
+them on their own (§6). Every other building comes from a granted petition (§8) or a command (§9); a command can also order a basic building. The Well, Barracks, Fletcher, Armory and Wall are commands only: nobody petitions for them (§12, §21, §22). TODO(#165 RF-433 Quarry): the Wall's cost switches to stone from the Quarry once stone exists.
 
-A building whose requirement is later lost keeps working (nothing is ever
-destroyed in the first build).
+A building whose requirement is later lost keeps working. Buildings can be
+**destroyed**: burned by an invasion (§22) or a fire, or lost in a mine collapse (§12). A destroyed
+building is removed from the realm and can be built again like any other, at the same cost; its
+workers go back to the idle and are sorted into other places at the next re-sort (§4). The Storehouse and
+the Wall are never destroyed.
 
 **Housing** is 5 per House plus 10 for each rival conquered (§23, "land").
 
@@ -481,7 +487,7 @@ reaching one gives no reward.
 
 ### Away time
 
-The economy idles, decisions wait. While you're away the village only grows.
+The economy idles, decisions wait. While you're away the village grows and only disasters strike.
 
 - **Away** covers offline catch-up and a background tab coming back, for any
   absence of a minute or more. Live play is unchanged, and an absence under a
@@ -499,10 +505,13 @@ The economy idles, decisions wait. While you're away the village only grows.
   - scout reports (§22): none is written while away, and an invasion costs no soldier and no building (below);
   - rivals (§23): no scout, tribute, plunder or conquest happens while away; the rivals themselves still grow, a year at a time, and never past their ceilings, so being away never makes one unbeatable;
   - event cards (§12): none opens, and an open card's clock stops where it was, so being away never
-    answers a card.
-- **Good events** (Bountiful harvest, Rich vein) still
+    answers a card; the disasters are the exception (below).
+- **Events** (Bountiful harvest, Rich vein and the disasters of §12) still
   happen, at most one per hour away: the first event
-  slot after each full hour.
+  slot after each full hour, which picks among those that can happen. A disaster is not a card then: it
+  takes its default answer at once, whatever the cards open, and one Chronicle line says so. It can destroy
+  a building or hurt the grain, and a plague or drought runs its course, but it never takes the last
+  person, so a realm is never fallen after 8 hours away (§12).
 - **Invasions** (§22) are fought automatically, also at most one per hour away: the first
   invasion slot (every 60 s) after each full hour. The grace period (§22) still applies. Defended
   with the army and Wall as they stand: a lost defence costs stores only (§22 *Away*), no
@@ -511,10 +520,10 @@ The economy idles, decisions wait. While you're away the village only grows.
 - Goals reached while away are written after the "Away" line.
 - The "Away" Chronicle line sums up the absence: time away, the change in
   grain, flour, bread, wood, ore and tools, and in people (with "(+3 soldiers)" after them when soldiers were trained
-  meanwhile), the buildings finished and the good events (invasions have their own lines, gold and weapons are left out, to keep the line short).
+  meanwhile), the buildings finished and the events (invasions have their own lines, gold and weapons are left out, to keep the line short).
 
 The test for every new system: does being away make the player's next
-decision worse? If yes, it waits for the player.
+decision worse? If yes, it waits for the player, except disasters (§12), which are bounded to one per hour and never take the last person.
 
 ### Save and new game
 
@@ -533,8 +542,8 @@ decision worse? If yes, it waits for the player.
 ## 12. Events
 
 One random event every 25 s of play, written to the Chronicle. Some happen at once; the rest are
-**event cards** that ask the lord to choose. Each event that can happen is equally likely. None
-touches gold or rivals.
+**event cards** that ask the lord to choose, and five of those are **disasters** (below). Each event that
+can happen is equally likely. None touches gold or rivals.
 
 **Events that need no choice:**
 
@@ -547,18 +556,19 @@ touches gold or rivals.
 
 A card has a title, a line of text and **two options**. Each option has a **cost** (goods taken when it
 is chosen, so it can only be chosen when the stores hold them) and an **effect** (goods lost or gained,
-people, mood). The two always differ in cost and effect. One option is the card's **default**: it
-always costs nothing, and it is what happens if the card goes unanswered.
+people, mood, and for a disaster damage that depends on the realm). The two always differ in cost and
+effect. One option is the card's **default**: it always costs nothing, and it is what happens if the card
+goes unanswered.
 
 | Card | Option 1 | Option 2 | Default | Only when |
 |---|---|---|---|---|
 | Travellers at the gate | Take them in: −30 grain, +3 people (they arrive idle and need 3 free housing) | Turn them away: mood −3 | 2 | At least 3 free housing |
-| Plague | Tend the sick: −40 grain, −1 person | Let it run: −3 people | 2 | Population over 6 |
 | Festival | Hold a feast: −40 grain, mood +10 | No feast: mood −2 | 2 | — |
 | Merchant | Buy tools: −60 grain, +6 tools | Send him away: nothing | 2 | — |
-| Drought | Dig channels: −30 wood | Wait for rain: −40 grain | 2 | A Wheat farm stands |
 
-A loss takes what the store holds and no more; a gain stops at the store's cap (§3); the Chronicle line
+The disasters are cards too, in the same list: Fire, Flood, Drought, Plague and Mine collapse (table below).
+
+A loss takes what the store holds and no more (so Shore it up's 15 ore is a loss up to what the store holds, not a requirement); a gain stops at the store's cap (§3); the Chronicle line
 gives the card's amounts. A person who
 leaves is chosen as in §4 (hunger, mood and the plague all send the same people away first).
 
@@ -570,15 +580,60 @@ leaves is chosen as in §4 (hunger, mood and the plague all send the same people
   happens at once. An option whose cost the stores don't hold can't be chosen, and its button says what is
   missing. An option that brings people needs that much free housing, and says so.
 - **Waiting.** A card waits **15 years** (120 s of play). If it is still open then, its default happens
-  by itself, with no cost. Years are counted only in play: **while away (§11) a card's clock stops**, so
-  being away never answers a card, by default or otherwise, and no card opens.
+  by itself, with no cost (`answerByDefault`). Years are counted only in play: **while away (§11) a card's clock
+  stops**, so being away never answers a card, by default or otherwise, and no card opens, except that a disaster
+  happens and takes its default at once (*Away* below).
 - **Chronicle.** Every answer is one Events line, by the player or by the default: "Travellers at the
-  gate: took the travellers in (-30 grain, +3 people)." or, by default, "Plague: no answer in 15 years, so
-  the default stands: let the plague run (-3 people)."
+  gate: took the travellers in (-30 grain, +3 people)." or, by default, "Festival: no answer in 15 years, so
+  the default stands: held no feast (mood -2)."
 - **Save.** The open cards are saved with the years left on each (§11); a save is checked like the rest:
-  at most 2 cards, each from the list above, no card twice, and no more time left than a full wait.
+  at most 2 cards, each from the card list, no card twice, and no more time left than a full wait.
 
-New cards (Disasters, #155) are rows of this table: data, not code.
+### Disasters
+
+Fire, Flood, Drought, Plague and Mine collapse hurt the realm. Each is a card with two options, a default
+and a condition, like the others, with these additions: an option's effect can depend on the realm (the
+buildings that would burn are the ones standing now, and the card shows them: "Let it burn: -3 Houses"); it
+can destroy a building or start a **timed effect**; and a **preparation** can stop the disaster outright or
+make it smaller.
+
+| Disaster | Option 1 | Option 2 (default) | Only when | Preparation |
+|---|---|---|---|---|
+| Fire | Fight the fire: −30 wood, the toll less 2 | Let it burn: the whole toll | A House, Woodcutter's camp, Tavern or Fletcher stands | Each **Well** takes 1 off the toll; at 0 a spark flares and the Well puts it out: no card opens |
+| Flood | Raise sandbags: −30 wood, 20% of the grain ruined | Let the water rise: 50% of the grain ruined | At least 20 grain | A **Storehouse** (level 1 or more) halves both shares |
+| Drought | Dig channels: −30 wood, farms lose 25% of their grain for a year | Wait for rain: farms lose 60% for a year | A Wheat farm stands, no drought running | A **Well** halves both (12%, 30%) |
+| Plague | Tend the sick: −40 grain, 15% of the civilians (at least 1) sick for 3 years | Let it run: 30% fall sick for 6 years, and 1 of them dies | Population over 6, no plague running | A **Well** halves both shares. TODO(#163 RF-431 Chapel): a Chapel or a healer prepares against it as a Well does |
+| Mine collapse | Shore it up: −40 wood, −15 ore | Abandon the shaft: −1 Mine, −1 person | A Mine stands | A **Blacksmith** (iron props): the roof holds, no card opens |
+
+- **Fire.** The toll is 1 building, plus 1 for each 5 Houses standing, at most 4 (so a realm of many
+  wooden Houses loses more), less 1 for each Well. Each building that burns is the most numerous of House,
+  Woodcutter's camp, Tavern and Fletcher, a tie to the first in that order; Wheat farms, Mills and Bakeries are
+  spared, so a fire never starves the realm. Fighting takes 2 off the toll (not below 0).
+- **Flood.** Grain ruined is the share of the grain in store, rounded down; flour and bread are safe.
+- **Drought.** Farmers' output falls by the percent for one year (8 s), in play and away alike. At most one
+  drought runs at once.
+- **Plague.** The sick are taken from the civilians as a person leaving would be (§4), but they stay in the
+  population: they eat, need housing and count for mood, and they do no work (§4). They return as idle
+  civilians when the plague ends, with a Chronicle line "The plague ends: 2 recover." Anyone who leaves
+  while some are sick is taken from the sick first. At most one plague runs at once.
+- **Mine collapse.** A Mine left to fall is destroyed.
+- **Destroyed buildings** are removed and can be built again (§5); people rebuild a House, farm or camp
+  on their own (§6).
+- **The floor.** Nothing a card does can take the population below 1: a person it would send away is
+  not sent when they are the last. A disaster can never end the realm on its own (§4).
+- **Away.** Disasters still happen while away (§11): the hourly event slot picks among Bountiful harvest,
+  Rich vein and every disaster that can happen, and a disaster needs no free card. It takes its default
+  answer at once, with one Chronicle line: "Fire: Fire breaks out in the village. Away, so the
+  default stands: let it burn (-3 Houses)." A disaster a preparation stops is written as that one line instead.
+  Being away can cost buildings, grain or a person, but never the last one, so the realm is never fallen after
+  8 hours (balance check, §18).
+- **Timed effects.** A drought and a plague running are saved as a list of at most one of each, with the
+  seconds left (no more than a year, or 6 years) and an amount: the percent farms lose (1 to 60) or the
+  people sick (1 up). A save is checked like the rest: a kind from the list, no kind twice, a time left above 0
+  and within its limit, a whole amount within its bound.
+- **Chronicle.** Every disaster is one Events line when it opens (or when a preparation stops it) and one
+  when it is answered, by the player or by default, with the amounts: "Fire: fought the fire (-30 wood, -1
+  House)." The end of a drought or a plague is a line too.
 
 ## 13. Chronicle
 
@@ -594,7 +649,7 @@ and count toward its cap.
 | Petitions | Petitions opened, granted, refused and withdrawn |
 | Commands | Orders and cancels: every cancel is the lord's, whoever asked for the site |
 | Buildings | Sites started, finished and waiting for their cost, and the sites people plan; the first Bakery has its own line when it opens, "The first Bakery opens: bakers turn flour into bread, the best food." |
-| Events | Random events, and each event card opened and answered, by the player or by default (§12) |
+| Events | Random events, and each event card opened and answered, by the player or by default; every disaster and its result, and the end of a drought or plague (§12) |
 | Army | Scout reports, invasions and how they ended, desertions, and every scout, tribute, plunder, conquest and battle against a rival (§21, §22, §23) |
 | Away | The time-away summary (§11) |
 | Realm | Mood band changes, goals reached, the realm's fall |
@@ -670,7 +725,8 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    Industrial, and within a group in the order they opened (see *A steady screen*), with Grant and Refuse.
    After them come the **event cards** (§12), at most 2, in the order they opened, each with the same card look: its title and the
    years it has left, its text, and its two options, each one button that says what it costs and does
-   ("Take them in: -30 grain, +3 people"); the default's ends "(default)". An option the stores can't pay for, or that has
+   ("Take them in: -30 grain, +3 people"); the default's ends "(default)". A disaster's option says what it would do to the realm
+   as it stands now ("Let it burn: -3 Houses (default)"), and the words change as the realm does. An option the stores can't pay for, or that has
    no room for its people, is greyed and says why on its button ("Take them in: needs 30 grain", like Train, §21).
    Pressing an option answers the card at once. Petitions and cards open only while the player is playing (§11), so the tile is
    often empty: "Nothing open." The tile keeps its fixed height and its entries scroll inside it when more are open than fit.
@@ -733,7 +789,7 @@ player's pointer or focus.
   fixed width, wide enough for the longest order; in narrower columns it
   fills the row under the name, two lines high.
 - A command's button keeps one size whatever it says.
-- The People tile keeps a row for every job.
+- The People tile keeps a row for every job, then soldiers, recruits, the idle and the sick.
 - The Rivals tile keeps its three cards, each with the same lines and buttons whatever is known: an unknown fact says "?", a button that can't be pressed keeps its place and says why, and a conquered rival's card is taken by its replacement at once. On the narrowest dashboard (1000 to 1139 px) the column is about 190 px wide, so the four buttons take a row each, one line high, and a card is taller there (about 330 px against 287 px); each size is steady at its width. It sits at the top of the scrolling column, so it never changes the size of another tile.
 - The Army tile keeps a row for every unit type, a Wall line and a three-line warning line (empty when no invasion is announced), and its training list a fixed height of its own that scrolls inside.
   Its count line wraps in a narrow column and always keeps two lines, so it never changes height. On a short window the tile scrolls
@@ -751,7 +807,7 @@ player's pointer or focus.
 - **Transparent background,** PNG, no metadata naming a machine, user or tool
   account.
 - **Sprite set:** House, Wheat farm, Woodcutter's camp, Mill, Bakery, Mine, Blacksmith,
-  Storehouse, Tavern, Barracks, Fletcher, Armory, Wall, building site, villager, ground and tree. Ground is the
+  Storehouse, Tavern, Well, Barracks, Fletcher, Armory, Wall, building site, villager, ground and tree. Ground is the
   one full tile: it is the background the others stand on.
 - **Source:** each sprite is drawn as text in `src/art/sprites.ts` (one
   character per pixel: a palette index 0–f or "." for transparent);
@@ -782,7 +838,9 @@ Everything above is untested. The balance runner (§18) must check at least:
    the grant and refuse mood swings.
 5. Bread (worth 5 food, 1 baker per Bakery), tools (+50%, 10-year wear), Tavern reach and supply.
 6. Storehouse caps and costs, the event mix and the event cards' costs (§12): a policy that pays for cards
-   whenever it can should never stall.
+   whenever it can should never stall. The disasters (§12): the toll and shares, the 15% and 30% sick, the
+   drought's 25% and 60%, how often they come (each of the ten events is equally likely, so half the rolls are disasters), and that a realm that grants
+   what it can never stalls with them, and 8 hours away on seeds 1 to 5 never ends fallen.
 7. The Army (§21): the making times and inputs, the 0.1 gold/s upkeep (not charged until the Market, #164), the counter
    multipliers and the armour bonus.
 8. Invasions (§22): the 60 s cadence and 30 s warning, the grace years, the strength formula and
@@ -825,19 +883,26 @@ it. The Army (§21) was added after it (#156), invasions with the Wall (§22, #1
   chance is at least 70%, plundering it while gold is under 30 and the rival has not been
   plundered, conquering otherwise (a rival in the list is tried in order, one action a second at most).
 - Every policy also answers the open event cards (§12), once a second: it pays for the option that is not
-  the default when the stores hold its cost, and otherwise leaves the card to its default.
+  the default when the stores hold its cost, and otherwise leaves the card to its default. The disasters are among them, so
+  every run includes fires, floods, droughts, plagues and collapses; no policy builds a Well (a command, §9), so the runs
+  measure a realm with no preparation but the Storehouse and the Blacksmith.
 - Its table shows the six core goods (grain to tools, bread included). The other policies give no commands,
   so they never build an Army or a Wall and face every invasion with no defence (§22).
 - Balance checks on the runner (§16): grant when affordable never stalls over
   100 years on seed 1, invasions included; refuse all ends fallen or stagnant. As §7 expects, a
   refusing realm stalls near 290 people, which takes it about 280 years, so
-  that check runs 400 years. `defend` repels more invasions than it loses over its first
+  that check runs 400 years (with the disasters of §12 it stalls sooner, but still after 80 years). `defend` repels more invasions than it loses over its first
   60 years on seed 1; `conquer` makes its first conquest on every seed 1–5 within 150 years (the runs stop at the end of the year of the first, which can hold a second).
 - **Bread balance** (`src/core/bakery.test.ts`, §3, §4): a realm with Bakeries feeds more people per farmer.
   Fed 36 people take 14 farmers with no Mill and 3 with 2 Mills and 4 Bakeries. Run for 4 minutes (240 s) on
   2 Wheat farms (6 farmers working) with nothing to build, 36 people start with no Mill, with 2 Mills and no
   Bakery, or with 2 Mills and 4 Bakeries. On every seed 1–5 the realm with Bakeries keeps 30 or more people, at least
   5 more than the realm with Mills alone, and feeds more people per farmer than either of the others. A Mill without a Bakery saves no farmers.
+  The run keeps two cards open for good, so no card, disaster or not, opens during it: the claim is about food, not luck.
+- **Disaster balance** (`src/core/disasters.test.ts`, `src/core/fallen.test.ts`, §12): grant when affordable never stalls over 100 years
+  on seeds 1 to 5, disasters included; 8 hours away on seeds 1 to 5 never ends fallen, even from a single person
+  (the floor holds); and each disaster's preparation or answer measurably lowers its damage: Wells and fighting for a fire, sandbags and the
+  Storehouse for a flood, channels and a Well for a drought, tending and a Well for a plague, shoring up and a Blacksmith for a collapse.
 
 ## 19. Next systems
 

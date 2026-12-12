@@ -11,6 +11,7 @@ import {
   CHRONICLE_TEXT_MAX,
   createRealm,
   optionBlock,
+  optionText,
   openCard,
   population,
   tick,
@@ -34,11 +35,13 @@ const WAIT = CARD.years * YEAR_SECONDS;
 describe('event cards (design §12)', () => {
   it('has at least 5 cards, each with two options that differ in cost and effect', () => {
     expect(CARD_IDS.length).toBeGreaterThanOrEqual(5);
+    // A Mine, a Blacksmith-less village and housing to spare: every card's options show their numbers.
+    const realm = { ...base(), buildings: { ...base().buildings, mine: 1 } };
     for (const id of CARD_IDS) {
       const [a, b] = CARDS[id].options;
       expect(a.label).not.toBe(b.label);
       expect(a.cost).not.toEqual(b.cost);
-      expect(a.effect).not.toEqual(b.effect);
+      expect(optionText(a, realm)).not.toBe(optionText(b, realm));
     }
   });
 
@@ -127,17 +130,6 @@ describe('event cards (design §12)', () => {
     expect(optionBlock(realm, 'travellers', 0)).toBeNull();
   });
 
-  it('Plague: tending the sick costs 40 grain and 1 person; letting it run costs 3', () => {
-    const realm = openCard({ ...base(), stores: { ...base().stores, grain: 100 } }, 'plague');
-    const tended = answerCard(realm, 'plague', 0);
-    expect(population(tended)).toBe(population(realm) - 1);
-    expect(tended.stores.grain).toBe(60);
-    expect(last(tended).text).toBe('Plague: tended the sick (-40 grain, -1 person).');
-    const run = answerCard(realm, 'plague', 1);
-    expect(population(run)).toBe(population(realm) - 3);
-    expect(run.stores.grain).toBe(100);
-  });
-
   it('Festival: a feast costs 40 grain and lifts mood 10, within 100, noting a band change', () => {
     const realm = openCard({ ...base(), mood: 45 }, 'festival');
     const after = answerCard(realm, 'festival', 0);
@@ -160,14 +152,6 @@ describe('event cards (design §12)', () => {
     const capped = answerCard({ ...realm, stores: { ...realm.stores, tools: 1e6 } }, 'merchant', 0);
     expect(capped.stores.tools).toBe(1e6);
     expect(answerCard(realm, 'merchant', 1).stores).toEqual(realm.stores);
-  });
-
-  it('Drought: channels cost 30 wood; waiting loses 40 grain but never below 0', () => {
-    const realm = openCard(base(), 'drought');
-    expect(answerCard(realm, 'drought', 0).stores).toEqual({ ...realm.stores, wood: 30 });
-    expect(answerCard(realm, 'drought', 1).stores.grain).toBe(60);
-    const poor = { ...realm, stores: { ...realm.stores, grain: 10 } };
-    expect(answerCard(poor, 'drought', 1).stores.grain).toBe(0);
   });
 
   it('says why an option is greyed out, and keeps the card open when it is pressed anyway', () => {
@@ -196,7 +180,14 @@ describe('event cards (design §12)', () => {
 
   it('writes every answer, by the player or by default, to the Chronicle in plain short ASCII', () => {
     for (const id of CARD_IDS) {
-      const open = openCard({ ...base(), stores: { ...base().stores, grain: 1e6, wood: 1e6 } }, id);
+      // A Mine stands, so a collapse can happen.
+      const rich = {
+        ...base(),
+        buildings: { ...base().buildings, mine: 1 },
+        stores: { ...base().stores, grain: 1e6, wood: 1e6, ore: 100 },
+      };
+      const open = openCard(rich, id);
+      expect(open.cards).toHaveLength(1);
       for (const i of [0, 1] as const) {
         const answered = answerCard(open, id, i);
         expect(events(answered)).toHaveLength(2);

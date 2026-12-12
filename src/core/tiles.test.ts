@@ -25,6 +25,7 @@ describe('the People tile (§14)', () => {
       { name: 'Soldiers', count: 0 },
       { name: 'Recruits', count: 0 },
       { name: 'Idle', count: 2 },
+      { name: 'Sick', count: 0 },
     ]);
     expect(jobRows(realm).map((r) => r.name)).toEqual(JOB_ROW_NAMES);
   });
@@ -58,6 +59,8 @@ describe('the Buildings tile (§14)', () => {
   it('has a line for every building', () => {
     const realm = createRealm(3);
     for (const c of CONSTRUCTIONS)
-      expect(buildingDetail(realm, c)).toMatch(/^(Room for|Raises|\+\d+% defence|\d+ of \d+ )/);
+      expect(buildingDetail(realm, c)).toMatch(
+        /^(Room for|Raises|Fire,|\+\d+% defence|\d+ of \d+ )/,
+      );
   });
 });

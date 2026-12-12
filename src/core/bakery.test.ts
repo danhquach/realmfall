@@ -378,7 +378,18 @@ describe('starving with bakers (§4 Starvation)', () => {
 describe('a realm with Bakeries feeds more people per farmer (§3, §4)', () => {
   const SEEDS = [1, 2, 3, 4, 5];
   function run(seed: number, mill: number, bakery: number): Realm {
-    let r = village(36, { house: 7, wheatFarm: 2, mill, bakery }, { grain: 30 }, {}, seed);
+    // Two cards kept open for good, so no card, disaster or not, opens (§12): the claim is about food, not luck.
+    const calm = [
+      { id: 'festival', left: Infinity },
+      { id: 'merchant', left: Infinity },
+    ] as const;
+    let r = village(
+      36,
+      { house: 7, wheatFarm: 2, mill, bakery },
+      { grain: 30 },
+      { cards: [...calm] },
+      seed,
+    );
     for (let i = 0; i < 240 * 4; i++) r = tick(r, 0.25);
     return r;
   }

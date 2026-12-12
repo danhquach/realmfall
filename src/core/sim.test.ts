@@ -59,12 +59,12 @@ describe('simulate', () => {
   });
 
   it('refuse all ends with the realm fallen or stagnant (§7, §16)', () => {
-    // A refusing realm sinks to Angry near 290 people (§7), about 280 years in.
+    // A refusing realm sinks to Angry near 290 people (§7), about 280 years in; disasters (§12) end its growth sooner.
     const rows = simulate(400, SIM_LIMITS.defaultSeed, 'refuse-all');
     expect(stallYear(rows)).not.toBeNull();
     expect(verdict(rows)).toMatch(/^(Fallen|Stalled) /);
-    // §7: it stops growing around 290 people, not early on.
-    expect(stallYear(rows)!).toBeGreaterThan(150);
+    // §7: it stops growing before it reaches 320 people, not early on.
+    expect(stallYear(rows)!).toBeGreaterThan(80);
     expect(Math.max(...rows.map((r) => r.population))).toBeLessThan(320);
   });
 

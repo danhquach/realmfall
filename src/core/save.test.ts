@@ -70,6 +70,7 @@ function played(): Realm {
       mine: 0,
       blacksmith: 0,
       tavern: 0,
+      well: 0,
       barracks: 0,
       fletcher: 0,
       armory: 0,
@@ -182,7 +183,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(20);
+    expect(SAVE_VERSION).toBe(21);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -284,6 +285,7 @@ describe('save round trip', () => {
       'mill',
       'mine',
       'tavern',
+      'well',
       'wheatFarm',
     ]);
   });
@@ -437,6 +439,7 @@ describe('parse rejects bad saves', () => {
         mine: 0,
         blacksmith: 0,
         tavern: 0,
+        well: 0,
         barracks: 0,
         fletcher: 0,
         armory: 0,
@@ -791,6 +794,7 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
       mine: 2,
       blacksmith: 3,
       tavern: 0,
+      well: 0,
       barracks: 0,
       fletcher: 0,
       armory: 0,
@@ -1129,6 +1133,7 @@ describe('levels and build counts in a save', () => {
         mine: 0,
         blacksmith: 0,
         tavern: 0,
+        well: 0,
         barracks: 0,
         fletcher: 0,
         armory: 0,
@@ -1924,8 +1929,8 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 20: a save from before event cards starts a new game', () => {
-    expect(SAVE_VERSION).toBe(20);
+  it('is version 21: a save from before disasters starts a new game', () => {
+    expect(SAVE_VERSION).toBe(21);
     const old = saved(garrisoned());
     old.version = 16;
     expect(parse(JSON.stringify(old))).toBeNull();
