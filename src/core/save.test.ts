@@ -39,6 +39,7 @@ function played(): Realm {
       bread: 0,
       wood: 200,
       ore: 50,
+      stone: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -69,6 +70,7 @@ function played(): Realm {
       bakery: 0,
       mine: 0,
       blacksmith: 0,
+      quarry: 0,
       tavern: 0,
       chapel: 0,
       market: 0,
@@ -84,6 +86,7 @@ function played(): Realm {
       baker: 0,
       woodcutter: 0,
       miner: 0,
+      quarryman: 0,
       smith: 0,
       keeper: 0,
       builder: 0,
@@ -136,6 +139,7 @@ describe('save round trip', () => {
       bakery: 0,
       mine: 0,
       blacksmith: 0,
+      quarry: 0,
     });
     expect(realm.queue.map((o) => o.building)).toEqual(['house', 'wheatFarm', 'camp']);
     expect(realm.queue[0]).toMatchObject({
@@ -185,7 +189,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(24);
+    expect(SAVE_VERSION).toBe(25);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -288,6 +292,7 @@ describe('save round trip', () => {
       'market',
       'mill',
       'mine',
+      'quarry',
       'tavern',
       'well',
       'wheatFarm',
@@ -442,6 +447,7 @@ describe('parse rejects bad saves', () => {
         bakery: 0,
         mine: 0,
         blacksmith: 0,
+        quarry: 0,
         tavern: 0,
         chapel: 0,
         market: 0,
@@ -799,6 +805,7 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
     expect(loaded.buildings).toMatchObject({
       mine: 2,
       blacksmith: 3,
+      quarry: 0,
       tavern: 0,
       chapel: 0,
       market: 0,
@@ -1011,7 +1018,7 @@ describe('construction queue in a save', () => {
   it('does not copy __proto__ or unknown keys from an order or its cost', () => {
     const order = JSON.parse(
       '{"__proto__":{"polluted":true},"extra":1,"building":"house","count":1,' +
-        '"cost":{"__proto__":{"polluted":true},"wood":25,"stone":3},"work":20,"done":5,"started":true,"waiting":false,' +
+        '"cost":{"__proto__":{"polluted":true},"wood":25,"iron":3},"work":20,"done":5,"started":true,"waiting":false,' +
         '"by":"command","share":0,"lift":0}',
     );
     const loaded = parse(withQueue({ queue: [order] }))!;
@@ -1112,6 +1119,7 @@ describe('construction queue in a save', () => {
         baker: 0,
         woodcutter: 0,
         miner: 0,
+        quarryman: 0,
         smith: 0,
         keeper: 0,
         builder: SAVE_LIMITS.count,
@@ -1140,6 +1148,7 @@ describe('levels and build counts in a save', () => {
         bakery: 0,
         mine: 0,
         blacksmith: 0,
+        quarry: 0,
         tavern: 0,
         chapel: 0,
         market: 0,
@@ -1387,6 +1396,7 @@ describe('a loaded realm runs', () => {
       bread: 0,
       wood: 0,
       ore: 0,
+      stone: 0,
       tools: 0,
       gold: 0,
       spears: 0,
@@ -1868,6 +1878,7 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
         bread: 0,
         wood: 0,
         ore: 0,
+        stone: 0,
         tools: 0,
         gold: 0,
         spears: 0,
@@ -1946,10 +1957,10 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 24: a save from before the Market starts a new game', () => {
-    expect(SAVE_VERSION).toBe(24);
+  it('is version 25: a save from before the Quarry starts a new game', () => {
+    expect(SAVE_VERSION).toBe(25);
     const old = saved(garrisoned());
-    old.version = 23;
+    old.version = 24;
     expect(parse(JSON.stringify(old))).toBeNull();
   });
 
@@ -2867,5 +2878,151 @@ describe('factions in a save (design §8)', () => {
     // Unknown text is dropped, never kept: the 100,000 characters add nothing to the realm.
     expect(loaded.factions.farmers).toEqual(ok);
     expect(JSON.stringify(loaded.factions).length).toBeLessThan(200);
+  });
+});
+
+describe('the Quarry and stone in a save (design §3, §5)', () => {
+  /** A played realm with `quarries` Quarries standing and `jobs` changed, as a save string. */
+  const withQuarry = (quarries: number, jobs: Partial<Realm['jobs']>) => {
+    const r = played();
+    return JSON.stringify(
+      saved({
+        ...r,
+        buildings: { ...r.buildings, quarry: quarries },
+        jobs: { ...r.jobs, ...jobs },
+      }),
+    );
+  };
+
+  it('round-trips stone, quarrymen and a Quarry, and a new game starts with none', () => {
+    const r = played();
+    const digging: Realm = {
+      ...r,
+      buildings: { ...r.buildings, quarry: 2 },
+      jobs: { ...r.jobs, quarryman: 5 },
+      stores: { ...r.stores, stone: 77.25 },
+    };
+    expect(parse(serialize(digging))).toEqual(digging);
+    expect(createRealm(1).stores.stone).toBe(0);
+    expect(createRealm(1).jobs.quarryman).toBe(0);
+    expect(createRealm(1).buildings.quarry).toBe(0);
+  });
+
+  it('needs every new key: the stone store, the quarryman job, the Quarry, its cool-off and its cap count', () => {
+    expect(parse(without(['stores', 'stone']))).toBeNull();
+    expect(parse(without(['jobs', 'quarryman']))).toBeNull();
+    expect(parse(without(['buildings', 'quarry']))).toBeNull();
+    expect(parse(without(['refusedUntil', 'quarry']))).toBeNull();
+    expect(parse(without(['atCap', 'stone']))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['NaN or Infinity (saved as null)', null],
+    ['a string', '5'],
+    ['past the limit', 1e301],
+    ['an array', [3]],
+    ['an object with a prototype key', JSON.parse('{"__proto__":{"polluted":true}}')],
+  ])('rejects a stone store that is %s', (_, stone) => {
+    expect(parse(corrupt(['stores', 'stone'], stone))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 1.5],
+    ['past a year', 9],
+    ['a string', '1'],
+  ])('rejects a stone cap count that is %s', (_, n) => {
+    expect(parse(corrupt(['atCap', 'stone'], n))).toBeNull();
+  });
+
+  it('keeps quarrymen within their places: three per Quarry', () => {
+    expect(parse(withQuarry(1, { quarryman: 3 }))).not.toBeNull();
+    expect(parse(withQuarry(2, { quarryman: 6 }))).not.toBeNull();
+    expect(parse(withQuarry(1, { quarryman: 4 }))).toBeNull();
+    expect(parse(withQuarry(0, { quarryman: 1 }))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 0.5],
+    ['NaN (saved as null)', null],
+    ['a string', '1'],
+    ['past the limit', 1e301],
+  ])('rejects a quarryman or Quarry count that is %s', (_, n) => {
+    expect(parse(corrupt(['jobs', 'quarryman'], n))).toBeNull();
+    expect(parse(corrupt(['buildings', 'quarry'], n))).toBeNull();
+  });
+
+  it.each([
+    ['text with a bidi override', 'quarry' + String.fromCodePoint(0x202e) + 'evil'],
+    ['text with a zero-width space', 'qua' + String.fromCodePoint(0x200b) + 'rry'],
+    ['an oversized key', 'q'.repeat(100_000)],
+    ['a prototype key', '__proto__'],
+    ['a constructor key', 'constructor'],
+    ['the plural', 'quarries'],
+    ['the job as a building', 'quarryman'],
+  ])('rejects an unknown building key that is %s', (_, key) => {
+    const save = saved();
+    const part = save.realm.buildings as Record<string, unknown>;
+    save.realm.buildings = JSON.parse(
+      JSON.stringify(part).replace('{', `{${JSON.stringify(key)}:{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['jobs', 'quarrymen'],
+    ['jobs', '__proto__'],
+    ['stores', 'stones'],
+    ['stores', 'constructor'],
+  ] as const)('rejects an unknown key %s.%s', (field, key) => {
+    const save = saved();
+    const part = save.realm[field] as Record<string, unknown>;
+    save.realm[field] = JSON.parse(
+      JSON.stringify(part).replace('{', `{"${key}":{"polluted":true},`),
+    );
+    expect(parse(JSON.stringify(save))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('writes the first-Quarry Chronicle line as plain text that loads back', () => {
+    const r = played();
+    const text = 'The first Quarry opens: quarrymen dig stone, and the Wall is built of it.';
+    const next: Realm = {
+      ...r,
+      chronicle: [...r.chronicle, { year: r.year, kind: 'buildings' as const, text }],
+    };
+    expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
+  });
+
+  it('rejects a Chronicle line that hides text with bidi or zero-width characters', () => {
+    for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
+      const r = played();
+      const text = 'The first Quarry opens: quarrymen dig stone' + String.fromCodePoint(code) + '.';
+      const line = { year: r.year, kind: 'buildings' as const, text };
+      expect(parse(serialize({ ...r, chronicle: [...r.chronicle, line] }))).not.toEqual(
+        expect.objectContaining({ chronicle: expect.arrayContaining([line]) }),
+      );
+    }
+  });
+
+  it('plays on from a load exactly as without one', () => {
+    const r = played();
+    const digging: Realm = {
+      ...r,
+      buildings: { ...r.buildings, quarry: 1 },
+      jobs: { ...r.jobs, quarryman: 3 },
+      stores: { ...r.stores, stone: 20 },
+    };
+    expect(advance(parse(serialize(digging))!, 300).realm).toEqual(advance(digging, 300).realm);
+  });
+
+  it('keeps the stone a hostile save holds to the cap once it plays', () => {
+    const over = parse(corrupt(['stores', 'stone'], 1e9));
+    expect(over).not.toBeNull();
+    expect(tick(over!, 1).stores.stone).toBe(storeCaps(over!).stone);
   });
 });

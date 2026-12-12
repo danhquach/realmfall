@@ -121,12 +121,12 @@ function defenderToTrain(realm: Realm): Unit | null {
 }
 
 /**
- * The `defend` policy's commands (§18): a Barracks, then once it stands a Fletcher and an Armory, each once
+ * The `defend` policy's commands (§18): a Barracks, then once it stands a Quarry, a Fletcher and an Armory, each once
  * paid for; a unit trained now and then while soldiers are under a sixth of the people; and the next Wall level.
  */
 function defend(realm: Realm): Realm {
   let next = realm;
-  for (const c of ['barracks', 'fletcher', 'armory'] as const)
+  for (const c of ['barracks', 'quarry', 'fletcher', 'armory'] as const)
     if (next.buildings[c] === 0 && (c === 'barracks' || next.buildings.barracks > 0))
       next = orderWhenAffordable(next, c);
   // Soldiers draw upkeep once a Market stands (§21): keep Markets enough for the gold they draw (§18).

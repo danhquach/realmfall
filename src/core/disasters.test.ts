@@ -283,6 +283,7 @@ describe('disasters (design §12)', () => {
     it('destroys the Mine and a miner if left, or is shored up for 40 wood and 15 ore', () => {
       const r = withStores(withBuildings({ ...base(), idle: 12 }, { mine: 1 }), {
         ore: 50,
+        stone: 0,
         wood: 100,
       });
       const left = answered(r, 'collapse', 1);

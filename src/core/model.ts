@@ -1,6 +1,6 @@
 /** The realm's shape: its stores, jobs, buildings and Chronicle, as plain data (docs/design.md). */
 /** The goods (docs/design.md §3). */
-export const CORE_GOODS = ['grain', 'flour', 'bread', 'wood', 'ore', 'tools'] as const;
+export const CORE_GOODS = ['grain', 'flour', 'bread', 'wood', 'ore', 'stone', 'tools'] as const;
 
 /** Gold and the weapon goods made by fletchers and armourers (docs/design.md §3, §21). */
 export const ARMS = [
@@ -42,6 +42,7 @@ export const JOBS = [
   'baker',
   'woodcutter',
   'miner',
+  'quarryman',
   'smith',
   'keeper',
   'builder',
@@ -53,7 +54,7 @@ export type Job = (typeof JOBS)[number];
 
 /**
  * Buildings and how many of each stand (docs/design.md §5): House, Wheat farm, Woodcutter's camp, Mill, Bakery, Mine,
- * Blacksmith, Tavern, Chapel, Market, Well, Barracks, Fletcher and Armory.
+ * Blacksmith, Quarry, Tavern, Chapel, Market, Well, Barracks, Fletcher and Armory.
  */
 export const BUILDINGS = [
   'house',
@@ -63,6 +64,7 @@ export const BUILDINGS = [
   'bakery',
   'mine',
   'blacksmith',
+  'quarry',
   'tavern',
   'chapel',
   'market',

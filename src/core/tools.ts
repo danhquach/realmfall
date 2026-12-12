@@ -31,6 +31,7 @@ export const EQUIP_ORDER: readonly Job[] = [
   'woodcutter',
   'smith',
   'miner',
+  'quarryman',
   'fletcher',
   'armourer',
 ];
