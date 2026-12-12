@@ -22,6 +22,7 @@ import {
   rivalBlock,
   scoutRival,
   shownChance,
+  storeCaps,
   soldiers,
   train,
   trainBlock,
@@ -49,6 +50,7 @@ import {
 export const POLICIES = [
   'grant-affordable',
   'grant-all',
+  'judged',
   'refuse-all',
   'defend',
   'conquer',
@@ -168,6 +170,43 @@ function conquer(realm: Realm): Realm {
 }
 
 /**
+ * Whether `judged` thinks the realm needs what `building`'s petition asks for (§8, §18): food and mood
+ * (Mill, Bakery, Tavern) always; ore only while the store is under a tenth of its cap; tools always (the
+ * petition itself needs them short); the Storehouse's first levels but not the later ones, which only
+ * hold what the realm already has.
+ */
+function needed(realm: Realm, building: Construction): boolean {
+  switch (building) {
+    case 'mine':
+      return realm.stores.ore < storeCaps(realm).ore * JUDGED.shortShare;
+    case 'storehouse':
+      return realm.storehouse < JUDGED.storehouseLevels;
+    default:
+      return true;
+  }
+}
+
+/** What `judged` weighs (§8, §18). */
+export const JUDGED = { shortShare: 0.1, storehouseLevels: 2 } as const;
+
+/**
+ * The `judged` policy's answers (§8, §18): petitions in order of backers, the most first, so a conflict is
+ * won by the bigger side; each is granted when the realm needs it and its cost is in store, and refused
+ * when it does not, so a faction's demands do not climb for nothing.
+ */
+function judge(realm: Realm): Realm {
+  let next = realm;
+  const asked = [...realm.petitions].sort((a, b) => b.backers - a.backers);
+  for (const { building } of asked) {
+    // A conflict can refuse a petition before its turn (§8).
+    if (!next.petitions.some((p) => p.building === building)) continue;
+    if (!needed(next, building)) next = refuse(next, building);
+    else if (canAfford(next, orderCost(next, building))) next = grant(next, building);
+  }
+  return next;
+}
+
+/**
  * Answers every open petition by `policy` (§8): grant-all grants each one that
  * can be granted (its cost is paid when work starts, §6); grant-affordable
  * grants only those whose cost the stores already hold and leaves the rest
@@ -181,11 +220,13 @@ export function decide(realm: Realm, policy: Policy): Realm {
     const pay = (1 - CARDS[id].default) as 0 | 1;
     if (optionBlock(next, id, pay) === null) next = answerCard(next, id, pay);
   }
-  for (const { building } of realm.petitions) {
-    if (policy === 'refuse-all') next = refuse(next, building);
-    else if (policy === 'grant-all' || canAfford(next, orderCost(next, building)))
-      next = grant(next, building);
-  }
+  if (policy === 'judged' || policy === 'defend' || policy === 'conquer') next = judge(next);
+  else
+    for (const { building } of realm.petitions) {
+      if (policy === 'refuse-all') next = refuse(next, building);
+      else if (policy === 'grant-all' || canAfford(next, orderCost(next, building)))
+        next = grant(next, building);
+    }
   if (policy === 'conquer') return conquer(next);
   return policy === 'defend' ? defend(next) : next;
 }

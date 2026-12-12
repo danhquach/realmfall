@@ -317,7 +317,7 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
       building: null,
       li: el('li', 'card'),
       title: el('strong', 'card-title'),
-      asks: el('p'),
+      asks: el('p', 'asks'),
       urgency: el('meter'),
       urgencyText: el('span'),
       cost: el('p'),
@@ -466,7 +466,9 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
         card.li.inert = !p;
         if (!p) return;
         setText(card.title, `${p.label} · ${CATEGORY_NAMES[category]}`);
-        setText(card.asks, `${p.asks}.`);
+        // One line: faction, backers and what a grant would refuse (§8, §14); the whole text is a tooltip.
+        const refuses = p.blocks.length > 0 ? ` · refuses ${p.blocks.join(', ')}` : '';
+        setText(card.asks, `${p.faction} · ${p.backers} of ${p.people}${refuses}`);
         if (card.urgency.value !== p.share) card.urgency.value = p.share;
         setText(card.urgencyText, `Urgency ${Math.round(p.share * 100)}% of the people`);
         setText(card.cost, `Costs ${formatCost(p.cost)}.`);

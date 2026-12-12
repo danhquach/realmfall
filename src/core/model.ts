@@ -123,6 +123,23 @@ export interface Petition {
   backers: number;
   /** Seconds banked toward the next backer gained or lost (§8); under 4. */
   timer: number;
+  /** Whole seconds it has waited unanswered, counted while you play, never while away; the count starts over when it reaches a strike (§8). */
+  waited: number;
+}
+
+/** The factions the people split into (§8): a petition belongs to one. */
+export const FACTIONS = ['farmers', 'craftsmen'] as const;
+
+export type Faction = (typeof FACTIONS)[number];
+
+/** One faction's mood toward the lord (§8). */
+export interface FactionState {
+  /** How much it asks of the lord, 0 to 3: each petition granted adds 1, each refusal and each calm stretch takes 1 off. */
+  demand: number;
+  /** Whole seconds since its demand last rose or fell, up to 10 years; at 10 years demand falls by 1 (§8). */
+  calm: number;
+  /** Seconds of strike left, 0 when it works (§8). */
+  strike: number;
 }
 
 /** The goals, in order, each reached once (docs/design.md §10). */
@@ -307,6 +324,8 @@ export interface Realm {
   tavernSupply: { flour: number; grain: number };
   /** Whole seconds mood has been under 50, up to a year, 0 at 50 or more; it waits while away (§8, §11). */
   lowMood: number;
+  /** Each faction's demand and strike (§8). */
+  factions: Record<Faction, FactionState>;
   /** Goals already reached, in the order reached (§10). */
   goals: Goal[];
   chronicle: ChronicleEntry[];

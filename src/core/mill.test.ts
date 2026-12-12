@@ -159,7 +159,7 @@ describe('the Mill petition (§8)', () => {
   it('opens through the once-a-second check and says what it gives', () => {
     const r = petitionsEverySecond(village(20, 0));
     // The second just checked banks 1 s toward the next backer.
-    expect(r.petitions).toEqual([{ building: 'mill', backers: 2, timer: 1 }]);
+    expect(r.petitions).toEqual([{ building: 'mill', backers: 2, timer: 1, waited: 1 }]);
     expect(r.chronicle.map((c) => c.text)).toContain(
       'People petition for Mill: 2 of 20 ask for it.',
     );

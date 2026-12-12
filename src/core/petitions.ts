@@ -9,9 +9,17 @@ import {
   petitionSlot,
   QUEUE_MAX,
   queued,
+  refuseConflicting,
   unmetNeeds,
 } from './buildings.ts';
 import { chronicle } from './chronicle.ts';
+import {
+  conflictsWith,
+  FACTION_INFO,
+  factionOf,
+  factionsEverySecond,
+  strikesEverySecond,
+} from './factions.ts';
 import { isFallen } from './fallen.ts';
 import {
   type Construction,
@@ -72,9 +80,11 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
   mine: {
     // The people want ore once they are many or the wood piles up unused; no mine place may sit empty (§8).
     shortage: (realm) =>
-      (population(realm) >= MINE_PETITION.people || realm.atCap.wood >= YEAR_SECONDS) &&
-      realm.stores.ore < MINE_PETITION.oreUnder &&
-      realm.jobs.miner >= places(realm, 'miner'),
+      realm.jobs.miner >= places(realm, 'miner') &&
+      (((population(realm) >= MINE_PETITION.people || realm.atCap.wood >= YEAR_SECONDS) &&
+        realm.stores.ore < MINE_PETITION.oreUnder) ||
+        (realm.buildings.mine >= 1 &&
+          population(realm) - mineCovers(realm) * realm.buildings.mine >= MINE_PETITION.uncovered)),
     gives: () => `Miners dig ore (${PLACES.mine} miner places)`,
   },
   blacksmith: {
@@ -108,8 +118,16 @@ const MILL_PETITION = { people: 20, uncovered: 10 } as const;
 /** The Bakery petition's thresholds (§8): flour in store at least `flour`, bread under `breadUnder` and at least `uncovered` people not covered by the Bakeries. */
 const BAKERY_PETITION = { flour: 30, breadUnder: 1, people: 40, uncovered: 10 } as const;
 
-/** The Mine petition's thresholds (§8): population at least `people` (or wood at its cap for a year), and ore under `oreUnder`. */
-const MINE_PETITION = { people: 30, oreUnder: 20 } as const;
+/**
+ * The Mine petition's thresholds (§8): population at least `people` (or wood at its cap for a year) and ore under
+ * `oreUnder`; or, once a Mine stands, at least `uncovered` people past the `covers` each Mine's miners dig for.
+ */
+export const MINE_PETITION = { people: 30, oreUnder: 20, covers: 60, perDemand: 10, uncovered: 10 };
+
+/** How many people one Mine's miners dig for in the Craftsmen's eyes (§8): fewer the more they have been granted, `perDemand` less per level of demand. */
+function mineCovers(realm: Realm): number {
+  return MINE_PETITION.covers - MINE_PETITION.perDemand * realm.factions.craftsmen.demand;
+}
 
 /** The buildings people can petition for, in building order. */
 export const PETITIONABLE: readonly Construction[] = CONSTRUCTIONS.filter((c) => PETITION_RULES[c]);
@@ -193,7 +211,7 @@ function openPetitions(realm: Realm): Realm {
       continue;
     const people = population(next);
     const backers = Math.max(1, Math.ceil(people / PETITION.openPer));
-    const petitions = [...next.petitions, { building: c, backers, timer: 0 }];
+    const petitions = [...next.petitions, { building: c, backers, timer: 0, waited: 0 }];
     next = chronicle(
       { ...next, petitions },
       'petitions',
@@ -206,11 +224,13 @@ function openPetitions(realm: Realm): Realm {
 /**
  * The petitions' part of the once-a-second checks (§8): the counts (stores at their cap, mood
  * under 50), then backers move, then new petitions open. While `away` (§11) only the store
- * counts move: no petition opens, open ones keep their backers, and the mood count waits.
+ * counts move: no petition opens, open ones keep their backers, the mood count waits, and a strike under way runs down.
  */
 export function petitionsEverySecond(realm: Realm, away = false): Realm {
   const counted = trackCaps(realm);
-  return away ? counted : openPetitions(moveBackers(trackMood(counted)));
+  return away
+    ? strikesEverySecond(counted)
+    : openPetitions(factionsEverySecond(moveBackers(trackMood(counted))));
 }
 
 /** Mood's target is lowered by 20 × backer share for each open petition (§7), reason "<Building> petition waiting". */
@@ -233,6 +253,12 @@ function grantBlock(realm: Realm, c: Construction): string | null {
   return null;
 }
 
+/** The name of the faction `c`'s petition belongs to; "" for a building no faction petitions for. */
+function factionName(c: Construction): string {
+  const f = factionOf(c);
+  return f ? FACTION_INFO[f].name : '';
+}
+
 /** One open petition as the Build tab shows it (§8). */
 export interface PetitionView {
   building: Construction;
@@ -249,6 +275,10 @@ export interface PetitionView {
   cost: Cost;
   /** What it gives. */
   gives: string;
+  /** The faction it belongs to: "Farmers" (§8). */
+  faction: string;
+  /** The other open petitions that granting this one refuses, by building name (§8); empty when none conflicts. */
+  blocks: string[];
   /** Why it can't be granted now; null when it can. */
   blocked: string | null;
 }
@@ -256,6 +286,7 @@ export interface PetitionView {
 /** The open petitions, highest backers first (§8; the earlier opened first on a tie). */
 export function petitionView(realm: Realm): PetitionView[] {
   const people = population(realm);
+  const asked = realm.petitions.map((p) => p.building);
   return realm.petitions
     .map((p) => {
       // People can leave between two checks; backers are trimmed to them at the next second.
@@ -270,6 +301,8 @@ export function petitionView(realm: Realm): PetitionView[] {
         share: people > 0 ? backers / people : 0,
         cost: orderCost(realm, p.building),
         gives: PETITION_RULES[p.building]?.gives(realm) ?? '',
+        faction: factionName(p.building),
+        blocks: conflictsWith(asked, p.building).map((o) => CONSTRUCTION_INFO[o].name),
         blocked: grantBlock(realm, p.building),
       };
     })
@@ -278,15 +311,16 @@ export function petitionView(realm: Realm): PetitionView[] {
 
 /**
  * Grants `c`'s open petition (§8): the building joins the queue behind any
- * commands (§6) and mood rises at once by 10 × backer share. Nothing changes if
+ * commands (§6) and mood rises at once by 10 × backer share. Every open petition that
+ * conflicts with it is refused (its backers' mood drops, §8). Nothing changes if
  * there is no such petition, the realm has fallen, the queue is full, the cost is over a
  * cap or a requirement is missing.
  */
 export function grant(realm: Realm, c: Construction): Realm {
   const p = open(realm, c);
   if (!p || grantBlock(realm, c) !== null) return realm;
-  const { realm: closed, share, lift } = acceptPetition(realm, p);
   const { name } = CONSTRUCTION_INFO[c];
+  const { realm: closed, share, lift } = acceptPetition(refuseConflicting(realm, c), p);
   return addSite(
     closed,
     c,

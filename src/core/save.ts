@@ -39,6 +39,9 @@ import {
   type OpenCard,
   type Order,
   type Petition,
+  type FactionState,
+  DEMAND,
+  FACTIONS,
   type Facts,
   type Realm,
   type Recruit,
@@ -48,7 +51,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 21;
+export const SAVE_VERSION = 22;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -215,6 +218,8 @@ function petition(v: unknown): Petition {
     backers: int(own(o, 'backers'), 1, SAVE_LIMITS.count),
     // Play never banks a whole step: each 4 s moves a backer (§8).
     timer: int(own(o, 'timer'), 0, PETITION.backerEvery - 1),
+    // A count reaching a strike starts over, so it stays under the strike's wait (§8).
+    waited: int(own(o, 'waited'), 0, DEMAND.strikeAfter - 1),
   };
 }
 
@@ -262,6 +267,15 @@ function timed(v: unknown): TimedEffect[] {
   const list = arr(v, TIMED_KINDS.length).map(timedEffect);
   if (new Set(list.map((t) => t.kind)).size !== list.length) fail();
   return list;
+}
+
+/** A faction's demand 0 to 3, the calm seconds under 10 years (0 with no demand) and the strike seconds left (§8). */
+function faction(v: unknown): FactionState {
+  const o = obj(v);
+  const demand = int(own(o, 'demand'), 0, DEMAND.max);
+  const calm = int(own(o, 'calm'), 0, DEMAND.calm - 1);
+  if (demand === 0 && calm !== 0) fail();
+  return { demand, calm, strike: int(own(o, 'strike'), 0, DEMAND.strike) };
 }
 
 /** A recruit in training (§21): a unit type from the list and its time left, no more than a full training. */
@@ -440,6 +454,7 @@ function realm(v: unknown): Realm {
     atCap: record(own(o, 'atCap'), RESOURCES, (x) => int(x, 0, YEAR_SECONDS)),
     // Whole seconds under 50, counted up to a year (§8).
     lowMood: int(own(o, 'lowMood'), 0, YEAR_SECONDS),
+    factions: record(own(o, 'factions'), FACTIONS, faction),
     // Taverns supplied this second (§7): whole Taverns, checked against the keepers below.
     tavernSupply: record(own(o, 'tavernSupply'), ['flour', 'grain'], count),
     goals,

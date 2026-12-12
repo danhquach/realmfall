@@ -2748,7 +2748,7 @@ describe('Chronicle (design §12)', () => {
     };
     const asked = {
       ...base,
-      petitions: [{ building: 'storehouse' as const, backers: 2, timer: 0 }],
+      petitions: [{ building: 'storehouse' as const, backers: 2, timer: 0, waited: 0 }],
     };
     const cases: [Realm, Realm, string[]][] = [
       [order(base, 'house'), base, ['commands']],

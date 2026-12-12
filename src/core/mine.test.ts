@@ -293,6 +293,45 @@ describe('the Mine petition (§8)', () => {
     expect(opened(withOre(19.9))).toEqual(['mine']);
   });
 
+  it('asks for another Mine as the people outgrow the Mines, with ore in store: population − 60 × Mines ≥ 10', () => {
+    // One Mine's three miners dig for 60 people (§8); ore is plentiful, so only the growth asks.
+    const grown = (people: number, mines: number) => {
+      const h = hamlet(people);
+      const r = {
+        ...h,
+        stores: { ...h.stores, ore: 500 },
+        buildings: { ...h.buildings, mine: mines },
+      };
+      return staffed(r, { miner: 3 * mines });
+    };
+    expect(opened(grown(69, 1))).toEqual([]);
+    expect(opened(grown(70, 1))).toEqual(['mine']);
+    expect(opened(grown(129, 2))).toEqual([]);
+    expect(opened(grown(130, 2))).toEqual(['mine']);
+    // Without a Mine standing the growth rule is closed: the first Mine waits for the ore shortage.
+    expect(opened(grown(200, 0))).toEqual([]);
+    // Each place of the Mines must be filled, as for the ore shortage.
+    expect(opened(staffed(grown(130, 2), { miner: 5 }))).toEqual([]);
+  });
+
+  it('asks sooner the more the Craftsmen have been granted: 10 fewer people per Mine for each level of demand', () => {
+    const grownAt = (people: number, demand: number) => {
+      const h = hamlet(people);
+      const r = {
+        ...h,
+        stores: { ...h.stores, ore: 500 },
+        buildings: { ...h.buildings, mine: 1 },
+        factions: { ...h.factions, craftsmen: { demand, calm: 0, strike: 0 } },
+      };
+      return staffed(r, { miner: 3 });
+    };
+    expect(opened(grownAt(69, 0))).toEqual([]);
+    expect(opened(grownAt(59, 1))).toEqual([]);
+    expect(opened(grownAt(60, 1))).toEqual(['mine']);
+    expect(opened(grownAt(40, 3))).toEqual(['mine']);
+    expect(opened(grownAt(39, 3))).toEqual([]);
+  });
+
   it('needs every mine place filled: a Mine with an empty place asks for no second one', () => {
     const mined = { ...hamlet(40), buildings: { ...hamlet(40).buildings, mine: 1 } };
     expect(opened(staffed(mined, { miner: 2 }))).toEqual([]);

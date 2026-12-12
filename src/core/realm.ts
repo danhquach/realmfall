@@ -22,6 +22,7 @@ export * from './mood.ts';
 export * from './moodTerms.ts';
 export * from './refusal.ts';
 export * from './petitions.ts';
+export * from './factions.ts';
 
 import { pick } from './rng.ts';
 import {
@@ -126,6 +127,10 @@ export function createRealm(seed: number): Realm {
     petitions: [],
     cards: [],
     timed: [],
+    factions: {
+      farmers: { demand: 0, calm: 0, strike: 0 },
+      craftsmen: { demand: 0, calm: 0, strike: 0 },
+    },
     refusedUntil: {
       house: 0,
       wheatFarm: 0,

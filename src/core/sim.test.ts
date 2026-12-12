@@ -9,7 +9,13 @@ import {
   battleChance,
   createRealm,
   openCard,
+  FACTION_EFFECTS,
+  factionOf,
+  FACTIONS,
   population,
+  strikeFactor,
+  type Construction,
+  type Faction,
   type Realm,
 } from './realm.ts';
 import {
@@ -106,7 +112,8 @@ describe('simulate', () => {
     });
   });
 
-  it('accepts the defend and conquer policies on the command line', () => {
+  it('accepts the judged, defend and conquer policies on the command line', () => {
+    expect(parseArgs(['--policy', 'judged'])).toMatchObject({ policy: 'judged' });
     expect(parseArgs(['--policy', 'defend'])).toMatchObject({ policy: 'defend' });
     expect(parseArgs(['--policy', 'conquer'])).toMatchObject({ policy: 'conquer' });
     expect(conquestLine([])).toBe('Conquests: none.');
@@ -126,7 +133,7 @@ describe('the conquer policy (design §18, §23)', () => {
       // The year of the first conquest can hold a second one: the run ends at the year's end.
       expect(last.conquests).toBeGreaterThanOrEqual(1);
       expect(last.conquests).toBeLessThanOrEqual(2);
-      // Design §18 documents the first conquest in years 38 to 78.
+      // Design §23 documents the first conquest in years 38 to 78.
       expect(last.year).toBeGreaterThanOrEqual(38);
       expect(last.year).toBeLessThanOrEqual(78);
       expect(last.year).toBeLessThan(150);
@@ -235,7 +242,7 @@ describe('decide', () => {
       ...r,
       idle: r.idle + 10,
       stores: { ...r.stores, wood },
-      petitions: [{ building: 'mill', backers: 3, timer: 0 }],
+      petitions: [{ building: 'mill', backers: 3, timer: 0, waited: 0 }],
     };
   };
   const queuedMill = (r: Realm) =>
@@ -434,5 +441,179 @@ describe('parseArgs', () => {
     [['--constructor', '1']],
   ])('rejects %j', (args) => {
     expect(parseArgs(args)).toHaveProperty('error');
+  });
+});
+
+describe('competing petitions and the judged policy (design §8, §18)', () => {
+  /** A realm with the given petitions open, 40 people, and wood and ore to pay for any of them. */
+  const asking = (open: [Construction, number][], fields: Partial<Realm> = {}): Realm => {
+    const r = createRealm(1);
+    return {
+      ...r,
+      idle: 40,
+      buildings: { ...r.buildings, mine: 1, blacksmith: 1, mill: 1 },
+      stores: { ...r.stores, wood: 500, ore: 100 },
+      petitions: open.map(([building, backers]) => ({ building, backers, timer: 0, waited: 0 })),
+      ...fields,
+    };
+  };
+  const queued = (r: Realm) => r.queue.filter((o) => o.by === 'petition').map((o) => o.building);
+
+  it('judged lets the side with more backers win a conflict, whichever was asked first', () => {
+    const mineFirst = asking([
+      ['mine', 3],
+      ['mill', 9],
+    ]);
+    const r = decide(mineFirst, 'judged');
+    expect(queued(r)).toEqual(['mill']);
+    expect(r.petitions).toEqual([]);
+    expect(r.refusedUntil.mine).toBeGreaterThan(0);
+    // Grant-all takes them in the order they were asked: the Mine wins and the bigger Mill side loses.
+    const all = decide(mineFirst, 'grant-all');
+    expect(queued(all)).toEqual(['mine']);
+    expect(all.refusedUntil.mill).toBeGreaterThan(0);
+  });
+
+  it('judged grants the food and mood petitions: Mill, Bakery and Tavern', () => {
+    for (const c of ['mill', 'bakery', 'tavern'] as const)
+      expect(queued(decide(asking([[c, 4]]), 'judged')), c).toEqual([c]);
+  });
+
+  it('judged refuses a Mine while ore is plentiful, and grants it while ore is short', () => {
+    const plenty = decide(
+      asking([['mine', 4]], { stores: { ...createRealm(1).stores, wood: 150, ore: 100 } }),
+      'judged',
+    );
+    expect(queued(plenty)).toEqual([]);
+    expect(plenty.refusedUntil.mine).toBeGreaterThan(0);
+    const short = decide(
+      asking([['mine', 4]], { stores: { ...createRealm(1).stores, wood: 150, ore: 5 } }),
+      'judged',
+    );
+    expect(queued(short)).toEqual(['mine']);
+  });
+
+  it('judged grants the first Storehouse levels and refuses the ones that only hold more', () => {
+    const level = (storehouse: number) =>
+      decide(asking([['storehouse', 4]], { storehouse }), 'judged');
+    expect(queued(level(0))).toEqual(['storehouse']);
+    expect(queued(level(1))).toEqual(['storehouse']);
+    expect(queued(level(2))).toEqual([]);
+  });
+
+  it('judged grants only what the stores can pay for, and leaves the rest waiting', () => {
+    const r = decide(
+      asking([['mill', 4]], { stores: { ...createRealm(1).stores, wood: 0 } }),
+      'judged',
+    );
+    expect(r.petitions).toHaveLength(1);
+    expect(queued(r)).toEqual([]);
+  });
+
+  it('defend and conquer answer petitions as judged does', () => {
+    const open = asking([
+      ['mine', 3],
+      ['mill', 9],
+    ]);
+    for (const p of ['defend', 'conquer'] as const)
+      expect(queued(decide(open, p)), p).toEqual(['mill']);
+  });
+
+  /** The people at the end of years `at`, for seeds 1 to 5. */
+  const people = (policy: 'judged' | 'grant-all', at: number) =>
+    [1, 2, 3, 4, 5].map((seed) => simulate(200, seed, policy)[at - 1]!.population);
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+  it('grant all ends measurably worse than judged: 5% fewer people at year 200 on average, fewer on every seed (§8)', () => {
+    const all = people('grant-all', 200);
+    const judged = people('judged', 200);
+    // Design §8: the margin is 5% of the people at year 200, averaged over seeds 1 to 5.
+    expect(mean(judged)).toBeGreaterThanOrEqual(1.05 * mean(all));
+    judged.forEach((p, i) => expect(p, `seed ${i + 1}`).toBeGreaterThan(all[i]!));
+  });
+
+  it('grant all is behind at year 100 too, on every seed (§8)', () => {
+    const all = people('grant-all', 100);
+    const judged = people('judged', 100);
+    // Design §8: ahead on every seed at year 100 too (measured: 196 / 190 on the closest).
+    judged.forEach((p, i) => expect(p, `seed ${i + 1}`).toBeGreaterThan(all[i]!));
+    expect(mean(judged)).toBeGreaterThan(mean(all));
+  });
+
+  /** Runs `body` with some faction effects switched off, and puts them back. */
+  const without = <T>(off: Partial<typeof FACTION_EFFECTS>, body: () => T): T => {
+    const was = { ...FACTION_EFFECTS };
+    Object.assign(FACTION_EFFECTS, off);
+    try {
+      return body();
+    } finally {
+      Object.assign(FACTION_EFFECTS, was);
+    }
+  };
+
+  it('ablation: with demands, conflicts and strikes switched off, grant all is within the 5% margin of judged (§8)', () => {
+    const gap = (off: Partial<typeof FACTION_EFFECTS>) =>
+      without(off, () => mean(people('judged', 200)) / mean(people('grant-all', 200)));
+    // The factions carry the gap: switched off, it falls under the margin; with the demands alone off it does too.
+    expect(gap({ demands: false, conflicts: false, strikes: false })).toBeLessThan(1.05);
+    expect(gap({ demands: false })).toBeLessThan(1.05);
+    // And with them on it is over the margin (the test above), so the difference is the factions'.
+    expect(gap({})).toBeGreaterThanOrEqual(1.05);
+  });
+
+  it('strikes really happen when petitions are ignored: on every seed 1 to 5 a faction stops work within 60 years (§8)', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      let realm = createRealm(seed);
+      let slowest = 1;
+      for (let s = 0; s < 60 * YEAR_SECONDS; s++) {
+        realm = advance(realm, 1).realm;
+        slowest = Math.min(slowest, strikeFactor(realm));
+      }
+      expect(slowest, `seed ${seed}`).toBeLessThan(1);
+    }
+  });
+
+  it('never stalls over 200 years on seeds 1 to 5, judged or granting when affordable (§16)', () => {
+    for (const policy of ['judged', 'grant-affordable'] as const)
+      for (let seed = 1; seed <= 5; seed++)
+        expect(stallYear(simulate(200, seed, policy)), `${policy} seed ${seed}`).toBeNull();
+  });
+
+  /** For each 40-year stretch of a judged run, how many petitions each faction raised. */
+  const opened = (seed: number, policy: 'judged' | 'grant-all'): Record<Faction, number>[] => {
+    const stretches = Array.from({ length: 5 }, () => ({ farmers: 0, craftsmen: 0 }));
+    let realm = createRealm(seed);
+    let open = new Set<Construction>();
+    for (let s = 0; s < 200 * YEAR_SECONDS; s++) {
+      const now = new Set(realm.petitions.map((p) => p.building));
+      for (const b of now) {
+        const f = factionOf(b);
+        if (!open.has(b) && f) stretches[Math.floor(s / (40 * YEAR_SECONDS))]![f]++;
+      }
+      open = now;
+      realm = advance(decide(realm, policy), 1).realm;
+    }
+    return stretches;
+  };
+
+  it('has petitions from every faction in each of the first 160 years of a grant-all run, in every 40, on seeds 1 to 5 (§8)', () => {
+    // After that grant-all has built everything the realm can use and its Craftsmen have nothing left to ask (§8).
+    for (let seed = 1; seed <= 5; seed++)
+      for (const [i, stretch] of opened(seed, 'grant-all').slice(0, 4).entries())
+        for (const f of FACTIONS)
+          expect(
+            stretch[f],
+            `seed ${seed}, years ${i * 40 + 1}-${i * 40 + 40}, ${f}`,
+          ).toBeGreaterThan(0);
+  });
+
+  it('has petitions from every faction in every 40 years of a judged run, on seeds 1 to 5 (§8)', () => {
+    for (let seed = 1; seed <= 5; seed++)
+      for (const [i, stretch] of opened(seed, 'judged').entries())
+        for (const f of FACTIONS)
+          expect(
+            stretch[f],
+            `seed ${seed}, years ${i * 40 + 1}-${i * 40 + 40}, ${f}`,
+          ).toBeGreaterThan(0);
   });
 });

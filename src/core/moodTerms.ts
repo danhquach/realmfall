@@ -1,6 +1,7 @@
 /** Mood's target, its reasons and how it moves each step (docs/design.md §7). */
 import { housingCap } from './buildings.ts';
 import { chronicle } from './chronicle.ts';
+import { demandTerms } from './factions.ts';
 import { type Realm } from './model.ts';
 import { BAND_INFO, bandLine, MOOD, moodBand } from './mood.ts';
 import {
@@ -62,6 +63,7 @@ export function moodTerms(realm: Realm): MoodTerm[] {
     { reason: 'a large realm', value: -size },
     { reason: 'Taverns', value: MOOD_TERMS.taverns * tavernShare(realm) },
     ...petitionTerms(realm),
+    ...demandTerms(realm),
   ];
   return terms.filter((t) => t.value !== 0);
 }
