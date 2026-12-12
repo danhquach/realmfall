@@ -44,8 +44,9 @@ import {
   type Realm,
   type Requester,
 } from '../core/realm.ts';
-import { button, el, panel, setEnabled, setLabel, setText } from './dom.ts';
+import { button, el, fullText, panel, setEnabled, setLabel, setText } from './dom.ts';
 import { mountGoalsPanel } from './goalsPanel.ts';
+import { mountRivalsPanel } from './rivalsPanel.ts';
 import type { Layout } from './layout.ts';
 import { spriteUrl } from './sprites.ts';
 
@@ -66,12 +67,6 @@ function withStatus(tile: HTMLElement, status: HTMLElement): void {
   const head = el('div', 'panel-head');
   heading.replaceWith(head);
   head.append(heading, status);
-}
-
-/** A line cut short on screen keeps its whole text as a tooltip. */
-function fullText(line: HTMLElement): void {
-  const text = line.textContent ?? '';
-  if (line.title !== text) line.title = text;
 }
 
 /** "360 wood, 40 ore"; "free" for an empty cost. */
@@ -317,9 +312,11 @@ export function mountRealmPanels(layout: Layout, act: Act): (realm: Realm) => vo
   layout.people.append(peoplePanel);
   layout.queue.append(queuePanel);
   const renderGoals = mountGoalsPanel(layout.goals);
+  const renderRivals = mountRivalsPanel(layout.rivals, act);
 
   return (realm) => {
     renderGoals(realm);
+    renderRivals(realm);
     setText(title, realm.name);
     // Padded so a new digit doesn't reflow the bar (§14).
     setText(subtitle, `Year ${String(realm.year).padEnd(4)}`);

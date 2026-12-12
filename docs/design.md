@@ -54,10 +54,10 @@ is the only way to lose (§4).
 | Wood | Woodcutters (0.8/s each) | Every building, smiths |
 | Ore | Miners (0.4/s each) | Blacksmith, Storehouse levels 2+, smiths |
 | Tools | Smiths (1 per 5 s each, from 1 ore and 1 wood) | Workers (§5 *Tools*) |
-| Gold | Nothing yet: it has no income until the Market (#154) | Soldiers' upkeep (§21) |
+| Gold | Plunder and conquest (§23); the Market (#154) will add income | Tribute (§23), soldiers' upkeep (§21) |
 | Spears, bows, crossbows, halberds, swords, shields, armour | Fletchers and armourers (§21 *Making*) | Training and equipping soldiers (§21) |
 
-Gold exists as a good but has no income until the Market (#154) brings it, and there is no tax. The weapon goods are made from wood and ore.
+Gold enters the game only by plundering and conquering rivals (§23) until the Market (#154) brings an income, and there is no tax. The weapon goods are made from wood and ore.
 
 - **Eating:** every person eats 0.5 food per second. Grain is worth 1 food,
   flour 3, so a person eats 0.5 grain/s or 1/6 flour/s. People eat flour
@@ -184,6 +184,8 @@ them on their own (§6). Every other building comes from a granted petition (§8
 
 A building whose requirement is later lost keeps working (nothing is ever
 destroyed in the first build).
+
+**Housing** is 5 per House plus 10 for each rival conquered (§23, "land").
 
 ### Storehouse
 
@@ -442,6 +444,7 @@ The economy idles, decisions wait. While you're away the village only grows.
     though a shortfall still slows work and stops growth;
   - desertion (§21): no soldier deserts while away, even with no gold;
   - scout reports (§22): none is written while away, and an invasion costs no soldier and no building (below);
+  - rivals (§23): no scout, tribute, plunder or conquest happens while away; the rivals themselves still grow, a year at a time, and never past their ceilings, so being away never makes one unbeatable;
   - Plague and Festival.
 - **Good events** (Bountiful harvest, Rich vein, Travellers settle) still
   happen, at most one per hour away: the first event
@@ -502,7 +505,7 @@ and count toward its cap.
 | Commands | Orders and cancels: every cancel is the lord's, whoever asked for the site |
 | Buildings | Sites started, finished and waiting for their cost, and the sites people plan |
 | Events | Random events (§12) |
-| Army | Scout reports, invasions and how they ended, and desertions (§21, §22) |
+| Army | Scout reports, invasions and how they ended, desertions, and every scout, tribute, plunder, conquest and battle against a rival (§21, §22, §23) |
 | Away | The time-away summary (§11) |
 | Realm | Mood band changes, goals reached, the realm's fall |
 
@@ -526,15 +529,15 @@ place, and only lists scroll inside their tile. The aim is easy reading, so
 every tile keeps one thing per row rather than packing more in.
 
 There are three areas under the stores bar: **Your decisions** (Petitions and
-Buildings); **the village** (People, Goals, the Army and the build queue); and the
+Buildings); **the village** (Rivals, People, Goals, the Army and the build queue); and the
 **Chronicle**.
 
 - **Wide (1000 px and up, 700 px tall and up):** a dashboard, at most 1600 px
   wide and centred.
-  Your decisions fill the left column, Petitions over Buildings; People over Goals fill the middle, one column that scrolls as one;
+  Your decisions fill the left column, Petitions over Buildings; Rivals, People and Goals fill the middle, Rivals on top so a tribute is never out of sight, one column that scrolls as one;
   the build queue runs under both, its five slots in
   one row; the Army sits at the top of the right column, over the Chronicle, which takes the rest. Keyboard and reading order
-  go area by area: Petitions, Buildings, People, Goals, the Army, the queue, the
+  go area by area: Petitions, Buildings, Rivals, People, Goals, the Army, the queue, the
   Chronicle.
 - **Medium (700 to 999 px, or wider but under 700 px tall):** Your decisions on the left; the village over
   the Chronicle on the right, half the height each. The village scrolls as
@@ -576,16 +579,17 @@ Buildings); **the village** (People, Goals, the Army and the build queue); and t
    (§6: "People are building on their own: House, Farm."), each on its own
    row.
 6. **Goals** (§10).
-7. **Army** (§21): a row per unit type, always the same six, each with how many
+7. **Rivals** (§23): a card per rival, always three, each the same size: its name, level and stance; its army, wall and people, and its stores, each with the year it was scouted or "?"; the win chance or "?" until its facts are scouted; and the buttons **Scout** (40 grain), **Tribute** (30 gold), **Plunder** and **Conquer**. A button that can't be pressed says why on itself, like Train ("No soldiers", "Needs gold: 0 / 30", "At peace"). On the wide dashboard it is the first tile of the middle column, which scrolls as one, so the buttons that call off an announced invasion are in view without scrolling; on a phone it is in the Realm tab, over People, so there is no new tab.
+8. **Army** (§21): a row per unit type, always the same six, each with how many
    stand, its weapons in store and a **Train** button that says what it needs
    when it can't be pressed ("Needs: a Barracks", "Needs spears: 0 / 1", "Queue full"); under them the
    training list with a Cancel per recruit, and the line "12 soldiers · 12 armed · 5 armoured". Under that, the
    **Wall line** ("Wall level 2 (+40% defence)", §22) and the **warning line**: while an invasion is
    announced, "Bandits arrive in 24 s: about 10, mostly spearmen, some archers." (§22), so the player can train the counter.
    Without one it is empty, and its three lines of height are kept either way (a longer warning is cut there, its full text a tooltip).
-8. **Build queue:** a slot per site (§6), each with its progress, who asked
+9. **Build queue:** a slot per site (§6), each with its progress, who asked
    for it and Cancel.
-9. **Chronicle** pane (§13).
+10. **Chronicle** pane (§13).
 
 Every action works by keyboard, and nothing (urgency, mood, a greyed command)
 is shown by colour alone.
@@ -614,6 +618,7 @@ player's pointer or focus.
   fills the row under the name, two lines high.
 - A command's button keeps one size whatever it says.
 - The People tile keeps a row for every job.
+- The Rivals tile keeps its three cards, each with the same lines and buttons whatever is known: an unknown fact says "?", a button that can't be pressed keeps its place and says why, and a conquered rival's card is taken by its replacement at once. On the narrowest dashboard (1000 to 1139 px) the column is about 190 px wide, so the four buttons take a row each, one line high, and a card is taller there (about 330 px against 287 px); each size is steady at its width. It sits at the top of the scrolling column, so it never changes the size of another tile.
 - The Army tile keeps a row for every unit type, a Wall line and a three-line warning line (empty when no invasion is announced), and its training list a fixed height of its own that scrolls inside.
   Its count line wraps in a narrow column and always keeps two lines, so it never changes height. On a short window the tile scrolls
   inside itself and the Chronicle keeps room for its filters and a few lines (11em).
@@ -666,11 +671,14 @@ Everything above is untested. The balance runner (§18) must check at least:
 8. Invasions (§22): the 60 s cadence and 30 s warning, the grace years, the strength formula and
    early cap, the Wall's +20%, the losses and loot, and whether a realm with no army survives
    them without stalling (§18 *defend*).
+9. Rivals (§23): the levels' start units, ceilings and growth, the 70% win chance the `conquer`
+   policy waits for, the loot (10 per soldier) and the 1.25 step per conquest, and whether the first
+   conquest lands on every seed (§18 *conquer*) while Lands and Countries start out of reach.
 
 ## 17. First build scope
 
 A playable web build of §3–§15 with save and time away. Nothing in §20 is in
-it. The Army (§21) was added after it (#156), and invasions with the Wall (§22, #157).
+it. The Army (§21) was added after it (#156), invasions with the Wall (§22, #157), and the rivals (§23, #158).
 
 ## 18. Tech
 
@@ -682,25 +690,30 @@ it. The Army (§21) was added after it (#156), and invasions with the Wall (§22
 - `npm run sim` plays a run headless with a named petition policy (grant all,
   refuse all, grant when affordable) and prints people, mood and stores per
   year (`--years N`, `--seed N`, `--policy NAME`; default 100 years on seed 1
-  with `grant-affordable`; the others are `grant-all`, `refuse-all` and `defend`),
+  with `grant-affordable`; the others are `grant-all`, `refuse-all`, `defend` and `conquer`),
   to compare balance changes run against run. The lord only answers
   petitions, once a second: grant when affordable grants a petition once the
   stores hold its cost; no commands are given. Under the table it says how the
   run ended: fallen, stalled (20 years with no new building, Storehouse level
-  or population peak, the Wall's levels counting as buildings) or never stalled; and how many
-  invasions were repelled and how many lost (§22).
+  or population peak, the Wall's levels counting as buildings) or never stalled; how many
+  invasions were repelled and how many lost (§22); and how many rivals were conquered and the year of the first (§23).
 - **`defend`** is grant when affordable plus commands (§9, §21, §22), once a second: once
   affordable, order a Barracks, then once it stands a Fletcher and an Armory (when its Blacksmith stands); keep
   training the unit that counters the announced invasion's most numerous type while its weapons
   are in store (any unit with weapons in store when none is announced), as long as soldiers are
   under one sixth of the population; and raise the Wall a level whenever it can be ordered and paid.
+- **`conquer`** is `defend` plus the rivals (§23), once a second: scout a rival whose facts are
+  missing or more than 5 years old (when 100 grain is in store after the 40); pay tribute when it has
+  30 gold and a hostile rival's scouted win chance is under 50%; and attack a rival whose scouted win
+  chance is at least 70%, plundering it while gold is under 30 and the rival has not been
+  plundered, conquering otherwise (a rival in the list is tried in order, one action a second at most).
 - Its table shows the five core goods (grain to tools). The other policies give no commands,
   so they never build an Army or a Wall and face every invasion with no defence (§22).
 - Balance checks on the runner (§16): grant when affordable never stalls over
   100 years on seed 1, invasions included; refuse all ends fallen or stagnant. As §7 expects, a
   refusing realm stalls near 290 people, which takes it about 280 years, so
   that check runs 400 years. `defend` repels more invasions than it loses over its first
-  60 years on seed 1.
+  60 years on seed 1; `conquer` makes its first conquest on every seed 1–5 within 150 years (the runs stop at it).
 
 ## 19. Next systems
 
@@ -711,7 +724,7 @@ After the playable build, ordered by how much they add to the endless loop:
 2. **Citizen tiers.** Peasants → artisans → scholars, each needing more goods
    and unlocking better jobs and new petitions.
 3. **A village picture** again, once it can show the true counts, with walking villagers.
-4. **The parked systems** (§20), each decided and redesigned here first. The Army (§21) and invasions with the Wall (§22) are done; the Stable and the rivals are next.
+4. **The parked systems** (§20), each decided and redesigned here first. The Army (§21), invasions with the Wall (§22) and the rivals (§23) are done; the Stable and the Market are next.
 
 ### Future upgrades (not planned)
 
@@ -740,191 +753,15 @@ decided after the playable build. Only their heading levels changed; the §
 numbers inside them point to the previous design's sections, not this one.
 The Army was parked here too and is now designed anew in §21; where the text
 below says "Army" or "§6", read §21. Raids were parked here as well and are
-superseded by §22 *Invasions*: where the text below says "raid", read §22.
+superseded by §22 *Invasions*: where the text below says "raid", read §22. Rivals and
+their Battle are superseded by §23 *Rivals*: where the text below says "rival", "scout", "plunder" or "battle", read §23; the map
+and traits below still speak of rivals on a map.
 
 ### 7. Rivals
 
-#### Generation
-
-Each rival is a settlement on the map (§8) with a place name (never a person's
-name), a level, one trait (§9), a power value, an army, stores, people, a
-wall and a defence tower, a stance (hostile / at peace) and the facts you've
-learned about it (see Scouting).
-
-- **Stores and people** follow its power E: full stores are 3E food, 2E wood,
-  E/2 iron and E gold, and it has ⌊E / 8⌋ people. Stores start full. Plundered
-  stores refill by 2% of the current full value every year, up to full.
-
-- Starting rivals: a Weak rival of power 20, an Average one of 45 and a Strong
-  one of 90, placed in the first two rings of the map.
-- Each rival has a 60% chance to start hostile.
-- Further rivals come from new map rings (§8). Each new rival rolls its level
-  by its ring (table below), and its starting power is the ring's base power ×
-  its level factor (Weak 0.5, Average 1, Strong 2, Elite 3). Ring 1's base is
-  45, and each ring's base is 1.5× the last. The supply of rivals is endless.
-  Until map ring generation (§8) lands, a conquered rival is replaced by one
-  on the next ring out from it (up to ring 1,000).
-- Every rival grows by its level's rate each year and stops at its level's
-  power ceiling (Levels, below).
-
-#### Levels
-
-Rivals are not equal: each has a level, so you can pick a target your army can
-beat. The level sets the rival's growth, power ceiling and defences.
-
-| Level | Power factor | Ceiling | Growth/yr | Purpose |
-|---|---|---|---|---|
-| Weak | 0.5 | 2× start | 2% | Always beatable; the first conquest |
-| Average | 1 | 3× start | 3% | The mid-game goal |
-| Strong | 2 | 4× start | 4% | Needs conquests and traits first |
-| Elite | 3 | 5× start | 4% | Late game, outer rings |
-
-- **Ceiling:** a rival's power never goes above starting power × its level's
-  ceiling: not from yearly growth, a lost battle's +10% (Battle) or Golden age
-  (§9). Golden age raises the growth rate, not the ceiling. So time away (§14)
-  never makes the world unbeatable: after 8 hours every rival sits at its
-  ceiling, and the Weak starting rival tops out at 40, which 30 Spearmen with
-  armed soldiers at Forges level 1 (90 power) beat 84% of the time.
-- **Starting rivals** have ceilings 40 (Weak), 135 (Average) and 360 (Strong).
-
-| Ring | Weak | Average | Strong | Elite |
-|---|---|---|---|---|
-| 1 | 60% | 40% | — | — |
-| 2 | 30% | 50% | 20% | — |
-| 3 | 10% | 40% | 35% | 15% |
-| 4+ | — | 25% | 45% | 30% |
-
-| Level | Wall | Defence tower |
-|---|---|---|
-| Weak | 0 | 0 |
-| Average | 0–1 | 0–1 |
-| Strong | 1–2 | 1–2 |
-| Elite | 2–3 | 2–3 |
-
-Wall and tower levels are rolled within the range when the rival is created,
-so two rivals of the same level can differ; only scouting tells them apart.
-
-A rival's wall works like yours (§5): +20% defence per level when you attack
-its capital, not its sites.
-
-**Checked with the balance runner** (`npm run sim`, seeds 1–5, 200 years,
-with flat builds, upgrades and weapons, §5 and §6):
-
-- The first conquest comes on every seed, in years 30–44.
-- Strong rivals start out of reach: until the first conquest the scripted
-  player's best win chance against a Strong rival is at most 3%.
-- No rival ever goes above its ceiling.
-- Conquests: 5–7 per run. The longest stretch without one is 47–84 years,
-  counting the years after the last, so **N = 84** for the first 200 years.
-- The army ends at 36–67 soldiers; its power peaks at 427–601 between years
-  136 and 200. Population reaches 330–436.
-- Of the §9 milestones, 50 people, Storehouse level 3 and repel 5 raids are
-  reached on every seed; win 10 battles is not, by year 200.
-- **Past year 200 the gaps grow** (165–238 years by year 400): each conquest's
-  replacement sits one ring farther out, 1.5× stronger per ring and mostly
-  Strong or Elite, while the scripted army grows roughly in a straight line.
-  A smaller ring scale or kinder outer-ring odds only trim the gaps (to
-  130–190 years). Long-run pacing and the win 10 battles milestone are left
-  to the pacing pass (#38).
-
-#### Actions
-
-You can attack, plunder or pay tribute to a rival once its settlement is next
-to your territory on the map. You can scout any rival you can see. Attacking or
-plundering a rival at peace is allowed and turns it hostile.
-
-| Action | Cost | Effect |
-|---|---|---|
-| Scout | 15 × 2^(scout level − 1) gold (15, 30, 60, 120) | Reveals facts about it, see below |
-| Tribute | 30 gold | A hostile rival becomes at peace (until an event changes it) |
-| Attack | — (risks the army) | Battle; a win annexes the rival, see below |
-| Plunder | — (risks the army) | Battle; a win takes loot but leaves the rival standing, see below |
-
-#### Scouting
-
-Scouting is how you learn about a rival. You pick the scout level when you
-send the scout. Level 1 is always available; each Defence tower level (§5)
-allows one more, up to level 4.
-
-**Facts.** Everything about a rival is a fact, and each fact needs a minimum
-scout level. Deeper levels give the same subject in more detail; learning a
-more detailed fact replaces the rougher one and takes the rougher one out of
-the pool still to be revealed.
-
-| Subject | Level 1 | Level 2 | Level 3 | Level 4 |
-|---|---|---|---|---|
-| Level and trait | Level | Trait | | |
-| Power | | Range | Exact | |
-| Army | Size: small / medium / large | Exact count | Unit mix (§6) | |
-
-(The Army rows here and in the rest of this section are superseded by §21.)
-| Resources | Wealth: poor / modest / rich | Which stores it holds most of | Each store (range) | Each store, exact |
-| People | | | Range | Exact |
-| Defences | | Wall level | | Defence tower level |
-| Land | | Sites held | | |
-
-- **Army size:** small under 10 units, medium 10–29, large 30 or more.
-- **Wealth:** total stores against full (above): poor under 33%, modest
-  33–66%, rich over 66%.
-- **Which stores it holds most of:** the two largest.
-- **Ranges** are 50% of the true value wide, placed at a random offset (from
-  the run's seed) so the true value lies somewhere inside, not at the centre.
-
-**Each scout** at level L:
-
-- reveals 2 facts at random from those you don't know yet whose level is at
-  most L. Scouting again at the same level reveals more, but never anything
-  deeper than L; for that you need a higher level;
-- refreshes every fact you already know at level L or below to its current
-  value;
-- reveals nothing new once every fact up to L is known (refresh only).
-
-**Failure.** A rival's Defence tower is its scout counter. A scout fails with
-chance 20% × (rival's tower level − scout level + 1), and never below 0%. A
-Weak rival (tower 0) never stops a scout; against a tower of 3 a level 1 scout
-fails 60% of the time and a level 4 scout never does. A failed
-scout costs its gold, reveals and refreshes nothing, and turns the rival
-hostile. Before you send the scout, the fail chance is shown exactly once the
-rival's tower level is known, as a range once only its level is known
-(Levels), and as "?" before that.
-
-**Facts age.** Each fact shows the year it was learned ("year 42"). Rivals
-keep growing, so old numbers understate them.
-
-**Win chance** is shown once you know the rival's exact power, unit mix and
-wall level, computed from those facts against your army now. Otherwise it's
-"?".
-
-Every scout, successful or failed, is written to the Chronicle with what it
-revealed.
-
-#### Rivals tab
-
-Rivals have their own tab. It lists every rival capital you can see on the
-map: its name, stance, how far it is, and every fact you know about it with
-the year it was learned. Unknown facts show as "?", so you can see at a glance
-what's left to learn and which scout level it needs. Each rival has its
-actions here: Scout (pick a level, with its cost and fail chance), Tribute,
-Attack and Plunder.
-
-#### Battle
-
-Win chance = P² / (P² + E²), where P is your army power and E the defender's
-power, both after counters (§6). Squaring the powers favours the stronger side: twice the enemy's power
-gives an 80% win chance. The same formula is used against rival capitals,
-garrisons and bandits. At a rival capital, E is multiplied by its wall bonus
-(1 + 0.2 × wall level).
-
-- **Win against a capital:** lose ⌈soldiers × (0.1 + 0.3 × (1 − win chance))⌉
-  soldiers. Annex the rival: +10 housing, its people, its trait (§9), every
-  site it held (§8), and as much of its stores as the army can carry (§6). The
-  rest is lost in the sack.
-- **Plunder win:** lose ⌈soldiers × (0.05 + 0.15 × (1 − win chance))⌉
-  soldiers and take loot up to the army's carry capacity (§6). The rival keeps
-  its capital, power and sites, loses the stores taken, and turns hostile.
-  Plundering the same rival again within 20 years of the last plunder takes
-  only half as much loot.
-- **Loss:** lose ⌈50%⌉ of soldiers. The rival gains +10% power and turns hostile.
+Superseded by §23 *Rivals* (#158): the Rivals and Battle text of the previous design, with its scouting
+levels and its map, is gone from here. Where the text below says "rival", "scout", "tribute", "plunder" or "§7", read §23.
+The world map and traits below still refer to rivals on a map; the game has a list, no map.
 
 ### 8. World map
 
@@ -1358,7 +1195,7 @@ tool, × (1 − s) while starving (§4). A worker makes one good in the time bel
 | Cavalry | 1 sword, 1 horse | 4 | 0.2 gold/s | Trained at a Stable |
 
 The Stable and the horse (a good from the Horse pasture) come with #154. Cavalry
-is in the table and the counters so invaders and rivals can field it later, but
+is in the table and the counters, and rivals of the horse style field it (§23), but
 the player can't train it yet.
 
 ### Counters
@@ -1441,9 +1278,8 @@ armoured is the whole armour in store, up to the soldiers.
 ## 22. Invasions
 
 Outsiders attack the realm, and the army and the Wall defend it (#157). It redesigns the
-parked Raids (§20) for this game. The invaders are **bandits** for now; once the rivals
-return (#158), hostile rivals' armies invade too, with their own strength and mix, by the
-same rules. Soldiers fight by the counter table and power of §21.
+parked Raids (§20) for this game. The invaders are **bandits**, or a hostile rival's army (§23 *Hostile rivals invade*) when
+there is one, by the same rules. Soldiers fight by the counter table and power of §21.
 
 **Every number below is a starting value and untested** (§16).
 
@@ -1497,8 +1333,8 @@ saved up: no scout report, no Chronicle line.
   those fought while away don't count, so time away never spends the cap), the invaders' power E (below) is capped at max(1.5 × D, the power of 3 spearmen against
   your army), D being your defending power (below). The cap scales every type's count down (rounded
   down, at least one spearman is left), so an early realm faces invasions it can answer, and
-  an empty army (D = 0) still loses to 3 spearmen. After the fifth the cap no longer applies. (#158
-  may change "first 5" to "until the first conquest".)
+  an empty army (D = 0) still loses to 3 spearmen. After the fifth the cap no longer applies. The cap stays at the first 5 live
+  fights; conquests don't change it. It applies to a rival's army the same way.
 
 ### The Wall
 
@@ -1564,7 +1400,7 @@ fire. A line that would be too long drops the mix and keeps the count.
 ### Save
 
 The save keeps the Wall's level, how many invasions were repelled, how many lost and how many of
-those were fought live (the first five live ones are capped), and the announced invasion, if any: its number and the units it holds. Each
+those were fought live (the first five live ones are capped), and the announced invasion, if any: its number, the units it holds and the rival that sends it (none for bandits, §23). Each
 is checked against its allow-list on load, and an announcement must be for the
 invasion now being waited for.
 
@@ -1573,3 +1409,169 @@ invasion now being waited for.
 The Army tile (§14) shows the Wall line and the warning line. The Buildings tile has the Wall's row with
 its Upgrade command. The warning line keeps three lines of height whether or not it has text, so
 nothing moves when an invasion is announced.
+
+## 23. Rivals
+
+Neighbouring realms the player can scout, bargain with, plunder and conquer (#158). It redesigns the
+parked Rivals and Battle (§20) for this game: a list, with no map. Soldiers fight by the counter
+table and power of §21, and battles by the formula of §22. A conquest is how the realm gains land,
+people and gold, and gold enters the game here (§3).
+
+**Every number below is a starting value and untested** (§16).
+
+### The list
+
+Three rivals are listed at all times. A new realm starts with two Villages and a Town. Each rival has:
+
+- a **place name**, generated from neutral syllables (never a real place, person or brand): a start
+  (Kor, Vel, Dra, Mir, Tal, Os, Bren, Zan, Ith, Quel, Sar, Eld, Fyr, Gal) and an end (wyn, dara, mere,
+  vik, holt, nor, thal, keld, rin, mar, dun, sel); names in the list are all different;
+- a **level**: Village, Town, Land or Country, larger and stronger in that order;
+- a **stance**: hostile or at peace (50% start hostile, rolled from its own stream);
+- a **style**, rolled: foot, archers, mixed or horse, which leans its army's mix (below);
+- an **army**: units by type (§21; cavalry allowed), a **wall level**, **people** and **stores**
+  (grain, wood, ore, gold).
+
+Each rival is rolled from its own stream, derived from the run's seed and the rival's number (0, 1, 2
+for the first three, then one more for every replacement), so a run replays.
+
+| Level | Start units | Ceiling | Growth per year | Wall |
+|---|---|---|---|---|
+| Village | 6 | 12 | 2% | 0 |
+| Town | 10 | 30 | 3% | 0–1 |
+| Land | 30 | 100 | 4% | 1–2 |
+| Country | 60 | 250 | 4% | 2–3 |
+
+| Style | Mix of its units |
+|---|---|
+| Foot | 60% spearmen, 30% swordsmen, 10% halberdiers |
+| Archers | 60% archers, 20% crossbowmen, 20% spearmen |
+| Mixed | 30% spearmen, 30% archers, 20% swordsmen, 10% crossbowmen, 10% halberdiers |
+| Horse | 50% cavalry, 20% spearmen, 15% archers, 15% swordsmen |
+
+A count is split by the shares as in §22 *Invaders*: each type rounded down and the left-over units
+to the biggest remainders. The wall level is rolled within the level's range.
+
+### Growth and ceiling
+
+- **Growth:** each year a rival gains its level's share of its **start units** (a Village 2% of 6 is
+  0.12 a year; the part is banked until it makes a whole unit), split by its style. Growth is
+  also replayed while away (§11), a year at a time.
+- **Ceiling:** the army never goes above its ceiling: not from yearly growth, not from the +10% of
+  a lost battle (below). So time away never makes a rival unbeatable: after 8 hours every rival
+  sits at its ceiling, and a Village tops out at 12 units, a Town at 30. A test plays it with any
+  step, 8 hours away and repeated losses.
+- **People and stores follow the army size** n (units): people are 3 × n; full stores are 10 × n
+  grain, 6 × n wood, 2 × n ore and 3 × n gold. Stores start full and refill by 2% of full a year
+  (up to full) after they are plundered.
+
+### Replacement
+
+Each conquest is followed at once by a new rival in the conquered one's place, one step further out:
+its level is rolled, equally likely, from the table below by the number of conquests so far c, and
+its start units and ceiling are scaled by 1.25 for each conquest past the table's base
+(1.25^(c − base), at most 60 steps), rounded. Its growth is the level's. Its stance, style and wall
+are rolled as above. The supply is endless.
+
+| Conquests c | Levels | Base |
+|---|---|---|
+| 0–1 | Village or Town | 0 |
+| 2–3 | Town or Land | 2 |
+| 4 and up | Land or Country | 4 |
+
+### Actions
+
+Each is a button on the Rivals tile (§14), a pure function in core and one Chronicle line (below).
+Plunder and Conquer need at least 1 soldier (not recruits). Attacking a rival at peace turns it
+hostile, win or lose.
+
+| Action | Cost | Effect |
+|---|---|---|
+| Scout | 40 grain (provisions) | Always succeeds. Reveals every fact as of now: army (count and mix), wall level, people, stores. The facts are stamped with the year |
+| Tribute | 30 gold | A hostile rival becomes at peace. An invasion it has announced is called off |
+| Plunder | Risks the army | Battle. A win takes loot and leaves the rival standing, hostile |
+| Conquer | Risks the army | Battle. A win annexes the rival |
+
+- **Facts age.** The tile shows the year each fact was learned. Rivals keep growing, so old numbers
+  understate them. Scouting again refreshes every fact.
+- **Win chance** is shown only once the facts it needs are scouted (the rival's army mix and count,
+  and its wall) and is computed from those facts, not the rival's live numbers, against your army
+  now. Before that it reads "?". It moves as your army changes and
+  does not move as the rival grows unseen.
+- **Plunder win:** loot of up to 10 per surviving soldier, taken from its stores (grain, wood, ore,
+  gold) in proportion to what it holds, into yours up to the caps (§3; the rest is lost). The
+  rival stays and turns hostile, and loses ⌈25%⌉ of its army, spread over the types in proportion.
+  Plundering the same rival again within 20 years of the last plunder takes half as much loot.
+- **Conquer win:** the rival is annexed. Its people join the realm as idle, **land** adds +10
+  housing for each conquest (§5), and its stores come into yours up to the caps, the rest lost in
+  the sack. The rival leaves the list and its replacement appears.
+
+### Battle
+
+The same as an invasion's (§22 *Battle*), with you attacking:
+
+- **Your power P** = armyPower(your soldiers, the rival's **true** mix, not defending), with your armour in store
+  as in §21. **Rival power E** = armyPower(its army, your mix, defending) × (1 + 0.2 × its wall level).
+- **Win chance** = P² / (P² + E²). The roll comes from a stream derived from the run's seed and the
+  number of battles fought against rivals, so it replays.
+
+| Result | Soldiers lost | Rival |
+|---|---|---|
+| Plunder win | ⌈soldiers × (0.05 + 0.15 × (1 − win chance))⌉ | Loses ⌈25%⌉ of its army, stays, turns hostile |
+| Conquer win | ⌈soldiers × (0.1 + 0.3 × (1 − win chance))⌉ | Annexed |
+| Loss (either) | ⌈50%⌉ of the soldiers | Gains +10% army (at least 1, within its ceiling) and turns hostile |
+
+Soldiers lost are spread over the types as in §22. Recruits and civilians are never touched.
+
+### Hostile rivals invade
+
+Invasions (§22) are no longer only bandits. At each invasion slot, if any rival is hostile (and has
+an army), the invader is one of them, chosen by the invasion's own stream, and it sends 40–80% of
+its army (each type rounded down, at least 1 unit) instead of bandits. The scout report names it
+("Scouts report Korwyn's army on the road: about 10, mostly spearmen…") and so does the warning line.
+§22's grace period, early cap (counting live fights only) and away rules apply as before. A
+**won defence** against a rival kills those invaders from its army; a lost one is as in §22 and the rival gains
+nothing from it. Conquering a rival, or paying it tribute, calls off an
+invasion it has announced.
+
+### Away
+
+Rivals grow while away, a year at a time, and never past their ceilings; no player action happens;
+invasions follow §22 *Away*. So being away never makes a rival unbeatable (§11).
+
+### Chronicle
+
+Every scout, tribute, plunder, conquest and battle is written (Army, §13), with its result:
+
+- "Scouted Korwyn (Village, hostile): 6 units (4 spearmen, 2 swordsmen), wall 0, 18 people."
+- "Paid 30 gold to Korwyn: it is at peace."
+- "Plundered Korwyn (win chance 64%): took 40 grain, 24 wood; 2 soldiers fell, 2 of theirs fell."
+- "Conquered Korwyn (win chance 78%): 18 people joined, +10 housing, took 60 grain; 3 soldiers fell."
+- "Attacked Korwyn and lost (win chance 22%): 7 soldiers fell. It is hostile."
+
+A line that would be too long drops the mix.
+
+### Save
+
+The save keeps the three rivals (name, level, stance, style, start units and ceiling, army, banked
+growth, wall, stores, the time of the last plunder, the scouted facts or none), the number of
+conquests and of battles fought. Each is checked on load: exactly three rivals; names against a
+strict generated-name pattern and all different; level, stance and style against their lists; counts and stores
+as whole or bounded numbers; an army no bigger than its ceiling; a wall inside its level's range;
+facts no newer than the clock; and an announced invasion's rival must be on the list.
+
+### Screen
+
+The Rivals tile (§14) sits over People in the village column and in the Realm tab on a phone. One
+card per rival, each the same size: name, level and stance; its army, wall and people, and stores,
+each with the year it was learned or "?"; the win chance or "?"; and the buttons Scout, Tribute,
+Plunder and Conquer. A button that can't be pressed says why ("No soldiers", "Needs gold: 0 / 30",
+"At peace").
+
+### Balance runner
+
+The `conquer` policy (§18) scouts, bargains and attacks by the rules above. The runner checks that
+**the first conquest comes on every seed 1–5** within 150 years, and prints the conquests under the table. A test also checks that at the year of the first
+conquest a Land of start size (30 units, any style) is out of reach (the scripted army's win chance under 25%) and so is a Country (under 10%).
+
+**Checked with the balance runner** (`npm run sim -- --policy conquer`, seeds 1–5, 200 years): the first conquest comes in years 43–70, and 3–5 rivals fall in 200 years. At that first conquest a start-size Land is at most a 17% win chance and a Country at most 4%. With hostile rivals invading, `defend` still repels more invasions than it loses over 100 years on every seed (its Town is the reason Towns start at 10 units, not more).

@@ -1,13 +1,24 @@
 /** Invasions: bandits arrive on a fixed cadence, are announced by scouts and fought by the army and the Wall (docs/design.md §22). */
 import { realmPower } from './army.ts';
 import { CONSTRUCTION_INFO } from './buildings.ts';
-import { amount, CHRONICLE_TEXT_MAX, chronicle } from './chronicle.ts';
+import { amount, CHRONICLE_TEXT_MAX, chronicle, fell, mixText, typeName } from './chronicle.ts';
 import { type Away, awaySlotDue } from './events.ts';
 import { isFallen } from './fallen.ts';
-import { type Building, type Realm, type Resource, type Unit, UNITS } from './model.ts';
+import { type Building, type Realm, type Resource, UNITS } from './model.ts';
 import { population, soldiers } from './people.ts';
 import { createRng, type Rng } from './rng.ts';
-import { armyPower, UNIT_INFO } from './units.ts';
+import { defeatInvaders, invaderRivals, RIVAL, sendForce } from './rivals.ts';
+import {
+  apportion,
+  armyPower,
+  ceilWhole as ceil,
+  NO_UNITS,
+  spreadLoss,
+  UNIT_INFO,
+  unitTotal as total,
+  type Units,
+  winChance,
+} from './units.ts';
 import { wallFactor } from './wall.ts';
 
 /** Invasion timing, strength and losses (§22). */
@@ -41,18 +52,6 @@ export const INVASION = {
   burnOver: 2,
 } as const;
 
-/** An army by unit type, every type counted. */
-type Units = Record<Unit, number>;
-
-const NONE: Units = {
-  spearman: 0,
-  archer: 0,
-  crossbowman: 0,
-  halberdier: 0,
-  swordsman: 0,
-  cavalry: 0,
-};
-
 /** The goods the invaders take, in order (§22 Battle). */
 const LOOTED = ['grain', 'flour', 'wood', 'ore', 'gold'] as const satisfies readonly Resource[];
 
@@ -83,28 +82,18 @@ export function battleRoll(seed: number, slot: number): number {
   return rng();
 }
 
+/** The two draws after the battle's: which hostile rival sends invasion `slot`, and the share of its army it sends (§23). */
+export function rivalRolls(seed: number, slot: number): { pick: number; share: number } {
+  const rng = invasionRng(seed, slot);
+  rollForce(rng, 1, 0);
+  rng();
+  return { pick: rng(), share: rng() };
+}
+
 /** True while an invasion due now is skipped (§22 Grace period): before year 15, and until a Barracks stands before year 30. */
 export function inGrace(realm: Realm): boolean {
   if (realm.year < INVASION.firstYear) return true;
   return realm.year < INVASION.noBarracksYear && realm.buildings.barracks < 1;
-}
-
-/** Splits `total` by `shares` (summing to 1): each type rounded down, the rest to the biggest remainders, a tie to the first in the table. */
-function apportion(total: number, shares: Units): Units {
-  const out = { ...NONE };
-  const rest = UNITS.map((u) => {
-    const exact = total * shares[u];
-    out[u] = Math.floor(exact);
-    return { u, left: exact - out[u] };
-  });
-  // The remainders add to less than one per type, so one pass hands out what is missing.
-  let missing = Math.round(total - UNITS.reduce((sum, u) => sum + out[u], 0));
-  for (const { u } of [...rest].sort((a, b) => b.left - a.left)) {
-    if (missing <= 0) break;
-    out[u] += 1;
-    missing -= 1;
-  }
-  return out;
 }
 
 /**
@@ -125,18 +114,13 @@ export function rollForce(rng: Rng, year: number, people: number): Units {
   const spearman = 0.5 + 0.2 * spears;
   const archer = (1 - spearman) * (0.3 + 0.4 * split);
   const shares = {
-    ...NONE,
+    ...NO_UNITS,
     spearman: spearman - cavalry,
     archer,
     swordsman: 1 - spearman - archer,
     cavalry,
   };
   return apportion(count, shares);
-}
-
-/** The units of `units`, all types. */
-function total(units: Units): number {
-  return UNITS.reduce((sum, u) => sum + units[u], 0);
 }
 
 /** Your defending power against `units` (§22 Battle): the army with its armour, archers defending, × the Wall. */
@@ -149,21 +133,38 @@ export function offence(realm: Realm, units: Units): number {
   return armyPower(units, realm.army);
 }
 
-/** D² / (D² + E²), 0 when D is 0 (§22 Battle). */
-export function winChance(d: number, e: number): number {
-  if (!(d > 0)) return 0;
-  const chance = 1 / (1 + (e / d) ** 2);
-  // Both powers past what a float holds make it infinity over infinity.
-  return Number.isNaN(chance) ? 0.5 : chance;
-}
-
 /**
  * The invaders of invasion `slot` as the realm stands now (§22): rolled, then for the first 5 fought
  * capped so their power is at most max(1.5 × your defending power, 3 spearmen's). The cap scales every
  * count down, rounded down (power is linear in the counts), leaving at least one spearman.
  */
 export function invaders(realm: Realm, slot: number): Units {
-  const units = rollForce(invasionRng(realm.seed, slot), realm.year, population(realm));
+  return foe(realm, slot).units;
+}
+
+/** Who invades at invasion `slot`, and with what (§22, §23). */
+export interface Foe {
+  units: Units;
+  /** The hostile rival's name; null for bandits. */
+  from: string | null;
+}
+
+/**
+ * The foe of invasion `slot` as the realm stands now (§22, §23): a hostile rival chosen by the
+ * invasion's stream, sending 40–80% of its army, or bandits when none is hostile; then, for the
+ * first 5 fought live, capped as invaders() says.
+ */
+export function foe(realm: Realm, slot: number): Foe {
+  const bandits = rollForce(invasionRng(realm.seed, slot), realm.year, population(realm));
+  const rivals = invaderRivals(realm);
+  const { pick, share } = rivalRolls(realm.seed, slot);
+  const rival = rivals[Math.min(rivals.length - 1, Math.floor(pick * rivals.length))];
+  const units = rival ? sendForce(rival, RIVAL.sendMin + RIVAL.sendSpread * share) : bandits;
+  return { units: capped(realm, units), from: rival?.name ?? null };
+}
+
+/** `units` scaled down to the early cap while it applies (§22 Early cap). */
+function capped(realm: Realm, units: Units): Units {
   if (realm.invasions.live >= INVASION.cappedFights) return units;
   const cap = Math.max(
     INVASION.capDefence * defence(realm, units),
@@ -171,22 +172,9 @@ export function invaders(realm: Realm, slot: number): Units {
   );
   const power = offence(realm, units);
   if (!(power > cap)) return units;
-  const scaled = { ...NONE };
+  const scaled = { ...NO_UNITS };
   for (const u of UNITS) scaled[u] = Math.floor((units[u] * cap) / power);
-  return total(scaled) > 0 ? scaled : { ...NONE, spearman: 1 };
-}
-
-/** "Spearmen" as "spearmen"; one of them as "spearman". */
-function typeName(u: Unit, n: number): string {
-  const { name, plural } = UNIT_INFO[u];
-  return (n === 1 ? name : plural).toLowerCase();
-}
-
-/** "9 spearmen, 3 archers", the types present in table order. */
-function mixText(units: Units): string {
-  return UNITS.filter((u) => units[u] > 0)
-    .map((u) => `${amount(units[u])} ${typeName(u, units[u])}`)
-    .join(', ');
+  return total(scaled) > 0 ? scaled : { ...NO_UNITS, spearman: 1 };
 }
 
 /** "A", "A and B", "A, B and C". */
@@ -212,7 +200,7 @@ export function invasionWarning(realm: Realm): string | null {
   const s = realm.scouted;
   if (!s) return null;
   const left = Math.max(1, Math.ceil(s.slot * INVASION.every - realm.time));
-  return `Bandits arrive in ${left} s: ${roughForce(s.units)}.`;
+  return `${s.from ? `${s.from}'s army arrives` : 'Bandits arrive'} in ${left} s: ${roughForce(s.units)}.`;
 }
 
 /** The Army tile's Wall line (§14, §22): "Wall level 2 (+40% defence)". */
@@ -226,27 +214,11 @@ export function wallLine(realm: Realm): string {
  */
 export function scoutReport(realm: Realm, slot: number, left: number = INVASION.warn): Realm {
   if (isFallen(realm) || inGrace(realm)) return realm;
-  const units = invaders(realm, slot);
+  const { units, from } = foe(realm, slot);
   const text =
-    `Scouts report bandits on the road: ${roughForce(units)}. ` + `They arrive in ${left} s.`;
-  return chronicle({ ...realm, scouted: { slot, units } }, 'army', text);
-}
-
-/**
- * Takes the soldiers `n` of them lost out of `army`, spread over the types in proportion to how many
- * stand: each loses its share rounded down, the rest to the biggest remainders, a tie to the first in the table.
- */
-function spreadLoss(army: Units, n: number): Units {
-  const lost = apportion(
-    n,
-    Object.fromEntries(UNITS.map((u) => [u, army[u] / total(army)])) as Units,
-  );
-  return Object.fromEntries(UNITS.map((u) => [u, army[u] - Math.min(army[u], lost[u])])) as Units;
-}
-
-/** The ceiling of `x`, without float noise such as 3.0000000000000004 giving 4. */
-function ceil(x: number): number {
-  return Math.ceil(x - 1e-9);
+    `Scouts report ${from ? `${from}'s army` : 'bandits'} on the road: ${roughForce(units)}. ` +
+    `They arrive in ${left} s.`;
+  return chronicle({ ...realm, scouted: { slot, units, from } }, 'army', text);
 }
 
 /** The goods the invaders take from `realm` (§22 Battle): 25% of each, in proportion down to 10 per invader in all. */
@@ -276,17 +248,18 @@ function withArticle(name: string): string {
   return `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
 }
 
-/** "2 soldiers fell", "1 soldier fell" or "no soldiers fell". */
-function fell(n: number): string {
-  return n === 0 ? 'no soldiers fell' : `${amount(n)} ${n === 1 ? 'soldier' : 'soldiers'} fell`;
-}
-
 /**
  * Fights invasion `slot` of `units` (§22 Battle): D and E, the win chance, the roll from the
  * invasion's own stream, then the losses and the Chronicle line. While `away` (§11) a lost
  * defence costs stores only, with no soldier lost and nothing burnt, and a won one costs nothing.
  */
-export function fight(realm: Realm, slot: number, units: Units, away: boolean): Realm {
+export function fight(
+  realm: Realm,
+  slot: number,
+  units: Units,
+  away: boolean,
+  from: string | null = null,
+): Realm {
   const d = defence(realm, units);
   const e = offence(realm, units);
   const chance = winChance(d, e);
@@ -323,15 +296,18 @@ export function fight(realm: Realm, slot: number, units: Units, away: boolean): 
       parts.push(`they burned ${withArticle(CONSTRUCTION_INFO[burnt].name)}`);
     }
   }
+  const name = from ? `${from}'s army` : 'Bandits';
   const line = (who: string) =>
     repelled
-      ? `${who} were driven off${parts.length > 0 ? `; ${parts.join('; ')}` : ''}.`
+      ? `${who} ${from ? 'was' : 'were'} driven off${parts.length > 0 ? `; ${parts.join('; ')}` : ''}.`
       : `${who} broke through: ${parts.join('; ')}.`;
-  const full = line(`Bandits (${mix})`);
+  const full = line(`${name} (${mix})`);
+  // A won defence kills the invaders from the rival's army (§23).
+  const done = repelled && from ? defeatInvaders(next, from, units) : next;
   return chronicle(
-    next,
+    done,
     'army',
-    full.length <= CHRONICLE_TEXT_MAX ? full : line(`Bandits (${amount(count)})`),
+    full.length <= CHRONICLE_TEXT_MAX ? full : line(`${name} (${amount(count)})`),
   );
 }
 
@@ -342,14 +318,15 @@ export function fight(realm: Realm, slot: number, units: Units, away: boolean): 
  * swallowed gets a late report when the absence ends (lateReport()), so it isn't skipped.
  */
 export function arrive(realm: Realm, slot: number, away: Away | null): Realm {
-  const units = realm.scouted?.slot === slot ? realm.scouted.units : null;
+  const announced = realm.scouted?.slot === slot ? realm.scouted : null;
   const next = realm.scouted ? { ...realm, scouted: null } : realm;
   if (isFallen(next)) return next;
   if (away) {
     if (!awaySlotDue(away, slot * INVASION.every, INVASION.every) || inGrace(next)) return next;
-    return fight(next, slot, units ?? invaders(next, slot), true);
+    const { units, from } = announced ?? foe(next, slot);
+    return fight(next, slot, units, true, from);
   }
-  return units ? fight(next, slot, units, false) : next;
+  return announced ? fight(next, slot, announced.units, false, announced.from) : next;
 }
 
 /** The scout reports and arrivals in (from, to], in time order; while away only the hourly arrivals (§11). */

@@ -1,6 +1,19 @@
 /** Unit types, counters, making recipes and army power (docs/design.md §21). Pure data and helpers over plain numbers. */
 import { type Arms, type Cost, type Unit, UNITS } from './model.ts';
 
+/** An army by unit type, every type counted. */
+export type Units = Record<Unit, number>;
+
+/** An army of no one. */
+export const NO_UNITS: Units = {
+  spearman: 0,
+  archer: 0,
+  crossbowman: 0,
+  halberdier: 0,
+  swordsman: 0,
+  cavalry: 0,
+};
+
 /** Training (§21): every recruit takes this long, and the shared queue holds at most this many. */
 export const TRAIN = { seconds: 5, queueMax: 10 } as const;
 
@@ -182,3 +195,51 @@ export const RECIPES: Record<Arms, Recipe> = {
   shields: { wood: 2, ore: 0, seconds: 4 },
   armour: { wood: 0, ore: 3, seconds: 8 },
 };
+
+/** The units of `units`, all types. */
+export function unitTotal(units: Units): number {
+  return UNITS.reduce((sum, u) => sum + units[u], 0);
+}
+
+/** The ceiling of `x`, without float noise such as 3.0000000000000004 giving 4. */
+export function ceilWhole(x: number): number {
+  return Math.ceil(x - 1e-9);
+}
+
+/** D² / (D² + E²), 0 when D is 0 (§22 Battle). */
+export function winChance(d: number, e: number): number {
+  if (!(d > 0)) return 0;
+  const chance = 1 / (1 + (e / d) ** 2);
+  // Both powers past what a float holds make it infinity over infinity.
+  return Number.isNaN(chance) ? 0.5 : chance;
+}
+
+/** Splits `total` by `shares` (summing to 1): each type rounded down, the rest to the biggest remainders, a tie to the first in the table. */
+export function apportion(total: number, shares: Units): Units {
+  const out = { ...NO_UNITS };
+  const rest = UNITS.map((u) => {
+    const exact = total * shares[u];
+    out[u] = Math.floor(exact);
+    return { u, left: exact - out[u] };
+  });
+  // The remainders add to less than one per type, so one pass hands out what is missing.
+  let missing = Math.round(total - UNITS.reduce((sum, u) => sum + out[u], 0));
+  for (const { u } of [...rest].sort((a, b) => b.left - a.left)) {
+    if (missing <= 0) break;
+    out[u] += 1;
+    missing -= 1;
+  }
+  return out;
+}
+
+/**
+ * Takes the soldiers `n` of them lost out of `army`, spread over the types in proportion to how many
+ * stand: each loses its share rounded down, the rest to the biggest remainders, a tie to the first in the table.
+ */
+export function spreadLoss(army: Units, n: number): Units {
+  const lost = apportion(
+    n,
+    Object.fromEntries(UNITS.map((u) => [u, army[u] / unitTotal(army)])) as Units,
+  );
+  return Object.fromEntries(UNITS.map((u) => [u, army[u] - Math.min(army[u], lost[u])])) as Units;
+}

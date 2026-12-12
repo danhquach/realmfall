@@ -644,9 +644,9 @@ export function construct(realm: Realm, work: number): Realm {
   return next;
 }
 
-/** Housing (§5): 5 per House. */
+/** Housing (§5): 5 per House, and 10 for each rival conquered (§23). */
 export function housingCap(realm: Realm): number {
-  return realm.buildings.house * PEOPLE.houseHousing;
+  return realm.buildings.house * PEOPLE.houseHousing + realm.conquests * PEOPLE.landHousing;
 }
 
 /** The job each workplace employs (§5); Houses and the Storehouse employ no one. */

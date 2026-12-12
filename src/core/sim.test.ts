@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { RESOURCES, createRealm, population, type Realm } from './realm.ts';
+import { advance } from './loop.ts';
+import {
+  RIVAL_INFO,
+  RESOURCES,
+  STYLE_MIX,
+  YEAR_SECONDS,
+  apportion,
+  battleChance,
+  createRealm,
+  population,
+  type Realm,
+} from './realm.ts';
 import {
   POLICIES,
   SIM_LIMITS,
+  conquestLine,
   decide,
   formatTable,
   invasionLine,
@@ -93,13 +105,117 @@ describe('simulate', () => {
     });
   });
 
-  it('accepts the defend policy on the command line', () => {
+  it('accepts the defend and conquer policies on the command line', () => {
     expect(parseArgs(['--policy', 'defend'])).toMatchObject({ policy: 'defend' });
+    expect(parseArgs(['--policy', 'conquer'])).toMatchObject({ policy: 'conquer' });
+    expect(conquestLine([])).toBe('Conquests: none.');
     expect(invasionLine([])).toBe('Invasions: 0 repelled, 0 lost.');
   });
 
   it('returns no rows for zero years', () => {
     expect(simulate(0, 1, 'grant-affordable')).toEqual([]);
+  });
+});
+
+describe('the conquer policy (design §18, §23)', () => {
+  it('makes its first conquest on every seed 1 to 5 within 150 years, and the run stops there', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const rows = simulate(150, seed, 'conquer', true);
+      const last = rows.at(-1)!;
+      expect(last.conquests).toBe(1);
+      expect(last.year).toBeLessThan(150);
+      expect(rows.slice(0, -1).every((r) => r.conquests === 0)).toBe(true);
+      expect(conquestLine(rows)).toBe(`Conquests: 1, the first in year ${last.year}.`);
+    }
+  });
+
+  it('keeps a Land or Country out of reach until the first conquest, whatever its style', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      let r = createRealm(seed);
+      for (let s = 0; s < 150 * YEAR_SECONDS && r.conquests === 0; s++)
+        r = advance(decide(r, 'conquer'), 1).realm;
+      expect(r.conquests).toBe(1);
+      for (const style of ['foot', 'archers', 'mixed', 'horse'] as const) {
+        const land = apportion(RIVAL_INFO.land.start, STYLE_MIX[style]);
+        const country = apportion(RIVAL_INFO.country.start, STYLE_MIX[style]);
+        expect(battleChance(r, land, 1)).toBeLessThan(0.25);
+        expect(battleChance(r, country, 2)).toBeLessThan(0.1);
+      }
+    }
+  });
+
+  it('conquers more rivals as the years go, and never stalls over 200 years on seed 1', () => {
+    const rows = simulate(200, 1, 'conquer');
+    expect(rows.at(-1)!.conquests).toBeGreaterThan(1);
+    expect(stallYear(rows)).toBeNull();
+    rows.forEach((r, i) => {
+      if (i > 0) expect(r.conquests).toBeGreaterThanOrEqual(rows[i - 1]!.conquests);
+    });
+  });
+
+  it('keeps defend repelling more than it loses while it also fights rivals', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const last = simulate(100, seed, 'conquer').at(-1)!;
+      expect(last.repelled).toBeGreaterThan(last.lost);
+    }
+  });
+
+  it('scouts a rival with no facts once the grain is there, and not twice in a row', () => {
+    const rich = (r: Realm): Realm => ({ ...r, stores: { ...r.stores, grain: 300 } });
+    const once = decide(rich(createRealm(1)), 'conquer');
+    expect(once.rivals.filter((x) => x.facts !== null)).toHaveLength(1);
+    expect(once.stores.grain).toBe(260);
+    const poor = decide(createRealm(1), 'conquer');
+    expect(poor.rivals.every((x) => x.facts === null)).toBe(true);
+  });
+
+  it('pays tribute to a hostile rival that is too strong when it has the gold', () => {
+    const r = createRealm(1);
+    const hostile = {
+      ...r,
+      stores: { ...r.stores, gold: 60, grain: 10 },
+      rivals: r.rivals.map((x, i) => ({
+        ...x,
+        stance: 'hostile' as const,
+        facts:
+          i === 2 ? { year: 1, army: x.army, wall: x.wall, people: 30, stores: x.stores } : null,
+      })),
+    };
+    const paid = decide(hostile, 'conquer');
+    expect(paid.stores.gold).toBe(30);
+    expect(paid.rivals[2]!.stance).toBe('peace');
+  });
+
+  it('attacks only what the scouted chance says is beatable (70%)', () => {
+    const r = createRealm(1);
+    const army = {
+      spearman: 0,
+      archer: 0,
+      crossbowman: 0,
+      halberdier: 0,
+      swordsman: 300,
+      cavalry: 0,
+    };
+    const seen = (x: (typeof r.rivals)[number]) => ({
+      year: 1,
+      army: x.army,
+      wall: x.wall,
+      people: 30,
+      stores: x.stores,
+    });
+    const strong = {
+      ...r,
+      army,
+      idle: 50,
+      stores: { ...r.stores, grain: 10 },
+      rivals: r.rivals.map((x) => ({ ...x, stance: 'peace' as const, facts: seen(x) })),
+    };
+    const done = decide(strong, 'conquer');
+    // No gold, none plundered yet: the first attack is a plunder.
+    expect(done.rivalBattles).toBe(1);
+    expect(done.rivals[0]!.plundered).not.toBeNull();
+    const none = decide({ ...strong, army: { ...army, swordsman: 0 } }, 'conquer');
+    expect(none.rivalBattles).toBe(0);
   });
 });
 
@@ -154,6 +270,7 @@ describe('stallYear', () => {
     built,
     repelled: 0,
     lost: 0,
+    conquests: 0,
     mood: 50,
     stores: {
       grain: 0,

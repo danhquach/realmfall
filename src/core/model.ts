@@ -165,6 +165,61 @@ export interface Scouted {
   /** Invasion n arrives at n × 60 s. */
   slot: number;
   units: Record<Unit, number>;
+  /** The name of the hostile rival sending it (§23); null for bandits. */
+  from: string | null;
+}
+
+/** The rivals' levels, larger and stronger in order (docs/design.md §23). */
+export const RIVAL_LEVELS = ['village', 'town', 'land', 'country'] as const;
+
+export type RivalLevel = (typeof RIVAL_LEVELS)[number];
+
+/** A rival is hostile or at peace (§23). */
+export const STANCES = ['hostile', 'peace'] as const;
+
+export type Stance = (typeof STANCES)[number];
+
+/** The mix a rival's army leans to (§23). */
+export const STYLES = ['foot', 'archers', 'mixed', 'horse'] as const;
+
+export type Style = (typeof STYLES)[number];
+
+/** The goods a rival holds (§23): the ones worth plundering. */
+export const LOOT_GOODS = ['grain', 'wood', 'ore', 'gold'] as const;
+
+export type LootGood = (typeof LOOT_GOODS)[number];
+
+/** What a scout learned about a rival, as of `year` (§23). */
+export interface Facts {
+  year: number;
+  army: Record<Unit, number>;
+  wall: number;
+  people: number;
+  stores: Record<LootGood, number>;
+}
+
+/** A neighbouring realm (§23). */
+export interface Rival {
+  /** Its number: 0, 1, 2 for the first three, then one more for each replacement. */
+  id: number;
+  /** A generated place name. */
+  name: string;
+  level: RivalLevel;
+  stance: Stance;
+  style: Style;
+  /** Units at the start, scaled for a replacement: its growth is a share of this a year. */
+  start: number;
+  /** The most units its army ever holds (§23 Growth and ceiling). */
+  ceiling: number;
+  army: Record<Unit, number>;
+  /** Growth banked toward the next whole unit, under 1. */
+  growth: number;
+  wall: number;
+  stores: Record<LootGood, number>;
+  /** Game time of the last plunder, or null (§23). */
+  plundered: number | null;
+  /** What has been scouted, or null (§23). */
+  facts: Facts | null;
 }
 
 export interface Realm {
@@ -218,6 +273,12 @@ export interface Realm {
   invasions: { repelled: number; lost: number; live: number };
   /** The announced invasion, if any (§22). */
   scouted: Scouted | null;
+  /** The three listed rivals (§23). */
+  rivals: Rival[];
+  /** Rivals conquered so far (§23): each adds housing and moves the next rivals further out. */
+  conquests: number;
+  /** Battles fought against rivals, so each rolls from its own number (§23). */
+  rivalBattles: number;
 }
 
 /** Game seconds per year (docs/design.md §10). */

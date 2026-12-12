@@ -4,6 +4,7 @@ import {
   CHRONICLE_MAX,
   RESOURCES,
   cancelOrder,
+  conquerRival,
   createRealm,
   everySecond,
   grant,
@@ -12,8 +13,11 @@ import {
   order,
   petitionView,
   population,
+  plunderRival,
   QUEUE_MAX,
   queueView,
+  scoutRival,
+  scoutReport,
   storeCaps,
   tick,
   type Realm,
@@ -155,13 +159,12 @@ describe('save round trip', () => {
     expect(parse(JSON.stringify({ ...old, version: 2 }))).toBeNull();
   });
 
-  it('starts a new game from a version 4 save, with its soldiers, rivals and gold', () => {
+  it('starts a new game from a version 4 save, with its soldiers and gold', () => {
     const old = saved();
     const parked = {
       soldiers: 3,
       desertion: 0,
       annexedHousing: 0,
-      rivals: [],
       traits: {},
       slots: [null, null, null],
       slotReadyYear: [1, 1, 1],
@@ -175,7 +178,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(16);
+    expect(SAVE_VERSION).toBe(17);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -223,10 +226,10 @@ describe('save round trip', () => {
   it('ignores unknown realm fields, and never loads them', () => {
     const realm = played();
     const save = saved(realm);
-    Object.assign(save.realm, { soldiers: 3, rivals: [], traits: {}, gold: 5 });
+    Object.assign(save.realm, { soldiers: 3, traits: {}, gold: 5 });
     const loaded = parse(JSON.stringify(save))!;
     expect(loaded).toEqual(realm);
-    for (const key of ['soldiers', 'rivals', 'traits', 'gold'])
+    for (const key of ['soldiers', 'traits', 'gold'])
       expect(Object.keys(loaded)).not.toContain(key);
     expect(Object.keys(loaded.stores)).toEqual([...RESOURCES]);
   });
@@ -263,7 +266,7 @@ describe('save round trip', () => {
 
   it('writes no parked keys', () => {
     const { realm } = saved(createRealm(1));
-    for (const key of ['soldiers', 'rivals', 'traits', 'slots', 'offers', 'trader'])
+    for (const key of ['soldiers', 'traits', 'slots', 'offers', 'trader'])
       expect(Object.keys(realm)).not.toContain(key);
     expect(Object.keys(realm.stores as object)).toEqual([...RESOURCES]);
     expect(Object.keys(realm.buildings as object).sort()).toEqual([
@@ -1871,10 +1874,10 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 16: a save from before invasions starts a new game', () => {
-    expect(SAVE_VERSION).toBe(16);
+  it('is version 17: a save from before rivals starts a new game', () => {
+    expect(SAVE_VERSION).toBe(17);
     const old = saved(garrisoned());
-    old.version = 15;
+    old.version = 16;
     expect(parse(JSON.stringify(old))).toBeNull();
   });
 
@@ -2010,5 +2013,268 @@ describe('the army in a save (design §21)', () => {
     const r = garrisoned();
     const loaded = parse(serialize(r))!;
     expect(advance(loaded, 600).realm).toEqual(advance(r, 600).realm);
+  });
+});
+
+describe('rivals in a save (design §23)', () => {
+  const ZERO_WIDTH = 'Kor' + String.fromCodePoint(0x200b) + 'wyn';
+  const BIDI = 'Kor' + String.fromCodePoint(0x202e) + 'wyn';
+
+  /** A realm far enough on to have scouted, plundered, conquered and had an invasion announced. */
+  function campaigned(): Realm {
+    let r: Realm = {
+      ...createRealm(7),
+      army: { spearman: 0, archer: 0, crossbowman: 0, halberdier: 0, swordsman: 300, cavalry: 0 },
+      idle: 20,
+      time: 280,
+      year: 36,
+    };
+    r = scoutRival(r, 0);
+    r = scoutRival(r, 1);
+    r = plunderRival(r, 1);
+    r = conquerRival(r, 0);
+    r = {
+      ...r,
+      buildings: { ...r.buildings, barracks: 1 },
+      rivals: r.rivals.map((x, i) => (i === 2 ? { ...x, stance: 'hostile' as const } : x)),
+    };
+    return scoutReport({ ...r, time: 290, year: 37 }, 5);
+  }
+
+  /** The save string of `realm` with `value` set at `path`. */
+  function mutate(realm: Realm, path: (string | number)[], value: unknown): string {
+    const save = saved(realm);
+    let at: Record<string | number, unknown> = save.realm;
+    for (const k of path.slice(0, -1)) at = at[k] as Record<string | number, unknown>;
+    at[path.at(-1)!] = value;
+    return JSON.stringify(save);
+  }
+
+  it('restores a campaigning realm exactly: facts, a plunder time, conquests and the announcer', () => {
+    const r = campaigned();
+    expect(r.conquests).toBe(1);
+    expect(r.rivals.some((x) => x.facts !== null)).toBe(true);
+    expect(r.rivals.some((x) => x.plundered !== null)).toBe(true);
+    expect(r.rivals.map((x) => x.name)).toContain(r.scouted?.from);
+    expect(parse(serialize(r))).toEqual(r);
+    expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
+  });
+
+  it('plays on from a load exactly as without one, with rivals growing', () => {
+    const r = campaigned();
+    const loaded = parse(serialize(r))!;
+    expect(advance(loaded, 3600).realm).toEqual(advance(r, 3600).realm);
+  });
+
+  it.each(['rivals', 'conquests', 'rivalBattles'])('rejects a save with no %s', (key) => {
+    expect(parse(without([key]))).toBeNull();
+  });
+
+  it.each([
+    ['none', []],
+    ['one', [0]],
+    ['two', [0, 1]],
+    ['four', [0, 1, 2, 2]],
+    ['a thousand', Array(1000).fill(0)],
+    ['a hundred thousand', Array(1e5).fill(0)],
+  ])('rejects %s rivals', (_, picks) => {
+    const list = JSON.parse(serialize(createRealm(1))).realm.rivals as unknown[];
+    const rivals = (picks as number[]).map((i) => list[i]);
+    expect(parse(mutate(createRealm(1), ['rivals'], rivals))).toBeNull();
+  });
+
+  it.each([
+    ['an object', {}],
+    ['a string', 'rivals'],
+    ['null', null],
+    ['a number', 3],
+  ])('rejects rivals that are %s', (_, value) => {
+    expect(parse(corrupt(['rivals'], value))).toBeNull();
+  });
+
+  it('rejects two rivals with the same name or the same number', () => {
+    const r = createRealm(1);
+    expect(parse(mutate(r, ['rivals', 1, 'name'], r.rivals[0]!.name))).toBeNull();
+    expect(parse(mutate(r, ['rivals', 1, 'id'], 0))).toBeNull();
+  });
+
+  it.each([
+    ['lower case', 'korwyn'],
+    ['empty', ''],
+    ['a space', 'Kor wyn'],
+    ['a number', 'Korwyn2'],
+    ['a second capital', 'KorWyn'],
+    ['a zero-width space', ZERO_WIDTH],
+    ['a bidi override', BIDI],
+    ['an accent', 'K' + String.fromCodePoint(0xf6) + 'rwyn'],
+    ['markup', '<b>Korwyn</b>'],
+    ['too long', 'K' + 'o'.repeat(40)],
+    ['a prototype name', '__proto__'],
+    ['a number value', 7],
+    ['null', null],
+  ])('rejects a rival name with %s', (_, name) => {
+    expect(parse(corrupt(['rivals', 0, 'name'], name))).toBeNull();
+  });
+
+  it.each([
+    ['level', 'city'],
+    ['level', 'Village'],
+    ['level', '__proto__'],
+    ['level', 2],
+    ['stance', 'angry'],
+    ['stance', 'Hostile'],
+    ['stance', null],
+    ['style', 'navy'],
+    ['style', 'constructor'],
+    ['style', ['foot']],
+  ])('rejects a rival whose %s is %j', (key, value) => {
+    expect(parse(corrupt(['rivals', 0, key], value))).toBeNull();
+  });
+
+  it.each([
+    ['start of 0', ['start'], 0],
+    ['a fractional start', ['start'], 1.5],
+    ['a start past the limit', ['start'], 1e10],
+    ['a ceiling under its start', ['ceiling'], 5],
+    ['a ceiling past the limit', ['ceiling'], 1e300],
+    ['a negative count', ['army', 'spearman'], -1],
+    ['a fractional count', ['army', 'spearman'], 2.5],
+    ['NaN (saved as null)', ['army', 'spearman'], null],
+    ['a string count', ['army', 'spearman'], '3'],
+    ['a count past the ceiling', ['army', 'spearman'], 13],
+    ['a count of 1e300', ['army', 'archer'], 1e300],
+    ['a wall above the Village range', ['wall'], 1],
+    ['a negative wall', ['wall'], -1],
+    ['banked growth of 1', ['growth'], 1],
+    ['negative growth', ['growth'], -0.1],
+    ['NaN growth', ['growth'], null],
+    ['a negative store', ['stores', 'grain'], -1],
+    ['an infinite store (saved as null)', ['stores', 'gold'], Infinity],
+    ['a string store', ['stores', 'wood'], '9'],
+    ['a store past the limit', ['stores', 'ore'], 1e12],
+    ['a plunder in the future', ['plundered'], 1e9],
+    ['a negative plunder time', ['plundered'], -1],
+    ['a fractional number', ['id'], 1.5],
+    ['a number past the conquests', ['id'], 3],
+  ])('rejects a rival with %s', (_, path, value) => {
+    expect(parse(corrupt(['rivals', 0, ...path], value))).toBeNull();
+  });
+
+  it('rejects an army with more units in all than its ceiling, though each count is in range', () => {
+    const army = {
+      spearman: 6,
+      archer: 6,
+      crossbowman: 1,
+      halberdier: 0,
+      swordsman: 0,
+      cavalry: 0,
+    };
+    expect(parse(corrupt(['rivals', 0, 'army'], army))).toBeNull();
+    expect(
+      parse(corrupt(['rivals', 0, 'army'], { ...army, crossbowman: 0 }))?.rivals[0]!.army.archer,
+    ).toBe(6);
+  });
+
+  it('accepts a number one per conquest and a plunder at the clock', () => {
+    const up = { ...createRealm(1), conquests: 4, time: 100, year: 13 };
+    expect(parse(mutate(up, ['rivals', 0, 'id'], 6))?.rivals[0]!.id).toBe(6);
+    expect(parse(mutate(up, ['rivals', 0, 'id'], 7))).toBeNull();
+    expect(parse(mutate(up, ['rivals', 0, 'plundered'], 100))?.rivals[0]!.plundered).toBe(100);
+  });
+
+  it.each([
+    ['conquests', -1],
+    ['conquests', 2.5],
+    ['conquests', null],
+    ['conquests', 1e7],
+    ['conquests', '1'],
+    ['rivalBattles', -1],
+    ['rivalBattles', 0.5],
+    ['rivalBattles', null],
+    ['rivalBattles', '3'],
+  ])('rejects %s of %j', (key, value) => {
+    expect(parse(corrupt([key], value))).toBeNull();
+  });
+
+  it.each([
+    ['year 0', ['year'], 0],
+    ['a year in the future', ['year'], 9999],
+    ['a fractional year', ['year'], 1.5],
+    ['a count past the ceiling', ['army', 'spearman'], 13],
+    ['a negative count', ['army', 'archer'], -1],
+    ['a wall out of range', ['wall'], 4],
+    ['fractional people', ['people'], 2.5],
+    ['negative people', ['people'], -1],
+    ['a fractional store', ['stores', 'grain'], 1.5],
+    ['a negative store', ['stores', 'gold'], -1],
+    ['a store of 1e300', ['stores', 'ore'], 1e300],
+  ])('rejects scouted facts with %s', (_, path, value) => {
+    const r = scoutRival(createRealm(1), 0);
+    expect(parse(mutate(r, ['rivals', 0, 'facts', ...path], value))).toBeNull();
+    expect(parse(serialize(r))).toEqual(r);
+  });
+
+  it.each([
+    ['not an object', 5],
+    ['an array', []],
+    ['a string', 'seen'],
+  ])('rejects facts that are %s', (_, value) => {
+    expect(parse(corrupt(['rivals', 0, 'facts'], value))).toBeNull();
+  });
+
+  it('bounds stores by a full store at the ceiling, and facts people by three per unit', () => {
+    // A Village rival: ceiling 12 at most, so 120 grain, 72 wood, 24 ore, 36 gold.
+    const r = scoutRival(createRealm(1), 0);
+    const ceil = r.rivals[0]!.ceiling;
+    const full = { grain: 10, wood: 6, ore: 2, gold: 3 };
+    for (const k of ['grain', 'wood', 'ore', 'gold'] as const) {
+      const top = full[k] * ceil;
+      for (const where of ['stores', 'facts']) {
+        const path = where === 'stores' ? ['stores', k] : ['facts', 'stores', k];
+        expect(parse(mutate(r, ['rivals', 0, ...path], top))).not.toBeNull();
+        expect(parse(mutate(r, ['rivals', 0, ...path], top + 1))).toBeNull();
+      }
+    }
+    expect(parse(mutate(r, ['rivals', 0, 'facts', 'people'], 3 * ceil))).not.toBeNull();
+    expect(parse(mutate(r, ['rivals', 0, 'facts', 'people'], 3 * ceil + 1))).toBeNull();
+  });
+
+  it('rejects an announcer that is not on the list, or is not a name', () => {
+    const r = campaigned();
+    const from = (value: unknown) => parse(mutate(r, ['scouted', 'from'], value));
+    expect(from(r.scouted!.from)).toEqual(r);
+    expect(from(null)?.scouted?.from).toBeNull();
+    for (const bad of ['Nobody', 'korwyn', ZERO_WIDTH, BIDI, '__proto__', 7, undefined])
+      expect(from(bad)).toBeNull();
+  });
+
+  it('rejects an announced invasion with no "from" at all', () => {
+    const r = campaigned();
+    const save = saved(r);
+    delete (save.realm.scouted as Record<string, unknown>).from;
+    expect(parse(JSON.stringify(save))).toBeNull();
+  });
+
+  it('rejects a prototype key in the stores of a rival, and ignores one beside them', () => {
+    const raw = serialize(createRealm(1));
+    expect(
+      parse(raw.replace('"stores":{"grain"', '"stores":{"__proto__":{"gold":9},"grain"')),
+    ).toBeNull();
+    const extra = raw.replace('"facts":null', '"facts":null,"__proto__":{"polluted":true}');
+    expect(extra).not.toBe(raw);
+    const loaded = parse(extra);
+    expect(loaded?.rivals[0]).toEqual(createRealm(1).rivals[0]);
+    expect(Object.keys(loaded!.rivals[0]!)).not.toContain('__proto__');
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('never reads a rival field from a polluted prototype', () => {
+    const proto = Object.prototype as unknown as Record<string, unknown>;
+    proto.level = 'town';
+    try {
+      expect(parse(without(['rivals', 0, 'level']))).toBeNull();
+    } finally {
+      delete proto.level;
+    }
   });
 });

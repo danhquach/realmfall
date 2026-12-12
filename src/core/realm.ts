@@ -10,6 +10,7 @@ export * from './units.ts';
 export * from './wall.ts';
 export * from './army.ts';
 export * from './invasion.ts';
+export * from './rivals.ts';
 export * from './people.ts';
 export * from './fallen.ts';
 export * from './mood.ts';
@@ -40,6 +41,7 @@ import { isFallen, markFallen } from './fallen.ts';
 import { petitionsEverySecond } from './petitions.ts';
 import { trainingStep, upkeep, upkeepCharged } from './army.ts';
 import { invasionSlots } from './invasion.ts';
+import { growRivals, startingRivals } from './rivals.ts';
 import { reachGoals } from './goals.ts';
 import { type Realm, RESOURCES, YEAR_SECONDS } from './model.ts';
 import { growthSpeed, MOOD } from './mood.ts';
@@ -149,6 +151,9 @@ export function createRealm(seed: number): Realm {
     unpaid: 0,
     invasions: { repelled: 0, lost: 0, live: 0 },
     scouted: null,
+    rivals: startingRivals(seed >>> 0),
+    conquests: 0,
+    rivalBattles: 0,
   });
 }
 
@@ -208,6 +213,8 @@ export function everySecond(realm: Realm, away = false): Realm {
  *
  * Invasions (§22): the scout report lands 30 s before each invasion and the invasion itself at n × 60 s, on
  * invasionRng(seed, n); while away only the first one after each full hour is fought.
+ *
+ * Rivals (§23): each rival grows once as every year begins, also while away.
  *
  * Army (§21): recruits train (also while away), and the upkeep step runs only when
  * upkeepCharged() says so (not yet: gold has no income until the Market, #154).
@@ -314,7 +321,8 @@ function step(realm: Realm, dt: number, away: Away | null, end = realm.time + dt
   // Years and events run in time order, so each event meets the year of its moment.
   const toYear = (at: number) => {
     const year = 1 + Math.floor(at / YEAR_SECONDS);
-    if (year > next.year) next = { ...next, year };
+    // Rivals grow once for each year that passes, also while away (§23).
+    while (year > next.year) next = growRivals({ ...next, year: next.year + 1 });
   };
   for (const h of happenings(next.seed, realm.time, next.time, away)) {
     toYear(h.at);

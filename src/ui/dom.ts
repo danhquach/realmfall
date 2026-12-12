@@ -42,3 +42,9 @@ export function setEnabled(b: HTMLButtonElement, enabled: boolean): void {
   const value = String(!enabled);
   if (b.getAttribute('aria-disabled') !== value) b.setAttribute('aria-disabled', value);
 }
+
+/** A line cut short on screen keeps its whole text as a tooltip. */
+export function fullText(line: HTMLElement): void {
+  const text = line.textContent ?? '';
+  if (line.title !== text) line.title = text;
+}
