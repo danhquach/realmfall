@@ -36,6 +36,7 @@ function played(): Realm {
     stores: {
       grain: 200,
       flour: 0,
+      bread: 0,
       wood: 200,
       ore: 50,
       tools: 0,
@@ -65,6 +66,7 @@ function played(): Realm {
       wheatFarm: 2,
       camp: 1,
       mill: 0,
+      bakery: 0,
       mine: 0,
       blacksmith: 0,
       tavern: 0,
@@ -76,6 +78,7 @@ function played(): Realm {
     jobs: {
       farmer: 0,
       miller: 0,
+      baker: 0,
       woodcutter: 0,
       miner: 0,
       smith: 0,
@@ -127,6 +130,7 @@ describe('save round trip', () => {
       wheatFarm: 2,
       camp: 1,
       mill: 0,
+      bakery: 0,
       mine: 0,
       blacksmith: 0,
     });
@@ -178,7 +182,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(18);
+    expect(SAVE_VERSION).toBe(19);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -271,6 +275,7 @@ describe('save round trip', () => {
     expect(Object.keys(realm.stores as object)).toEqual([...RESOURCES]);
     expect(Object.keys(realm.buildings as object).sort()).toEqual([
       'armory',
+      'bakery',
       'barracks',
       'blacksmith',
       'camp',
@@ -428,6 +433,7 @@ describe('parse rejects bad saves', () => {
         wheatFarm: 2,
         camp: 1,
         mill: 0,
+        bakery: 0,
         mine: 0,
         blacksmith: 0,
         tavern: 0,
@@ -1091,6 +1097,7 @@ describe('construction queue in a save', () => {
       jobs: {
         farmer: 0,
         miller: 0,
+        baker: 0,
         woodcutter: 0,
         miner: 0,
         smith: 0,
@@ -1118,6 +1125,7 @@ describe('levels and build counts in a save', () => {
         wheatFarm: most,
         camp: most,
         mill: 0,
+        bakery: 0,
         mine: 0,
         blacksmith: 0,
         tavern: 0,
@@ -1361,6 +1369,7 @@ describe('a loaded realm runs', () => {
     const fed = {
       grain: 0,
       flour: 0,
+      bread: 0,
       wood: 0,
       ore: 0,
       tools: 0,
@@ -1834,6 +1843,7 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
       stores: {
         grain: 300,
         flour: 0,
+        bread: 0,
         wood: 0,
         ore: 0,
         tools: 0,
@@ -1914,8 +1924,8 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 17: a save from before rivals starts a new game', () => {
-    expect(SAVE_VERSION).toBe(18);
+  it('is version 19: a save from before the Bakery starts a new game', () => {
+    expect(SAVE_VERSION).toBe(19);
     const old = saved(garrisoned());
     old.version = 16;
     expect(parse(JSON.stringify(old))).toBeNull();
@@ -2316,5 +2326,121 @@ describe('rivals in a save (design §23)', () => {
     } finally {
       delete proto.level;
     }
+  });
+});
+
+describe('the Bakery and bread in a save (design §3, §5, §8)', () => {
+  /** A played realm with a Bakery standing and `jobs` changed, as a save string. */
+  const withBakery = (
+    bakeries: number,
+    jobs: Partial<Realm['jobs']>,
+    stores: Partial<Realm['stores']> = {},
+  ) => {
+    const r = played();
+    return JSON.stringify(
+      saved({
+        ...r,
+        buildings: { ...r.buildings, mill: 1, bakery: bakeries },
+        jobs: { ...r.jobs, ...jobs },
+        stores: { ...r.stores, ...stores },
+      }),
+    );
+  };
+
+  it('round-trips bread, bakers and a Bakery, and a new game starts with none', () => {
+    const r = played();
+    const baking: Realm = {
+      ...r,
+      buildings: { ...r.buildings, mill: 1, bakery: 2 },
+      jobs: { ...r.jobs, baker: 2 },
+      stores: { ...r.stores, flour: 40.5, bread: 12.25 },
+    };
+    expect(parse(serialize(baking))).toEqual(baking);
+    expect(createRealm(1).stores.bread).toBe(0);
+    expect(createRealm(1).jobs.baker).toBe(0);
+    expect(createRealm(1).buildings.bakery).toBe(0);
+  });
+
+  it('needs every new key: the bread store, the baker job, the Bakery and its cool-off and cap counts', () => {
+    expect(parse(without(['stores', 'bread']))).toBeNull();
+    expect(parse(without(['jobs', 'baker']))).toBeNull();
+    expect(parse(without(['buildings', 'bakery']))).toBeNull();
+    expect(parse(without(['refusedUntil', 'bakery']))).toBeNull();
+    expect(parse(without(['atCap', 'bread']))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['NaN or Infinity (saved as null)', null],
+    ['a string', '5'],
+    ['past the limit', 1e301],
+    ['an object', JSON.parse('{"__proto__":{"polluted":true}}')],
+  ])('rejects a bread store that is %s', (_, bread) => {
+    expect(parse(corrupt(['stores', 'bread'], bread))).toBeNull();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 1.5],
+    ['past a year', 9],
+    ['a string', '1'],
+  ])('rejects a bread cap count that is %s', (_, n) => {
+    expect(parse(corrupt(['atCap', 'bread'], n))).toBeNull();
+  });
+
+  it('keeps bakers within their places: one per Bakery', () => {
+    expect(parse(withBakery(1, { baker: 1 }))).not.toBeNull();
+    expect(parse(withBakery(2, { baker: 2 }))).not.toBeNull();
+    expect(parse(withBakery(1, { baker: 2 }))).toBeNull();
+    expect(parse(withBakery(0, { baker: 1 }))).toBeNull();
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 0.5],
+    ['NaN (saved as null)', null],
+    ['a string', '1'],
+  ])('rejects a baker count that is %s', (_, n) => {
+    expect(parse(corrupt(['jobs', 'baker'], n))).toBeNull();
+    expect(parse(corrupt(['buildings', 'bakery'], n))).toBeNull();
+  });
+
+  it('rejects unknown or prototype keys among the jobs, buildings and stores', () => {
+    for (const [field, key] of [
+      ['jobs', 'bakers'],
+      ['jobs', '__proto__'],
+      ['buildings', 'bakeries'],
+      ['buildings', 'constructor'],
+      ['stores', 'loaves'],
+    ] as const) {
+      const save = saved();
+      const part = save.realm[field] as Record<string, unknown>;
+      const json = JSON.stringify(part).replace('{', `{"${key}":{"polluted":true},`);
+      save.realm[field] = JSON.parse(json);
+      expect(parse(JSON.stringify(save))).toBeNull();
+    }
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('writes the first-Bakery Chronicle line as plain text that loads back', () => {
+    const r = played();
+    const line = 'The first Bakery opens: bakers turn flour into bread, the best food.';
+    const next: Realm = {
+      ...r,
+      chronicle: [...r.chronicle, { year: r.year, kind: 'buildings', text: line }],
+    };
+    expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(line);
+  });
+
+  it('plays on from a load exactly as without one', () => {
+    const r = played();
+    const baking: Realm = {
+      ...r,
+      buildings: { ...r.buildings, mill: 1, bakery: 1 },
+      jobs: { ...r.jobs, miller: 1, baker: 1 },
+      stores: { ...r.stores, flour: 20, bread: 5 },
+    };
+    expect(advance(parse(serialize(baking))!, 300).realm).toEqual(advance(baking, 300).realm);
   });
 });

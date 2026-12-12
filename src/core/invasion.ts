@@ -53,7 +53,14 @@ export const INVASION = {
 } as const;
 
 /** The goods the invaders take, in order (§22 Battle). */
-const LOOTED = ['grain', 'flour', 'wood', 'ore', 'gold'] as const satisfies readonly Resource[];
+const LOOTED = [
+  'grain',
+  'flour',
+  'bread',
+  'wood',
+  'ore',
+  'gold',
+] as const satisfies readonly Resource[];
 
 /** The buildings that can burn, in the order a tie is broken (§22 Battle). */
 const BURNABLE = [

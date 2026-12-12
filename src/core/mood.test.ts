@@ -34,6 +34,7 @@ const village = (people: number, houses: number, mood: number = MOOD.start): Rea
   jobs: {
     farmer: 0,
     miller: 0,
+    baker: 0,
     woodcutter: 0,
     miner: 0,
     smith: 0,
@@ -47,6 +48,7 @@ const village = (people: number, houses: number, mood: number = MOOD.start): Rea
     wheatFarm: 2,
     camp: 1,
     mill: 0,
+    bakery: 0,
     mine: 0,
     blacksmith: 0,
     tavern: 0,
@@ -57,6 +59,7 @@ const village = (people: number, houses: number, mood: number = MOOD.start): Rea
   stores: {
     grain: 300,
     flour: 0,
+    bread: 0,
     wood: 0,
     ore: 0,
     tools: 0,
@@ -110,13 +113,17 @@ describe('mood target (design §7)', () => {
     expect(moodTarget(realm)).toBe(50);
   });
 
-  it('adds 20 × the share of food eaten as flour', () => {
-    // 10 people eat 5 food/s: 5/3 flour covers it all.
-    const all = { ...village(10, 3), stores: { ...village(10, 3).stores, flour: 100 } };
+  it('adds 20 × the share of food eaten as bread', () => {
+    // 10 people eat 5 food/s: 1 bread covers it all.
+    const all = { ...village(10, 3), stores: { ...village(10, 3).stores, bread: 100 } };
     expect(moodTarget(all)).toBeCloseTo(70);
-    // 0.5 flour (1.5 food) of 5: 30% eaten as flour.
-    const some = { ...village(10, 3), stores: { ...village(10, 3).stores, flour: 0.5 } };
-    expect(moodTarget(some)).toBeCloseTo(56);
+    expect(moodReasons(all)).toEqual(['eating bread']);
+    // 0.5 bread (2.5 food) of 5: half eaten as bread.
+    const some = { ...village(10, 3), stores: { ...village(10, 3).stores, bread: 0.5 } };
+    expect(moodTarget(some)).toBeCloseTo(60);
+    // Flour is not food, so it lifts no mood.
+    const floury = { ...village(10, 3), stores: { ...village(10, 3).stores, flour: 100 } };
+    expect(moodTarget(floury)).toBeCloseTo(50);
   });
 
   it('takes 40 × the shortfall', () => {
@@ -153,6 +160,7 @@ describe('mood target (design §7)', () => {
       jobs: {
         farmer: 10,
         miller: 0,
+        baker: 0,
         woodcutter: 0,
         miner: 0,
         smith: 0,
@@ -164,6 +172,7 @@ describe('mood target (design §7)', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 0,
         ore: 0,
         tools: 0,
@@ -207,6 +216,7 @@ describe('mood over time (design §7)', () => {
     const flour = {
       grain: 300,
       flour: 150,
+      bread: 0,
       wood: 0,
       ore: 0,
       tools: 0,
@@ -235,6 +245,7 @@ describe('mood over time (design §7)', () => {
       jobs: {
         farmer: 4,
         miller: 0,
+        baker: 0,
         woodcutter: 2,
         miner: 0,
         smith: 0,
@@ -260,6 +271,7 @@ describe('mood over time (design §7)', () => {
       jobs: {
         farmer: 2,
         miller: 0,
+        baker: 0,
         woodcutter: 0,
         miner: 0,
         smith: 0,
@@ -283,6 +295,7 @@ describe('mood over time (design §7)', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 0,
         ore: 0,
         tools: 0,
@@ -309,6 +322,7 @@ describe('mood over time (design §7)', () => {
       jobs: {
         farmer: 4,
         miller: 0,
+        baker: 0,
         woodcutter: 0,
         miner: 0,
         smith: 0,
@@ -342,6 +356,7 @@ describe('mood over time (design §7)', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 0,
         ore: 0,
         tools: 0,

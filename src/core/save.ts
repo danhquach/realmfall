@@ -42,7 +42,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -376,7 +376,7 @@ function realm(v: unknown): Realm {
     storehouse,
     wall,
     queue,
-    // Grain plus flour a second ago: two stores' worth.
+    // Grain plus bread a second ago: two stores' worth.
     foodBefore: num(own(o, 'foodBefore'), 0, 2 * SAVE_LIMITS.amount),
     petitions,
     // A refusal's cool-off ends at most 5 years from now (§8).
@@ -407,6 +407,7 @@ function realm(v: unknown): Realm {
   for (const job of [
     'farmer',
     'miller',
+    'baker',
     'woodcutter',
     'miner',
     'smith',

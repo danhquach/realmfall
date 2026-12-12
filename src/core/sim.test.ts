@@ -118,14 +118,21 @@ describe('simulate', () => {
 });
 
 describe('the conquer policy (design §18, §23)', () => {
-  it('makes its first conquest on every seed 1 to 5 within 150 years, and the run stops there', () => {
+  it('makes its first conquest on every seed 1 to 5 within 150 years, and the run stops that year', () => {
     for (let seed = 1; seed <= 5; seed++) {
       const rows = simulate(150, seed, 'conquer', true);
       const last = rows.at(-1)!;
-      expect(last.conquests).toBe(1);
+      // The year of the first conquest can hold a second one: the run ends at the year's end.
+      expect(last.conquests).toBeGreaterThanOrEqual(1);
+      expect(last.conquests).toBeLessThanOrEqual(2);
+      // Design §18 documents the first conquest in years 50 to 77.
+      expect(last.year).toBeGreaterThanOrEqual(50);
+      expect(last.year).toBeLessThanOrEqual(77);
       expect(last.year).toBeLessThan(150);
       expect(rows.slice(0, -1).every((r) => r.conquests === 0)).toBe(true);
-      expect(conquestLine(rows)).toBe(`Conquests: 1, the first in year ${last.year}.`);
+      expect(conquestLine(rows)).toBe(
+        `Conquests: ${last.conquests}, the first in year ${last.year}.`,
+      );
     }
   });
 
@@ -275,6 +282,7 @@ describe('stallYear', () => {
     stores: {
       grain: 0,
       flour: 0,
+      bread: 0,
       wood: 0,
       ore: 0,
       tools: 0,
@@ -317,6 +325,7 @@ describe('formatTable', () => {
       'Year',
       'Grain',
       'Flour',
+      'Bread',
       'Wood',
       'Ore',
       'Tools',

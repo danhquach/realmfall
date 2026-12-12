@@ -99,6 +99,17 @@ export const CONSTRUCTION_INFO: Record<Construction, ConstructionInfo> = {
     levelled: false,
     needs: [],
   },
+  bakery: {
+    name: 'Bakery',
+    category: 'industrial',
+    cost: { wood: 60 },
+    costGrowth: 1,
+    work: 40,
+    workGrowth: 1,
+    max: Infinity,
+    levelled: false,
+    needs: [{ building: 'mill', level: 1 }],
+  },
   mine: {
     name: 'Mine',
     category: 'industrial',
@@ -433,7 +444,7 @@ export const HOUSING_SLACK = 2;
 function basicNeeded(realm: Realm, c: (typeof BASIC)[number]): boolean {
   switch (c) {
     case 'wheatFarm': {
-      const food = realm.stores.grain + realm.stores.flour;
+      const food = realm.stores.grain + realm.stores.bread;
       return realm.jobs.farmer >= places(realm, 'farmer') && food < realm.foodBefore;
     }
     case 'house':
@@ -448,7 +459,7 @@ function basicNeeded(realm: Realm, c: (typeof BASIC)[number]): boolean {
 
 /**
  * People start their own basic buildings (§6), checked once a second: a Wheat farm
- * when every farm place is filled and grain plus flour fell over the last
+ * when every farm place is filled and grain plus bread fell over the last
  * second, a House when population ≥ housing − 2, a Woodcutter's camp when
  * every camp place is filled and wood is under 30% of its cap. In that order,
  * at most one site of each in the queue, and only while the queue has room;
@@ -646,7 +657,13 @@ function finishSite(realm: Realm, index: number): Realm {
     return chronicle({ ...realm, queue, wall: n }, 'buildings', `Raised the Wall to level ${n}.`);
   const next = { ...realm, queue, buildings: { ...realm.buildings, [c]: n } };
   const { name, levelled } = CONSTRUCTION_INFO[c];
-  const text = levelled ? `Raised ${name} to level ${n}.` : `Built ${orderLabel(c, n, count)}.`;
+  // The first Bakery is a turning point: bread is the best food (§12).
+  const first = c === 'bakery' && n === count;
+  const text = first
+    ? 'The first Bakery opens: bakers turn flour into bread, the best food.'
+    : levelled
+      ? `Raised ${name} to level ${n}.`
+      : `Built ${orderLabel(c, n, count)}.`;
   return chronicle(next, 'buildings', text);
 }
 
@@ -687,6 +704,7 @@ const WORKPLACE_JOB: Partial<Record<Construction, Job>> = {
   wheatFarm: 'farmer',
   camp: 'woodcutter',
   mill: 'miller',
+  bakery: 'baker',
   mine: 'miner',
   blacksmith: 'smith',
   tavern: 'keeper',

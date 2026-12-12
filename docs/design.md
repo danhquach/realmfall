@@ -31,7 +31,7 @@ them. For anything more they petition you, and every answer has a price.
 ## 2. Core loop
 
 ```
-people ─► pick jobs ─► grain / flour / wood / ore / tools
+people ─► pick jobs ─► grain / flour / bread / wood / ore / tools
    ▲                                   │
    │                                   ▼
    │        people build basic needs (House, Wheat farm, Woodcutter's camp)
@@ -50,7 +50,8 @@ is the only way to lose (§4).
 | Good | Produced by | Used by |
 |---|---|---|
 | Grain | Farmers (1.5/s each) | Eating, millers, Taverns |
-| Flour | Millers (1.5 grain → 1.5 flour per s each) | Eating, Taverns |
+| Flour | Millers (1.5 grain → 1.5 flour per s each) | Bakers, Taverns |
+| Bread | Bakers (1 flour → 1 bread per s each) | Eating |
 | Wood | Woodcutters (0.8/s each) | Every building, smiths |
 | Ore | Miners (0.4/s each) | Blacksmith, Storehouse levels 2+, smiths |
 | Tools | Smiths (1 per 5 s each, from 1 ore and 1 wood) | Workers (§5 *Tools*) |
@@ -60,15 +61,27 @@ is the only way to lose (§4).
 Gold is a good like the others, capped by the Storehouse (§5). It comes from plundering and conquering rivals (§23) and, once the Market is built (§5 *Roster*, planned), as tax from trade, and it pays soldiers' upkeep (§21) and tribute (§23). This replaces the earlier rule that the realm has no gold and no tax. The weapon goods are made from wood and ore; they are goods made in Military buildings, not buildings.
 
 - **Eating:** every person eats 0.5 food per second. Grain is worth 1 food,
-  flour 3, so a person eats 0.5 grain/s or 1/6 flour/s. People eat flour
-  first and grain when flour runs out; a second where flour covers only part
-  of the need takes the rest from grain.
+  bread 5, so a person eats 0.5 grain/s or 0.1 bread/s. People eat bread
+  first and grain when bread runs out; a second where bread covers only part
+  of the need takes the rest from grain. Flour is not eaten raw: it is food
+  only once a baker has made bread of it.
 - **Milling:** a miller grinds up to 1.5 grain a second into the same amount of
   flour, at the mood work speed (§7). Millers take their grain before people eat
-  grain, and people eat flour as it is made. A mill grinds only grain that
+  grain, and the bakers bake the flour as it is made. A mill grinds only grain that
   exists (the store plus what farmers grow that second) and only flour that
   fits under the cap: with flour at its cap the millers grind just the flour
-  people eat, so no grain is ground into flour that would be lost.
+  the bakers bake and the Taverns at work use, so no grain is ground into flour that
+  would be lost. With no Bakery standing the cap is 30 flour, the first stock a Bakery petition waits for (§8), and
+  the millers grind only **surplus** grain for it: the grain in store above half the grain cap (150 at Storehouse
+  level 0). A realm that needs its grain for people grinds none, so a Mill never sinks food into flour no one can eat
+  and costs the early realm no growth.
+- **Baking:** a baker bakes up to 1 flour a second into the same amount of
+  bread, at the mood work speed (§7). Bakers take their flour before the Taverns
+  do. A Bakery bakes only flour that exists (the store plus what the millers grind that
+  second) and only bread that fits under the cap, the same rule as the Mill: with bread
+  at its cap the bakers bake just the bread people eat, so no bread is lost. Bread is
+  worth 5 food, so a grain ground and baked feeds as much as five eaten raw: one Bakery (1 baker, 1 bread a second) feeds 10 people, and
+  one Mill (2 millers, 3 flour a second) keeps three Bakeries in flour, enough for 30.
 - **Caps:** every good has a cap set by the Storehouse level (§5). A store
   stops filling at its cap and anything over it is lost, whatever the source
   (work, events, time away, a refund). A cost larger than the cap can't be
@@ -79,11 +92,11 @@ Gold is a good like the others, capped by the Storehouse (§5). It comes from pl
 
 | | |
 |---|---|
-| Stores | 100 grain, 0 flour, 60 wood, 0 ore, 0 tools, 0 gold, no weapons |
+| Stores | 100 grain, 0 flour, 0 bread, 60 wood, 0 ore, 0 tools, 0 gold, no weapons |
 | People | 10 |
 | Buildings | 3 Houses, 2 Wheat farms, 1 Woodcutter's camp; Storehouse level 0 |
 | Housing | 15 |
-| Store caps | 300 grain, 150 flour, 200 wood, 100 ore, 30 tools, 100 gold and 100 of each weapon good (Storehouse level 0) |
+| Store caps | 300 grain, 150 flour, 150 bread, 200 wood, 100 ore, 30 tools, 100 gold and 100 of each weapon good (Storehouse level 0) |
 | Mood | 60 (Content) |
 | Realm | Hearthmoor |
 
@@ -103,17 +116,18 @@ being worked (§6).
 Once a second people re-sort into places in this order, food first. Each step
 takes from the people the earlier steps left over:
 
-1. **Millers:** mill places, up to the number needed to make flour for everyone and the Taverns (⌈(population ÷ 6 + Tavern flour) ÷ miller output⌉). Every Tavern standing counts for its 0.2 flour/s, whether or not its keeper's place is filled yet (keepers are sorted after the millers, so the sort cannot depend on its own result). Only as many millers m are taken as the farmers can feed: the largest m up to that number such that m × miller grain ≤ min(farmers needed for m millers, farm places, population − m) × farmer output, so a Mill never takes the people who would grow its grain (flour is worth 3 food, so millers are always worth it while farmers can feed them). No food store is read, so the sort doesn't change as grain and flour fill and empty; only whole tools in store (which change output, §5) move it.
-2. **Farmers:** enough to grow 1.1 × the grain needed this second (grain eaten
-   after flour, grain the millers grind, grain the Taverns use), up to the
+1. **Millers:** mill places, up to the number needed to make the flour the bakers and the Taverns use (⌈(bread for everyone, up to what the Bakery places can bake, + Tavern flour) ÷ miller output⌉; bread for everyone is population ÷ 10 a second). Every Tavern standing counts for its 0.2 flour/s, whether or not its keeper's place is filled yet (keepers are sorted after the millers, so the sort cannot depend on its own result). With a Mill but no Bakery and no miller yet, one **seed miller** is sorted from the people left over after the woodcutters, keepers, smiths, miners, fletchers and armourers, before the spare farmers (§3 *Milling*): he takes no one off food, since only surplus grain is ground for the first flour stock, and the Bakery petition (§8) can open. No store is read. Only as many millers m are taken as the farmers can feed: the largest m up to that number such that m × miller grain ≤ min(farmers needed for m millers, farm places, population − m − bakers) × farmer output, so a Mill never takes the people who would grow its grain (flour baked into bread is worth 5 food, so millers are always worth it while farmers can feed them). With no Bakery the flour is no food, so then the farmers needed for everyone's grain must fit as well. No food store is read, so the sort doesn't change as grain, flour and bread fill and empty; only whole tools in store (which change output, §5) move it.
+2. **Bakers:** enough to bake the bread everyone needs from the flour those millers make (or all that flour, if it is less), up to the Bakery places (1 per Bakery).
+3. **Farmers:** enough to grow 1.1 × the grain needed this second (grain eaten
+   after bread, grain the millers grind into flour that is used, grain the Taverns use), up to the
    farm places.
-3. **Builders:** builder places, while a site is being worked or any site in the queue can start (its cost is in store, §6).
-4. **Woodcutters:** every camp place.
-5. **Tavern keepers, then smiths, then miners, then fletchers, then armourers:** every place.
-6. **Farmers again:** any farm places still empty.
-7. Anyone left over is **idle**: they eat and do nothing.
+4. **Builders:** builder places, while a site is being worked or any site in the queue can start (its cost is in store, §6).
+5. **Woodcutters:** every camp place.
+6. **Tavern keepers, then smiths, then miners, then fletchers, then armourers:** every place.
+7. **Farmers again:** any farm places still empty.
+8. Anyone left over is **idle**: they eat and do nothing.
 
-Only **civilians** are sorted: everyone except soldiers and recruits (§21). Soldiers and recruits keep out of the jobs (the sort rebuilds the jobs from the civilians each second), but they are part of the population: they eat, need housing and count for mood, petitions and the Mill's reach. Builder places (2 + ⌊population / 10⌋) count them too.
+Only **civilians** are sorted: everyone except soldiers and recruits (§21). Soldiers and recruits keep out of the jobs (the sort rebuilds the jobs from the civilians each second), but they are part of the population: they eat, need housing and count for mood, petitions and the Mill's and the Bakery's reach. Builder places (2 + ⌊population / 10⌋) count them too.
 
 "Output" here includes tools and the mood work factor (§7). The same seed and
 the same decisions always give the same assignment. The People tile shows who
@@ -122,21 +136,22 @@ does what, one row per job, then soldiers, recruits and the idle (6 farmers, 2 w
 ### Growth
 
 +1 person every 4 s × the mood band's growth factor (§7) while grain plus
-flour is over 5 and population is under housing.
+bread is over 5 and population is under housing. Flour does not count: it is not food.
 
 ### Starvation
 
-As before, measured against grain plus flour.
+As before, measured against grain plus bread.
 
-- **Shortfall:** while grain and flour are both at 0, shortfall s = (food
+- **Shortfall:** while grain and bread are both at 0, shortfall s = (food
   needed − food made) ÷ food needed, per second, in food units (§3). If
-  production covers eating, s = 0. Food made counts the flour the millers can
-  make from the farmers' grain (worth 3 food) at their full output; the (1 − s)
-  penalty below applies to the flour they actually make, so s never depends on itself.
+  production covers eating, s = 0. Food made counts the bread the bakers can
+  bake from the flour in store and the flour the millers can make from the farmers' grain (worth 5 food a
+  bread) at their full output; the (1 − s) penalty below applies to the flour and bread they actually
+  make, so s never depends on itself. Flour no baker bakes counts for nothing.
 - **People leave:** hunger builds at s per second; each 4 points of hunger,
-  one person leaves. Hunger resets to 0 once grain or flour is above 0.
-- **Who leaves first:** idle people, then recruits (the newest first; their weapons go back to the store, §21), fletchers, armourers, miners, smiths, Tavern keepers, woodcutters, builders, millers, soldiers (chosen as in desertion, §21) and farmers, in that order, so farmers stay longest.
-- **Penalty:** while s > 0 every job except farming (millers included) works at (1 − s), and the
+  one person leaves. Hunger resets to 0 once grain or bread is above 0.
+- **Who leaves first:** idle people, then recruits (the newest first; their weapons go back to the store, §21), fletchers, armourers, miners, smiths, Tavern keepers, woodcutters, builders, bakers, millers, soldiers (chosen as in desertion, §21) and farmers, in that order, so farmers stay longest.
+- **Penalty:** while s > 0 every job except farming (millers and bakers included) works at (1 − s), and the
   realm does not grow. Farming is not reduced, so starvation can't feed on
   itself.
 
@@ -170,7 +185,8 @@ the Wall): each level costs more and does more.
 | Tavern | Civil | 70 wood | 50 | — | 1 keeper | Mood for up to 30 people (§7) |
 | Storehouse level n | Civil | see below | 30 × 2ⁿ⁻¹ | Level n − 1; a Mine from level 2 | — | Bigger caps |
 | Woodcutter's camp | Industrial | 20 wood | 15 | — | 2 woodcutters | Wood |
-| Mill | Industrial | 60 wood | 40 | — | 2 millers | Flour; each Mill makes enough for 18 people |
+| Mill | Industrial | 60 wood | 40 | — | 2 millers | Flour; each Mill makes enough for 30 people's bread |
+| Bakery | Industrial | 60 wood | 40 | A Mill | 1 baker | Bread, the best food: 1 flour → 1 bread a second, worth 5 food; each Bakery feeds 10 people |
 | Mine | Industrial | 80 wood | 60 | — | 3 miners | Ore |
 | Blacksmith | Industrial | 60 wood, 20 ore | 60 | A Mine | 1 smith | Tools |
 | Wheat farm | Agriculture | 30 wood | 20 | — | 3 farmers | Grain |
@@ -179,7 +195,7 @@ the Wall): each level costs more and does more.
 | Armory | Military | 80 wood, 30 ore | 60 | A Blacksmith | 2 armourers | Spears, halberds, swords, shields and armour (§21) |
 | Wall level n | Military | 100 × 2ⁿ⁻¹ wood, 30 × 2ⁿ⁻¹ ore | 50 × 2ⁿ⁻¹ | Level n − 1; a Barracks; at most level 5 | — | +20% defence per level against invasions (§22) |
 
-Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a heading per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18).
+Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a heading per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18). The Bakery adds a bread store, a baker job and a `bakery` building to the save (SAVE_VERSION 19); a save of an older version starts a new game.
 
 ### Roster
 
@@ -194,10 +210,10 @@ The full set of buildings, built and planned. A **planned** building is not in t
 | Civil | Market | Planned (#164) | Brings in gold as tax from trade; gold is a good capped by the Storehouse and pays army upkeep (§21) |
 | Industrial | Woodcutter's camp | Built | Wood |
 | Industrial | Mill | Built | Flour |
+| Industrial | Bakery | Built | Bakers turn flour into bread, the best food |
 | Industrial | Mine | Built | Ore |
 | Industrial | Blacksmith | Built | Tools |
 | Industrial | Quarry | Planned (#165) | Stone for Walls and later buildings |
-| Industrial | Bakery | Planned (#153) | Bakers turn flour into bread, the best food |
 | Industrial | Brewery | Planned (#167) | Turns hops into ale, which Taverns serve |
 | Agriculture | Wheat farm | Built | Grain (the Farm, renamed) |
 | Agriculture | Apple orchard | Planned (#168) | A second food: variety lifts mood |
@@ -226,12 +242,12 @@ destroyed in the first build).
 The realm has one Storehouse, raised level by level. Each level raises the cap
 on every good.
 
-| Level | Grain | Flour | Wood | Ore | Tools | Cost |
-|---|---|---|---|---|---|---|
-| 0 (start) | 300 | 150 | 200 | 100 | 30 | — |
-| 1 | 800 | 400 | 500 | 250 | 75 | 120 wood |
-| 2 | 2,000 | 1,000 | 1,500 | 600 | 180 | 360 wood, 40 ore |
-| 3 | 5,000 | 2,500 | 4,000 | 1,500 | 450 | 1,080 wood, 120 ore |
+| Level | Grain | Flour | Bread | Wood | Ore | Tools | Cost |
+|---|---|---|---|---|---|---|---|
+| 0 (start) | 300 | 150 | 150 | 200 | 100 | 30 | — |
+| 1 | 800 | 400 | 400 | 500 | 250 | 75 | 120 wood |
+| 2 | 2,000 | 1,000 | 1,000 | 1,500 | 600 | 180 | 360 wood, 40 ore |
+| 3 | 5,000 | 2,500 | 2,500 | 4,000 | 1,500 | 450 | 1,080 wood, 120 ore |
 
 Gold and each weapon good (spears, bows, crossbows, halberds, swords, shields, armour) have the same cap as Ore at every level.
 
@@ -242,9 +258,9 @@ when the level is built.
 ### Tools
 
 - Tools sit in the tools store. Each whole tool equips one worker, handed out
-  in the sort order of §4 *Jobs* (millers and farmers first); idle people
+  in the sort order of §4 *Jobs* (millers, bakers and farmers first); idle people
   get none.
-- A worker with a tool works **+50%** faster: farmers, woodcutters, millers,
+- A worker with a tool works **+50%** faster: farmers, woodcutters, millers, bakers,
   miners, smiths and builders. Tavern keepers get no tool: a Tavern's service
   doesn't depend on its keeper's speed, so a tool would do nothing for it.
 - **Wear:** every tool in use wears out after 10 years in use: the store
@@ -285,7 +301,7 @@ and only while the queue has room.
 | Building | People start one when |
 |---|---|
 | House | Housing is nearly full: population ≥ housing − 2 |
-| Wheat farm | Every farm place is filled and grain plus flour fell over the last second |
+| Wheat farm | Every farm place is filled and grain plus bread fell over the last second |
 | Woodcutter's camp | Every camp place is filled and wood is under 30% of its cap |
 
 If several hold at once they are queued in the order Wheat farm, House,
@@ -300,7 +316,7 @@ points per second (4 a year).
 
 | Term | Effect on the target |
 |---|---|
-| Food quality | +20 × the share of food eaten as flour (by food units) |
+| Food quality | +20 × the share of food eaten as bread (by food units) |
 | Hunger | −40 × shortfall s (§4) |
 | Crowding | −10 while population ≥ housing |
 | Realm size | −1 per 10 people past the first 30, at most −30 |
@@ -309,12 +325,12 @@ points per second (4 a year).
 
 Backer share = backers ÷ population. A Tavern serves up to 30 people while its
 keeper's place is filled and it is supplied: it uses 0.2 flour/s, or 0.6
-grain/s when there is no flour, taken after eating. An unsupplied Tavern
+grain/s when there is no flour, taken after eating and baking. An unsupplied Tavern
 serves no one.
 
-Each second a Tavern reads its food after the people have eaten and after the
-millers have taken their grain, from what exists that second: the store plus
-what is made, less what people eat. Supply is decided once a second, right after
+Each second a Tavern reads its food after the people have eaten, after the bakers
+have taken their flour and after the millers have taken their grain, from what exists that second: the store plus
+what is made, less what the bakers bake and the people eat. Supply is decided once a second, right after
 the job sort, from the stores at the start of that second, and every step of the
 second uses and serves by that one decision (a Tavern fed at the start of a
 second stays fed to its end, and the result doesn't depend on how the second is
@@ -337,7 +353,7 @@ Work speed multiplies every job's output and builder work, farming included.
 A change of band is written to the Chronicle ("Mood falls to Unhappy.").
 
 The realm-size term is what makes the answers matter: a realm that never
-grants flour or Taverns sinks to Unhappy from 40 people and stops growing around 290, when Angry starts emptying it. A realm with both stays Content at any size, even when crowded (target 50 at worst), and is Joyful while it is uncrowded, under about 100 people and has no petition waiting.
+grants bread (a Mill, then a Bakery) or Taverns sinks to Unhappy from 40 people and stops growing around 290, when Angry starts emptying it. A realm with both stays Content at any size, even when crowded (target 50 at worst), and is Joyful while it is uncrowded, under about 100 people and has no petition waiting.
 
 The stores bar shows mood as a number with its band word and the two biggest
 current reasons ("Mood 46, Unhappy: crowded, Mill petition waiting"), never by
@@ -353,13 +369,14 @@ Checked once a second. A petition opens only for a building whose requirement is
 
 | Petition | Shortage |
 |---|---|
-| Mill | Population ≥ 20 and at least 10 people are not covered by the Mills (population − 18 × Mills ≥ 10) |
+| Mill | Population ≥ 20 and at least 10 people are not covered by the Mills (population − 30 × Mills ≥ 10) |
+| Bakery | A Mill stands, population ≥ 40 and at least 10 people are not covered by the Bakeries (population − 10 × Bakeries ≥ 10), 30 or more flour is in store and fewer than 1 bread is: flour piles up with no one to bake it. It can open again for another Bakery when the bread runs out while flour piles up. The flour comes from the seed miller grinding surplus grain (§3 *Milling*) |
 | Mine | Population ≥ 30 or wood has sat at its cap for a whole year, ore under 20, and every mine place filled (always true with no Mine) |
 | Blacksmith | A Mine stands, at least 10 workers have no tool, the tools store holds fewer than 5, and every smith place filled |
-| Storehouse | Wood or ore has sat at its cap for a whole year (8 s); asks for the next level. Grain and flour don't count: spare farmers fill them anyway |
+| Storehouse | Wood or ore has sat at its cap for a whole year (8 s); asks for the next level. Grain, flour and bread don't count: spare farmers fill them anyway |
 | Tavern | Mood has been under 50 for a whole year and the Taverns serve fewer than everyone |
 
-Open petitions are shown grouped by their building's category (§5): Civil (Tavern, Storehouse), then Industrial (Mill, Mine, Blacksmith), each group keeping its own cards, and a card's title names its category (§14).
+Open petitions are shown grouped by their building's category (§5): Civil (Tavern, Storehouse), then Industrial (Mill, Bakery, Mine, Blacksmith), each group keeping its own cards, and a card's title names its category (§14).
 
 A Mill petition can come back as people outgrow the Mills; the same goes for
 every petition whose shortage returns.
@@ -492,7 +509,7 @@ The economy idles, decisions wait. While you're away the village only grows.
   the population, and a realm with no army still isn't fallen after 8 hours.
 - Goals reached while away are written after the "Away" line.
 - The "Away" Chronicle line sums up the absence: time away, the change in
-  grain, flour, wood, ore and tools, and in people (with "(+3 soldiers)" after them when soldiers were trained
+  grain, flour, bread, wood, ore and tools, and in people (with "(+3 soldiers)" after them when soldiers were trained
   meanwhile), the buildings finished and the good events (invasions have their own lines, gold and weapons are left out, to keep the line short).
 
 The test for every new system: does being away make the player's next
@@ -539,7 +556,7 @@ and count toward its cap.
 |---|---|
 | Petitions | Petitions opened, granted, refused and withdrawn |
 | Commands | Orders and cancels: every cancel is the lord's, whoever asked for the site |
-| Buildings | Sites started, finished and waiting for their cost, and the sites people plan |
+| Buildings | Sites started, finished and waiting for their cost, and the sites people plan; the first Bakery has its own line when it opens, "The first Bakery opens: bakers turn flour into bread, the best food." |
 | Events | Random events (§12) |
 | Army | Scout reports, invasions and how they ended, desertions, and every scout, tribute, plunder, conquest and battle against a rival (§21, §22, §23) |
 | Away | The time-away summary (§11) |
@@ -592,7 +609,7 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    - **People:** "People"; people and housing ("152/155"); and "Room 3", or "No room" (marked Full).
    - **Mood:** "Mood"; the number out of 100 ("55/100"); and its band word with the two biggest reasons (§7, "Unhappy: crowded, a large realm"). The mood box is twice as wide, and its last line is cut short with the full text as a tooltip (on a phone it wraps to two lines first).
 
-   Every good in the goods list (§3) gets a box, in that order, so a good added to the list gets one with no other change: grain, flour, wood, ore, tools, gold and the seven weapon goods (§21) today. The core goods always show.
+   Every good in the goods list (§3) gets a box, in that order, so a good added to the list gets one with no other change: grain, flour, bread, wood, ore, tools, gold and the seven weapon goods (§21) today. The core goods always show.
    Gold and the weapon goods show only while they matter: a good shows once its store is over 0 or a
    building that makes it stands (bows and crossbows with a Fletcher; spears, halberds, swords,
    shields and armour with an Armory); gold shows once it is over 0. A box that doesn't matter yet is only invisible
@@ -608,7 +625,7 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
 
    **Fixed width.** Every box is 12 characters of text wide plus its padding and border, whatever it says. Each line is padded to a set length: the amount line is 11 characters (amount and cap 5 each around the "/"), and the rate line 12 (the rate 7, a space and the cue 4). A number over 9999 is written short ("10k", "2M", "7G", "3T", then "1e300") so it never needs more. A marked box swaps a 1px border and 3px of padding for a 3px border and 1px of padding, so a mark never changes its size. The lengths hold over a 100-year run under every policy (tested), and a box is the same size marked or not (measured in the page).
 
-   **Layout.** The boxes wrap in rows after the name and year: wide windows (1140 px and up) take two rows (the bar about 135 px); a window from 700 to 1139 px has smaller boxes and takes up to three rows (the bar 147 px: 21% of 700 px tall, 24.5% of 600 px). On a phone (under 700 px) the boxes are smaller and the bar is a grid of three columns and exactly three rows (125 px in all: 22% of a 568 px screen, under 25% on any screen 500 px tall or more). It has no scroller of its own. Row 1 holds the name and year, the people box and **New game**; the mood box takes two columns of row 2, its number beside its name and its band and reasons on two lines (cut only past about 50 characters, the full text still a tooltip); the other boxes follow, three to a row. Goods not shown yet take no room on a phone (`display: none`; on a wide screen they stay as invisible slots). The boxes keep the goods-list order and never move, marked or not (a steady screen). A shown good that doesn't fit is counted by a **"+N more" button** under the year (a real button: keyboard reachable, `aria-expanded`, its label "Show N more goods"). When a hidden good is marked the button names the worst mark with the box's own cue word ("+8 · 1 Out", worst first: Out, Low, Full), and its label names them all ("Show 8 more goods: 1 out, 2 full"), so a mark is never out of sight. Its text and `aria-expanded` change on the press itself. Pressing it opens the bar to its full height, every shown box in view in the same order, and the button reads "Show less"; pressing it again closes the bar. It is hidden while nothing is cut off and the bar is closed. Its tap area reaches over the name and year above it and the mood box below it: 44 px tall on a touch screen, 28 px with a mouse, and its focus ring is not clipped. The closed bar stays at three rows (125 px, 22% of a 568 px screen); an open one can take half the screen, and pushes the tile below it down rather than covering it. With only the core goods shown, four of the five boxes fit in the bar on a 568 px-tall phone; the full list is in the same order at any width.
+   **Layout.** The boxes wrap in rows after the name and year: wide windows (1140 px and up) take two rows (the bar about 135 px); a window from 700 to 1139 px has smaller boxes and takes up to three rows (the bar 147 px: 21% of 700 px tall, 24.5% of 600 px). On a phone (under 700 px) the boxes are smaller and the bar is a grid of three columns and exactly three rows (125 px in all: 22% of a 568 px screen, under 25% on any screen 500 px tall or more). It has no scroller of its own. Row 1 holds the name and year, the people box and **New game**; the mood box takes two columns of row 2, its number beside its name and its band and reasons on two lines (cut only past about 50 characters, the full text still a tooltip); the other boxes follow, three to a row. Goods not shown yet take no room on a phone (`display: none`; on a wide screen they stay as invisible slots). The boxes keep the goods-list order and never move, marked or not (a steady screen). A shown good that doesn't fit is counted by a **"+N more" button** under the year (a real button: keyboard reachable, `aria-expanded`, its label "Show N more goods"). When a hidden good is marked the button names the worst mark with the box's own cue word ("+8 · 1 Out", worst first: Out, Low, Full), and its label names them all ("Show 8 more goods: 1 out, 2 full"), so a mark is never out of sight. Its text and `aria-expanded` change on the press itself. Pressing it opens the bar to its full height, every shown box in view in the same order, and the button reads "Show less"; pressing it again closes the bar. It is hidden while nothing is cut off and the bar is closed. Its tap area reaches over the name and year above it and the mood box below it: 44 px tall on a touch screen, 28 px with a mouse, and its focus ring is not clipped. The closed bar stays at three rows (125 px, 22% of a 568 px screen); an open one can take half the screen, and pushes the tile below it down rather than covering it. With only the core goods shown, four of the six boxes fit in the bar on a 568 px-tall phone; the full list is in the same order at any width.
 2. **Notices:** the New game question and the fallen realm (§4). They float
    over the screen just under the stores bar, so they never push it down.
 3. **Petitions:** what needs the lord's answer. A card per open petition, grouped by
@@ -625,7 +642,7 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    building whose requirement isn't met is dimmed and its button says what it
    needs, so it's never told by colour alone.
 5. **People:** one row per job, every job always shown, zeros included
-   (farmers, millers, woodcutters, miners, smiths, Tavern keepers, builders,
+   (farmers, millers, bakers, woodcutters, miners, smiths, Tavern keepers, builders,
    fletchers, armourers), then soldiers, recruits and the idle; then the tools line (§5) and what people are building on their own
    (§6: "People are building on their own: House, Wheat farm."), each on its own
    row.
@@ -689,7 +706,7 @@ player's pointer or focus.
   `#29366f #3b5dc9 #41a6f6 #73eff7 #f4f4f4 #94b0c2 #566c86 #333c57`
 - **Transparent background,** PNG, no metadata naming a machine, user or tool
   account.
-- **Sprite set:** House, Wheat farm, Woodcutter's camp, Mill, Mine, Blacksmith,
+- **Sprite set:** House, Wheat farm, Woodcutter's camp, Mill, Bakery, Mine, Blacksmith,
   Storehouse, Tavern, Barracks, Fletcher, Armory, Wall, building site, villager, ground and tree. Ground is the
   one full tile: it is the background the others stand on.
 - **Source:** each sprite is drawn as text in `src/art/sprites.ts` (one
@@ -719,7 +736,7 @@ Everything above is untested. The balance runner (§18) must check at least:
    realm should never stall).
 4. Petitions: shortage thresholds, backer growth, the 5-year cool-off and
    the grant and refuse mood swings.
-5. Flour (worth 3 food), tools (+50%, 10-year wear), Tavern reach and supply.
+5. Bread (worth 5 food, 1 baker per Bakery), tools (+50%, 10-year wear), Tavern reach and supply.
 6. Storehouse caps and costs, and the event mix.
 7. The Army (§21): the making times and inputs, the 0.1 gold/s upkeep (not charged until the Market, #164), the counter
    multipliers and the armour bonus.
@@ -762,13 +779,18 @@ it. The Army (§21) was added after it (#156), invasions with the Wall (§22, #1
   30 gold and a hostile rival's scouted win chance is under 50%; and attack a rival whose scouted win
   chance is at least 70%, plundering it while gold is under 30 and the rival has not been
   plundered, conquering otherwise (a rival in the list is tried in order, one action a second at most).
-- Its table shows the five core goods (grain to tools). The other policies give no commands,
+- Its table shows the six core goods (grain to tools, bread included). The other policies give no commands,
   so they never build an Army or a Wall and face every invasion with no defence (§22).
 - Balance checks on the runner (§16): grant when affordable never stalls over
   100 years on seed 1, invasions included; refuse all ends fallen or stagnant. As §7 expects, a
   refusing realm stalls near 290 people, which takes it about 280 years, so
   that check runs 400 years. `defend` repels more invasions than it loses over its first
-  60 years on seed 1; `conquer` makes its first conquest on every seed 1–5 within 150 years (the runs stop at it).
+  60 years on seed 1; `conquer` makes its first conquest on every seed 1–5 within 150 years (the runs stop at the end of the year of the first, which can hold a second).
+- **Bread balance** (`src/core/bakery.test.ts`, §3, §4): a realm with Bakeries feeds more people per farmer.
+  Fed 36 people take 14 farmers with no Mill and 3 with 2 Mills and 4 Bakeries. Run for 4 minutes (240 s) on
+  2 Wheat farms (6 farmers working) with nothing to build, 36 people start with no Mill, with 2 Mills and no
+  Bakery, or with 2 Mills and 4 Bakeries. On every seed 1–5 the realm with Bakeries keeps 30 or more people, at least
+  5 more than the realm with Mills alone, and feeds more people per farmer than either of the others. A Mill without a Bakery saves no farmers.
 
 ## 19. Next systems
 
@@ -1417,19 +1439,19 @@ Each level gives **+20% defence**: the army's power when defending is multiplied
 | Result | Soldiers lost | Stores | Buildings |
 |---|---|---|---|
 | Repelled | ⌈soldiers × 0.3 × (1 − win chance)⌉ | — | — |
-| Lost | ⌈50%⌉ of the soldiers | 25% of grain, flour, wood, ore and gold taken, at most 10 per invader in all | One burns when E > 2 × D |
+| Lost | ⌈50%⌉ of the soldiers | 25% of grain, flour, bread, wood, ore and gold taken, at most 10 per invader in all | One burns when E > 2 × D |
 
 - **Soldiers lost** are spread over the types in proportion to how many of each stand: each type
   loses its share rounded down, and the left-over losses go to the types with the biggest
   remainders (a tie goes to the first in the table of §21). They are gone: people lost. Recruits and
-  civilians are never touched, and burning spares the Wheat farms and Mills, so an invasion alone can't
+  civilians are never touched, and burning spares the Wheat farms, Mills and Bakeries, so an invasion alone can't
   make the realm fall (§4). Loot is small (10 per invader at most) and never touches the Wheat farms.
-- **Loot:** each of the five goods loses 25% of its store (rounded down). Past the limit of 10 per
+- **Loot:** each of the six goods (grain, flour, bread, wood, ore, gold) loses 25% of its store (rounded down). Past the limit of 10 per
   invader in all, every good's share is scaled down to fit the limit, so the split stays in
   proportion to what was there. Weapons and tools are never taken.
 - **Burning:** the building the invaders burn is the most numerous of Woodcutter's camp, Mine, Tavern,
   Blacksmith, Fletcher, Armory and Barracks (a tie goes to the first in that order). Food is
-  never burned: a Wheat farm or a Mill, a House, the Storehouse and the Wall never burn. With none of
+  never burned: a Wheat farm, a Mill or a Bakery, a House, the Storehouse and the Wall never burn. With none of
   the others standing, nothing burns.
 
 ### Away
@@ -1629,4 +1651,4 @@ The `conquer` policy (§18) scouts, bargains and attacks by the rules above. The
 **the first conquest comes on every seed 1–5** within 150 years, and prints the conquests under the table. A test also checks that at the year of the first
 conquest a Land of start size (30 units, any style) is out of reach (the scripted army's win chance under 25%) and so is a Country (under 10%).
 
-**Checked with the balance runner** (`npm run sim -- --policy conquer`, seeds 1–5, 200 years): the first conquest comes in years 43–70, and 3–5 rivals fall in 200 years. At that first conquest a start-size Land is at most a 17% win chance and a Country at most 4%. With hostile rivals invading, `defend` still repels more invasions than it loses over 100 years on every seed (its Town is the reason Towns start at 10 units, not more).
+**Checked with the balance runner** (`npm run sim -- --policy conquer`, seeds 1–5, 200 years): the first conquest comes in years 50–77 (50, 64, 58, 77, 70), and 2–6 rivals fall in 200 years (2, 3, 4, 6, 3). At that first conquest a start-size Land is at most a 17% win chance and a Country at most 4%. With hostile rivals invading, `defend` still repels more invasions than it loses over 100 years on every seed (its Town is the reason Towns start at 10 units, not more).

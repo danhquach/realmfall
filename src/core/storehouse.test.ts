@@ -22,14 +22,14 @@ import {
 
 /** The caps and cost of design §5's Storehouse table, levels 0 to 3, written out by hand. */
 const TABLE = [
-  { caps: [300, 150, 200, 100, 30], cost: [0, 0] },
-  { caps: [800, 400, 500, 250, 75], cost: [120, 0] },
-  { caps: [2000, 1000, 1500, 600, 180], cost: [360, 40] },
-  { caps: [5000, 2500, 4000, 1500, 450], cost: [1080, 120] },
+  { caps: [300, 150, 150, 200, 100, 30], cost: [0, 0] },
+  { caps: [800, 400, 400, 500, 250, 75], cost: [120, 0] },
+  { caps: [2000, 1000, 1000, 1500, 600, 180], cost: [360, 40] },
+  { caps: [5000, 2500, 2500, 4000, 1500, 450], cost: [1080, 120] },
 ].map((row) => ({
   ...row,
   // Gold and each of the seven weapon goods cap at Ore's cap (§5).
-  caps: [...row.caps, ...Array(8).fill(row.caps[3])],
+  caps: [...row.caps, ...Array(8).fill(row.caps[4])],
 }));
 
 const at = (level: number): Realm => ({ ...createRealm(1), storehouse: level });
@@ -55,9 +55,9 @@ describe('Storehouse levels (§5)', () => {
   });
 
   it('spells out levels 4 and 5 from level 3', () => {
-    expect(capsOf(4)).toEqual([15000, 7500, 12000, 4500, 1350, ...Array(8).fill(4500)]);
+    expect(capsOf(4)).toEqual([15000, 7500, 7500, 12000, 4500, 1350, ...Array(8).fill(4500)]);
     expect(storehouseLevel(4).cost).toEqual({ wood: 3240, ore: 360 });
-    expect(capsOf(5)).toEqual([45000, 22500, 36000, 13500, 4050, ...Array(8).fill(13500)]);
+    expect(capsOf(5)).toEqual([45000, 22500, 22500, 36000, 13500, 4050, ...Array(8).fill(13500)]);
     expect(storehouseLevel(5).cost).toEqual({ wood: 9720, ore: 1080 });
   });
 
@@ -114,6 +114,7 @@ describe('Storehouse levels (§5)', () => {
       stores: {
         grain: 100,
         flour: 0,
+        bread: 0,
         wood: 150,
         ore: 0,
         tools: 0,

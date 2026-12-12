@@ -7,6 +7,7 @@ const GROUP: Partial<Record<Construction, number>> = {
   tavern: 0,
   storehouse: 0,
   mill: 1,
+  bakery: 0,
   mine: 1,
   blacksmith: 1,
 };

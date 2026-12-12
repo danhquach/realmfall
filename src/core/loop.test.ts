@@ -115,6 +115,7 @@ function busy(seed: number): Realm {
   const jobs = {
     farmer: 0,
     miller: 0,
+    baker: 0,
     woodcutter: 0,
     miner: 0,
     smith: 0,
@@ -126,6 +127,7 @@ function busy(seed: number): Realm {
   const stores = {
     grain: 50,
     flour: 0,
+    bread: 0,
     wood: 190,
     ore: 20,
     tools: 0,
@@ -143,6 +145,7 @@ function busy(seed: number): Realm {
     wheatFarm: 1,
     camp: 4,
     mill: 0,
+    bakery: 0,
     mine: 0,
     blacksmith: 0,
     tavern: 0,
@@ -394,6 +397,7 @@ describe('awaySummary', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 250.6,
         ore: 25.4,
         tools: 0,
@@ -409,7 +413,7 @@ describe('awaySummary', () => {
       idle: before.idle + 2,
     };
     expect(awaySummary(after, before, 2 * 3600 + 5 * 60 + 59).chronicle.at(-1)!.text).toBe(
-      'Away 2h 5m: grain -50, flour +0, wood +61, ore +5, tools +0; people 10 to 12; 0 events.',
+      'Away 2h 5m: grain -50, flour +0, bread +0, wood +61, ore +5, tools +0; people 10 to 12; 0 events.',
     );
   });
 
@@ -442,7 +446,7 @@ describe('awaySummary', () => {
       ...before,
       stores: { ...before.stores, grain: huge, flour: huge, wood: huge, ore: huge, tools: huge },
     };
-    const zero = { ...before.stores, grain: 0, flour: 0, wood: 0, ore: 0, tools: 0 };
+    const zero = { ...before.stores, grain: 0, flour: 0, bread: 0, wood: 0, ore: 0, tools: 0 };
     const events = Array.from({ length: CHRONICLE_MAX - 1 }, (_, i) => ({
       year: 1,
       kind: 'events' as const,
@@ -482,6 +486,7 @@ describe('awaySummary', () => {
       stores: {
         grain: 0,
         flour: 0,
+        bread: 0,
         wood: 0,
         ore: 0,
         tools: 0,

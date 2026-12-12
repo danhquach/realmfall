@@ -23,6 +23,7 @@ import {
   YEAR_SECONDS,
 } from './model.ts';
 import {
+  BAKERY_COVERS,
   MILL_COVERS,
   PLACES,
   places,
@@ -51,11 +52,22 @@ interface PetitionRule {
  */
 export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
   mill: {
-    // Each Mill makes flour for 18 people; people outgrow them as the realm grows (§8).
+    // Each Mill makes flour for 30 people; people outgrow them as the realm grows (§8).
     shortage: (realm) =>
       population(realm) >= MILL_PETITION.people &&
       population(realm) - MILL_COVERS * realm.buildings.mill >= MILL_PETITION.uncovered,
-    gives: () => `Millers make flour for ${MILL_COVERS} people (${PLACES.mill} miller places)`,
+    gives: () =>
+      `Millers grind flour for ${MILL_COVERS} people's bread (${PLACES.mill} miller places)`,
+  },
+  bakery: {
+    // Flour piles up unbaked while no bread is in store and the Bakeries don't cover everyone: someone must bake it (§8).
+    shortage: (realm) =>
+      realm.stores.flour >= BAKERY_PETITION.flour &&
+      realm.stores.bread < BAKERY_PETITION.breadUnder &&
+      population(realm) >= BAKERY_PETITION.people &&
+      population(realm) - BAKERY_COVERS * realm.buildings.bakery >= BAKERY_PETITION.uncovered,
+    gives: () =>
+      `Bakers turn flour into bread, worth 5 food, for ${BAKERY_COVERS} people (${PLACES.bakery} baker place)`,
   },
   mine: {
     // The people want ore once they are many or the wood piles up unused; no mine place may sit empty (§8).
@@ -92,6 +104,9 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
 
 /** The Mill petition's thresholds (§8): population at least `people`, and `uncovered` people not covered by the Mills. */
 const MILL_PETITION = { people: 20, uncovered: 10 } as const;
+
+/** The Bakery petition's thresholds (§8): flour in store at least `flour`, bread under `breadUnder` and at least `uncovered` people not covered by the Bakeries. */
+const BAKERY_PETITION = { flour: 30, breadUnder: 1, people: 40, uncovered: 10 } as const;
 
 /** The Mine petition's thresholds (§8): population at least `people` (or wood at its cap for a year), and ore under `oreUnder`. */
 const MINE_PETITION = { people: 30, oreUnder: 20 } as const;
