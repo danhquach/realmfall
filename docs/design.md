@@ -489,7 +489,7 @@ Two open petitions **conflict** when they belong to different factions and lean 
 - Backers are people: when some leave, the count is trimmed to the people left
   at the next check.
 - Each card shows its faction and "N of M people ask for this", what it costs, what it gives,
-  which other petition a grant would refuse, and an urgency bar of the backer share.
+  which other petition a grant would refuse, and its urgency (the backer share).
 
 ### The lord's answer
 
@@ -784,7 +784,7 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
   one.
 - **Phone (under 700 px):** a tab bar under the stores bar (**Build**,
   **Realm**, **Chronicle**; Build first) picks the area shown with the full
-  height. The Petitions tile (with the event cards in it, their full text shown) is in the Build tab; the tab shows how many petitions and event cards wait ("Build 3"), from any
+  height. The Petitions tile (with the event cards in it, every entry one line, its full text one press away) is in the Build tab; the tab shows how many petitions and event cards wait ("Build 3"), from any
   tab.
 - **Density:** tight spacing; Goals fold to the "Next:" line and start
   folded, so the next goal is always in view. Buttons are at least 44 px on
@@ -818,17 +818,12 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    **Layout.** The boxes wrap in rows after the name and year: wide windows (1140 px and up) take two rows for line 1 and one more for line 2 (a new realm, with line 2 gone, is two rows and 135 px; with line 2 shown, three rows and 195 px: 22% of 900 px tall); a window from 700 to 1139 px has smaller boxes and the same split (1000 px: 100 px for a new realm, 147 px with line 2 shown, 21% of 700 px tall; 800 px: 147 px, 194 px with one weapon, and 241 px with every good and the Soldiers box shown, 40% of 600 px). A new realm's bar is never taller than it was before the two lines; with line 2 shown it is at most one box row taller (47 px, or 61 px from 1140 px up), measured in the page every 20 px from 700 to 1440 px. On a phone (under 700 px) the boxes are smaller (10 px text) and the bar is a grid of three columns and exactly three rows (113 px in all: 20% of a 568 px screen, under 25% on any screen 460 px tall or more). It has no scroller of its own. Row 1 holds the name and year, the people box and **New game**; the mood box takes two columns of row 2, its number beside its name and its band and reasons on two lines (cut only past about 50 characters, the full text still a tooltip); the other boxes follow, three to a row. Goods not shown yet take no room on a phone (`display: none`; on a wide screen they stay as invisible slots). The boxes keep their line's order and never move, marked or not (a steady screen). The two lines share the grid; line 2's first shown box is pinned to column 1, so line 2 starts a new grid row after line 1. Line 2 is cut off like the rest, so on a closed phone bar its boxes are counted by the "+N more" button, with their marks, and show in the open bar. A shown good (or the Soldiers box) that doesn't fit is counted by a **"+N more" button** under the year (a real button: keyboard reachable, `aria-expanded`, its label "Show N more goods"). When a hidden good is marked the button names the worst mark with the box's own cue word ("+8 · 1 Out", worst first: Out, Low, Full), and its label names them all ("Show 8 more goods: 1 out, 2 full"), so a mark is never out of sight. Its text and `aria-expanded` change on the press itself. Pressing it opens the bar to its full height, every shown box in view in the same order, and the button reads "Show less"; pressing it again closes the bar. It is hidden while nothing is cut off and the bar is closed. Its tap area reaches over the name and year above it and the mood box below it: 44 px tall on a touch screen, 28 px with a mouse, and its focus ring is not clipped. The closed bar stays at three rows (113 px, 20% of a 568 px screen); an open one can take half the screen (every good and the Soldiers box shown: 323 px), and pushes the tile below it down rather than covering it. With only the core goods shown, four of the six boxes fit in the bar on a 568 px-tall phone; the full list is in the same order at any width.
 2. **Notices:** the New game question and the fallen realm (§4). They float
    over the screen just under the stores bar, so they never push it down.
-3. **Petitions and events:** what needs the lord's answer, one list in one tile. A card per open petition comes first, grouped by
-   its building's category (§5; the card's title names it, "Tavern · Civil"), in the order Civil,
-   Industrial, and within a group in the order they opened (see *A steady screen*), with Grant and Refuse.
-   After them come the **event cards** (§12), at most 2, in the order they opened, each with the same card look: its title and the
-   years it has left, its text, and its two options, each one button that says what it costs and does
-   ("Take them in: -30 grain, +3 people"); the default's ends "(default)". A disaster's option says what it would do to the realm
-   as it stands now ("Let it burn: -3 Houses (default)"), and the words change as the realm does. An option the stores can't pay for, or that has
-   no room for its people, is greyed and says why on its button ("Take them in: needs 30 grain", like Train, §21).
-   Pressing an option answers the card at once. Petitions and cards open only while the player is playing (§11), so the tile is
-   often empty: "Nothing open." The tile keeps its fixed height and its entries scroll inside it when more are open than fit.
-   On a phone the card's text wraps, so all of it is readable.
+3. **Petitions and events:** what needs the lord's answer, one list in one tile. Every entry is **one line high** when collapsed, at every width (320 px included). Entries are grouped: first one per open petition, grouped by
+   its building's category (§5), in the order Civil, Industrial, and within a group in the order they opened (see *A steady screen*); then the **event cards** (§12), at most 2, in the order they opened.
+   - **A petition's line** is the building, its category and its backers: "Tavern · Civil · 11 of 134". **An event's line** is its title and the years it has left: "Refugees · 3 years left". A line too long for its row is cut short with its whole text as a tooltip.
+   - **Icon buttons** at the end of the line act without expanding: a petition has ✓ Grant and ✕ Refuse; an event has one icon button per option, marked 1 and 2. A touch screen has no tooltip, so the expanded entry writes each option out with its number ("1. Take them in: -30 grain, +3 people"), the same number as its icon, and a screen reader hears the full text of each icon. An icon is never the only cue: each keeps its full text as a tooltip and as its `aria-label`, an event's led by the event's title ("Grant Tavern", "Travellers at the gate: Take them in: -30 grain, +3 people"; the default's ends "(default)"). A disaster's option says what it would do to the realm as it stands now ("Let it burn: -3 Houses (default)"). An option or grant that can't be done is greyed, and its tooltip and label say why ("Grant Tavern: can't grant, needs 30 wood"; "Travellers at the gate: Take them in: -30 grain, +3 people, but needs 30 grain"). Pressing an icon answers the entry at once.
+   - **Click to expand.** The line is a button (`aria-expanded`; mouse, touch, Enter and Space work). Expanded, the entry shows the details under its line: for a petition its faction, backers and urgency, its cost, what it gives, what a grant would refuse and "Can be granted now." or the reason it can't; for an event its text and each option written out. Pressing the line again collapses it. Which entries are expanded is kept by petition or event while it stays open, across ticks, is UI-only and is not saved; an entry that closes is forgotten.
+   Petitions and cards open only while the player is playing (§11), so the tile is often empty: "Nothing open." The tile keeps its fixed height and its entries scroll inside it when more are open than fit.
 4. **Buildings:** one tab per category, in the order of §5 (Civil, Industrial, Agriculture, Military), each
    showing only its own buildings, with no heading rows. A tab is a button in a `tablist` (`role="tab"`,
    `aria-selected`, a `tabpanel` per tab) and its label is the category and how many of its buildings stand
@@ -872,26 +867,23 @@ player's pointer or focus.
 - The stores bar keeps one height: every box is a fixed width with its lines padded to a set length,
   so a changing number never shifts a neighbour, and the mood box's last line is cut short with its
   full text as a tooltip (and read in full by screen readers).
-- Petition cards sit in a fixed-height area and scroll inside it. Each card
-  has the same lines whatever the petition: one line with its faction, "N of M" backers and what a grant would refuse ("Farmers · 11 of 134 · refuses Mine"; whole on two lines on a phone or a narrow window, one line with the full text as a tooltip on the wide dashboard), the cost, what it gives,
-  and "Can be granted now." or the
-  reason it can't. A card keeps its petition until it closes, and a new
-  petition takes the first free card, so Grant and Refuse never swap
-  petitions under the pointer. While the pointer or focus is in the list, a
-  closed card in front of an open one keeps its place, empty, and no card
-  leaves the screen; a petition that would show a new card in front of a card
+- Petition and event entries sit in a fixed-height area and scroll inside it. A collapsed entry is one line high whatever the petition or event. An entry keeps its petition until it closes, and a new
+  petition takes the first free entry, so Grant and Refuse never swap
+  petitions under the pointer. Expanding an entry grows only that entry downward: the entries above it and its own line stay where they are, and seating (below) is unchanged by expanding. While the pointer or focus is in the list, a
+  closed entry in front of an open one keeps its place, empty, and no entry
+  leaves the screen; a petition that would show a new entry in front of an entry
   already on show (a new Civil petition over Industrial ones, or a further
-  Civil card) waits and is seated once they leave, or after 2 s at most (the
+  Civil entry) waits and is seated once they leave, or after 2 s at most (the
   wait is capped so a touch screen, which keeps hover after a tap, never hides a
   petition: there only focus in the list counts, not hover). Once they leave, the gaps
   close up. The event cards are one more group in that list, after the petitions, and follow the same rule: a new
-  card takes the first free card of its group at once, and a new petition never seats in front of a card on show while
+  card takes the first free entry of its group at once, and a new petition never seats in front of an entry on show while
   the pointer is in the list. The seating rule is `slotPetitions()` in `src/core/petitionSlots.ts`.
 - Lines cut short on screen keep their full text as a tooltip.
 - The build queue keeps a slot for each of its 5 sites; a free slot says so.
 - The Petitions and events tile keeps a fixed-height tile whether or not any are open, so
   Buildings never moves when one opens.
-  On the dashboard the tile keeps its height; a card is a line taller than the tile's row only when it scrolls inside it. Checked in the page at 1440×900, 1000×700, 390×844 and 320×568 with six petitions (a conflicting pair among them) and an event card open: Buildings, Army and Chronicle are the same height as before, the page never scrolls on the dashboard, nothing runs sideways, and a line too long for its card is cut with its whole text as a tooltip.
+  On the dashboard the tile keeps its height and expanded entries scroll inside it. Collapsed entries are compact (a line and 2 px of gap), so a tile shows five of them at once at every width. Measured in the page at 1440×900, 1000×700, 390×844 and 320×568 with a realm that had 4 petitions and 2 event cards open: a collapsed entry is 32 px high with a mouse and 46 px on a touch screen (the line itself 30 and 44 px); five entries fit whole in the tile (199 px on the dashboard, 257 px on a phone), where the old cards showed one row of cards or one card; the Petitions, Buildings, Army and Chronicle tiles are exactly the same height as on the build before one-line entries, the page never scrolls on the dashboard, and nothing runs sideways.
 - A building's row never changes size: on the dashboard its button is a
   fixed width, wide enough for the longest order; in narrower columns it
   fills the row under the name, two lines high.
