@@ -2,7 +2,7 @@
 import { ARMS, type Arms, type Job, JOBS, type Realm, type Resource, RESOURCES } from './model.ts';
 import { workSpeed } from './mood.ts';
 import { addStore, storeCaps } from './stores.ts';
-import { crewFor, equip, strength, TOOLS } from './tools.ts';
+import { crewFor, equip, equippedFor, strength, TOOLS } from './tools.ts';
 import { leavingUnit, MAKES, RECIPES, UNIT_INFO } from './units.ts';
 
 /** Per-second values from docs/design.md §3. Starting points for balancing. */
@@ -157,7 +157,7 @@ export function toolsLine(realm: Realm): string {
 
 /** What `job`'s workers do in worker-equivalents: each one, plus 50% for each with a tool (§5 Tools). */
 function power(realm: Realm, job: Job): number {
-  return strength(realm.jobs[job], toolsHeld(realm)[job]);
+  return strength(realm.jobs[job], equippedFor(realm.stores.tools, realm.jobs, job));
 }
 
 /** Grain one farmer without a tool grows per second: 1.5 × the mood work speed (§4, §7). */

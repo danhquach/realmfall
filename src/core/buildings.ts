@@ -15,8 +15,8 @@ import {
 } from './model.ts';
 import { isFallen } from './fallen.ts';
 import { workSpeed } from './mood.ts';
-import { JOB_WORDS, PEOPLE, places, population, shortfall, toolsHeld } from './people.ts';
-import { strength } from './tools.ts';
+import { JOB_WORDS, PEOPLE, places, population, shortfall } from './people.ts';
+import { equippedFor, strength } from './tools.ts';
 import { WALL, wallPercent } from './wall.ts';
 import { acceptPetition, refuseCost } from './refusal.ts';
 import {
@@ -523,7 +523,7 @@ export function cancelOrder(realm: Realm, index: number): Realm {
  */
 export function buildRate(realm: Realm): number {
   const builders = Math.min(realm.jobs.builder, places(realm, 'builder'));
-  const work = strength(builders, toolsHeld(realm).builder);
+  const work = strength(builders, equippedFor(realm.stores.tools, realm.jobs, 'builder'));
   return work * (1 - shortfall(realm)) * workSpeed(realm);
 }
 

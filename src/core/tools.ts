@@ -47,6 +47,16 @@ export function equip(tools: number, jobs: Record<Job, number>): Record<Job, num
   return out;
 }
 
+/** How many workers of `job` hold a tool: what equip() gives it, without building the whole record (the hot path of every step). */
+export function equippedFor(tools: number, jobs: Record<Job, number>, job: Job): number {
+  let left = Math.max(0, Math.floor(tools));
+  for (const j of EQUIP_ORDER) {
+    if (j === job) return Math.min(left, jobs[j]);
+    left -= Math.min(left, jobs[j]);
+  }
+  return 0;
+}
+
 /** Work done by `workers` of whom `equipped` hold a tool, in worker-equivalents: each tool adds 50%. */
 export function strength(workers: number, equipped: number): number {
   return workers + TOOLS.boost * Math.min(workers, equipped);
