@@ -97,6 +97,49 @@ body {
 .box[data-shown='false'] {
   visibility: hidden;
 }
+/* The player orders the boxes (§14): a drag or long press picks one up, Alt+arrows move the focused one.
+   The picked-up box is outlined (an outline never changes its size); the page and bar never move sideways. */
+.box {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  /* A swipe that starts on a box still scrolls the page; once a long press has picked the box up, its
+     touchmove handler stops the scroll. A finger that drifts before the press is a scroll, not a drag. */
+  touch-action: pan-y;
+}
+/* A box that can't move (People and Mood on a phone) is not a grab target. */
+.box[data-pinned='true'] {
+  cursor: default;
+}
+.box.dragging {
+  cursor: grabbing;
+  outline: 2px dashed var(--ink);
+  outline-offset: -2px;
+}
+.box:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+/* Reset order (§14) sits under New game and never widens it, so the boxes keep their room. */
+.status-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.reset-order {
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-inline: 4px;
+  font-size: 0.8em;
+}
+.reset-order[hidden] {
+  display: none;
+}
 /* Two lines (§14): line 2, the military, always starts a row of its own at every width, and is gone while
    it has nothing to show. A military box that is not shown takes no room, so one appearing only moves its
    neighbours on line 2; line 1 keeps its invisible slots and never moves. */
@@ -296,11 +339,22 @@ body {
     overflow: visible;
     padding-bottom: 4px;
   }
+  /* The buttons are grid items themselves: New game keeps its cell; Reset order (shown only after the player
+     moved a box) takes the next free cell, after the boxes, so it is in view in the open bar. */
   .status-tools {
+    display: contents;
+  }
+  .new-game-button {
     grid-column: 3;
     grid-row: 1;
     margin: 0;
     align-self: center;
+    justify-self: start;
+  }
+  .reset-order {
+    width: auto;
+    min-width: 0;
+    grid-column: 1 / -1;
   }
   .box {
     width: calc(var(--box-w) - var(--box-x));

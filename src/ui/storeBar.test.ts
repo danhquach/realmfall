@@ -21,6 +21,29 @@ describe('the stores bar boxes (§14)', () => {
     });
   });
 
+  describe('the player orders the boxes (§14)', () => {
+    it('keeps a swipe on a box scrolling (the drag handler blocks it only once a box is picked up)', () => {
+      const box = /\n\.box \{[^}]*\}/.exec(css)?.[0] ?? '';
+      expect(box).toMatch(/touch-action: pan-y;/);
+      expect(css).not.toMatch(/touch-action: none/);
+      expect(css.match(/\n\.box \{/g)?.length).toBe(2); // the base rule and this one, never a third
+    });
+    it('shows the grab cursor only where a box can be dragged', () => {
+      expect(css).toMatch(/\.box\[data-pinned='true'\] \{\s*cursor: default;/);
+    });
+    it('marks the picked-up box with an outline, which never changes its size', () => {
+      const dragging = /\.box\.dragging \{[^}]*\}/.exec(css)?.[0] ?? '';
+      expect(dragging).toMatch(/outline: 2px dashed/);
+      expect(dragging).not.toMatch(/transform|position|width|height|margin/);
+    });
+    it('keeps Reset order out of the width of the New game column and in its own phone cell', () => {
+      expect(css).toMatch(/\.reset-order \{\s*width: 0;\s*min-width: 100%;/);
+      const phone = css.slice(css.indexOf('@media (max-width: 699px)'));
+      expect(phone).toMatch(/\.status-tools \{\s*display: contents;/);
+      expect(phone).toMatch(/\.new-game-button \{\s*grid-column: 3;\s*grid-row: 1;/);
+    });
+  });
+
   describe('the mood box shows its whole line (§14)', () => {
     it('is three boxes wide with a note that wraps, is never cut and has two lines of room', () => {
       expect(css).toMatch(/\.box\.mood \{\s*width: calc\(3 \* var\(--box-w\)/);
