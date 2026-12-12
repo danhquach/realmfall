@@ -226,7 +226,7 @@ the Wall): each level costs more and does more.
 | Stable | Military | 70 wood | 50 | A Barracks | — | Lets the Barracks train cavalry, from a horse and a sword (§21) |
 | Wall level n | Military | 50 × 2ⁿ⁻¹ wood, 30 × 2ⁿ⁻¹ stone | 50 × 2ⁿ⁻¹ | Level n − 1; a Barracks; a Quarry; at most level 5 | — | +20% defence per level against invasions (§22) |
 
-Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a heading per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18). The Bakery adds a bread store, a baker job and a `bakery` building to the save (SAVE_VERSION 19). The Well adds a `well` building, and the disasters add card ids and a `timed` list (§12), at SAVE_VERSION 21; the factions add a `factions` record and each petition's `waited` count (§8), at SAVE_VERSION 22. The Chapel adds a `chapel` building and the faithful faction to the `factions` record, at SAVE_VERSION 23. The Market adds a `market` building, at SAVE_VERSION 24. The Quarry adds a stone store, a quarryman job and a `quarry` building, at SAVE_VERSION 25. The Hop farm adds a hops store, a hopper job and a `hopFarm` building, at SAVE_VERSION 26. The Brewery adds an ale store, a brewer job, a `brewery` building and the ale count of the Tavern supply, at SAVE_VERSION 27. The Apple orchard adds an apples store, an orchardist job and an `orchard` building, and the food noted for the last second (`foodBefore`) counts apples too, at SAVE_VERSION 28. The Horse pasture adds a horses store, a herder job and a `horsePasture` building, at SAVE_VERSION 29. The Stable adds a `stable` building, at SAVE_VERSION 30. A save of an older version starts a new game.
+Every building has **exactly one category**: Civil, Industrial, Agriculture or Military. Every list of buildings groups them by category in that order, and within a category in the order of the table above: the Buildings tile under a tab per category (§14), and the Petitions tile with the category in each card's title (§8, §14). The Wheat farm was the Farm; it is saved as `wheatFarm` (SAVE_VERSION 18). The Bakery adds a bread store, a baker job and a `bakery` building to the save (SAVE_VERSION 19). The Well adds a `well` building, and the disasters add card ids and a `timed` list (§12), at SAVE_VERSION 21; the factions add a `factions` record and each petition's `waited` count (§8), at SAVE_VERSION 22. The Chapel adds a `chapel` building and the faithful faction to the `factions` record, at SAVE_VERSION 23. The Market adds a `market` building, at SAVE_VERSION 24. The Quarry adds a stone store, a quarryman job and a `quarry` building, at SAVE_VERSION 25. The Hop farm adds a hops store, a hopper job and a `hopFarm` building, at SAVE_VERSION 26. The Brewery adds an ale store, a brewer job, a `brewery` building and the ale count of the Tavern supply, at SAVE_VERSION 27. The Apple orchard adds an apples store, an orchardist job and an `orchard` building, and the food noted for the last second (`foodBefore`) counts apples too, at SAVE_VERSION 28. The Horse pasture adds a horses store, a herder job and a `horsePasture` building, at SAVE_VERSION 29. The Stable adds a `stable` building, at SAVE_VERSION 30. A save of an older version starts a new game.
 
 ### Roster
 
@@ -824,8 +824,15 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    Pressing an option answers the card at once. Petitions and cards open only while the player is playing (§11), so the tile is
    often empty: "Nothing open." The tile keeps its fixed height and its entries scroll inside it when more are open than fit.
    On a phone the card's text wraps, so all of it is readable.
-4. **Buildings:** one row per building, grouped by category under a heading (Civil, Industrial,
-   Agriculture, Military, §5) and in the order of the building list within each group,
+4. **Buildings:** one tab per category, in the order of §5 (Civil, Industrial, Agriculture, Military), each
+   showing only its own buildings, with no heading rows. A tab is a button in a `tablist` (`role="tab"`,
+   `aria-selected`, a `tabpanel` per tab) and its label is the category and how many of its buildings stand
+   ("Civil 12"; the Storehouse and the Wall count as one each). The first tab shows at the start and the chosen
+   tab stays while the realm ticks; the choice is not saved. The keyboard follows the WAI-ARIA tabs pattern: Tab
+   reaches the tab list (only the chosen tab is a tab stop), the arrow keys move between tabs and wrap, Home and End
+   jump to the first and last, and focus selects. The tabs wrap inside the tile on a narrow screen and stay in
+   view while a long list scrolls. A new building shows in its category's tab with no other change. In a tab, one row
+   per building, in the order of the building list (§5),
    always in the same place: its sprite (§15), name and how many stand
    (the Storehouse and the Wall: their level), what it gives or employs ("Room for 15
    people", "6 of 6 farmers"), and its command (§9): how many to build
