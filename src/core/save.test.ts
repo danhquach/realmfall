@@ -22,7 +22,7 @@ import {
   tick,
   type Realm,
 } from './realm.ts';
-import { CARD, PETITION, YEAR_SECONDS, openCard } from './realm.ts';
+import { CARD, DEMAND, PETITION, YEAR_SECONDS, openCard } from './realm.ts';
 import { SAVE_LIMITS, SAVE_VERSION, parse, parseSave, serialize } from './save.ts';
 
 /**
@@ -183,7 +183,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(21);
+    expect(SAVE_VERSION).toBe(22);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -825,8 +825,8 @@ describe('miners, smiths, the Mine and the Blacksmith in a save (§4, §5, §8)'
   it('loads a Mine, a Blacksmith and their petitions, and the tools in store', () => {
     const base = parse(withWorks(1, 3, 1, 1))!;
     const petitions = [
-      { building: 'mine' as const, backers: 2, timer: 1 },
-      { building: 'blacksmith' as const, backers: 1, timer: 3 },
+      { building: 'mine' as const, backers: 2, timer: 1, waited: 0 },
+      { building: 'blacksmith' as const, backers: 1, timer: 3, waited: 0 },
     ];
     const loaded: Realm = { ...base, petitions, stores: { ...base.stores, tools: 7.5 } };
     expect(parse(serialize(loaded))).toEqual(loaded);
@@ -879,7 +879,7 @@ describe('millers and Mills in a save (§4, §5)', () => {
     expect(parse(serialize(queued))).toEqual(queued);
     const petitioned = {
       ...realm,
-      petitions: [{ building: 'mill' as const, backers: 3, timer: 1 }],
+      petitions: [{ building: 'mill' as const, backers: 3, timer: 1, waited: 0 }],
     };
     expect(parse(serialize(petitioned))).toEqual(petitioned);
   });
@@ -1437,7 +1437,7 @@ describe('petitions in a save (§8)', () => {
   /** A played realm with one open petition, a granted petition's site in the queue, a cool-off and a store at its cap. */
   function petitioned(): Realm {
     const base = played();
-    const asked = { building: 'storehouse' as const, backers: 3, timer: 2 };
+    const asked = { building: 'storehouse' as const, backers: 3, timer: 2, waited: 0 };
     const open: Realm = {
       ...base,
       // Storehouse level 2 needs a Mine (§5).
@@ -1462,7 +1462,7 @@ describe('petitions in a save (§8)', () => {
     return JSON.stringify(save);
   };
   const people = population(petitioned());
-  const open = { building: 'storehouse', backers: 3, timer: 2 };
+  const open = { building: 'storehouse', backers: 3, timer: 2, waited: 0 };
   const site = () => saved(petitioned()).realm.queue as Record<string, unknown>[];
 
   it("restores petitions, the cool-offs, the at-cap counts and a granted petition's site exactly", () => {
@@ -1495,6 +1495,7 @@ describe('petitions in a save (§8)', () => {
     [['petitions', 0, 'building']],
     [['petitions', 0, 'backers']],
     [['petitions', 0, 'timer']],
+    [['petitions', 0, 'waited']],
   ])('rejects a save without %j', (path) => {
     const save = saved(petitioned());
     let at: Record<string | number, unknown> = save.realm;
@@ -1532,6 +1533,12 @@ describe('petitions in a save (§8)', () => {
     ['a timer of a whole backer step', [{ ...open, timer: PETITION.backerEvery }]],
     ['a fractional timer', [{ ...open, timer: 1.5 }]],
     ['a string timer', [{ ...open, timer: '1' }]],
+    ['a negative wait', [{ ...open, waited: -1 }]],
+    ['a fractional wait', [{ ...open, waited: 0.5 }]],
+    ['a string wait', [{ ...open, waited: '1' }]],
+    ['NaN for a wait (saved as null)', [{ ...open, waited: null }]],
+    ['a wait that has reached a strike', [{ ...open, waited: DEMAND.strikeAfter }]],
+    ['an absurd wait', [{ ...open, waited: 1e301 }]],
     ['a flood of petitions', Array.from({ length: 10_000 }, () => open)],
   ])('rejects petitions that are %s', (_, petitions) => {
     expect(parse(withFields({ petitions }))).toBeNull();
@@ -1549,7 +1556,7 @@ describe('petitions in a save (§8)', () => {
 
   it('does not copy __proto__ or unknown keys from a petition', () => {
     const entry = JSON.parse(
-      '{"__proto__":{"polluted":true},"extra":1,"building":"storehouse","backers":3,"timer":2}',
+      '{"__proto__":{"polluted":true},"extra":1,"building":"storehouse","backers":3,"timer":2,"waited":0}',
     );
     const loaded = parse(withFields({ petitions: [entry] }))!;
     expect(loaded.petitions).toEqual([open]);
@@ -1737,7 +1744,7 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
 
   it('loads a Tavern petition and a Tavern site, and the Tavern cool-off', () => {
     const base = parse(withTaverns(1, 1))!;
-    const petitions = [{ building: 'tavern' as const, backers: 4, timer: 2 }];
+    const petitions = [{ building: 'tavern' as const, backers: 4, timer: 2, waited: 0 }];
     const loaded: Realm = {
       ...base,
       petitions,
@@ -1891,7 +1898,7 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
 
   it('rejects a petition for a building that does not exist', () => {
     const save = saved();
-    save.realm.petitions = [{ building: 'tavern ', backers: 1, timer: 0 }];
+    save.realm.petitions = [{ building: 'tavern ', backers: 1, timer: 0, waited: 0 }];
     expect(parse(JSON.stringify(save))).toBeNull();
   });
 
@@ -1929,10 +1936,10 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 21: a save from before disasters starts a new game', () => {
-    expect(SAVE_VERSION).toBe(21);
+  it('is version 22: a save from before the factions starts a new game', () => {
+    expect(SAVE_VERSION).toBe(22);
     const old = saved(garrisoned());
-    old.version = 16;
+    old.version = 20;
     expect(parse(JSON.stringify(old))).toBeNull();
   });
 
@@ -2543,5 +2550,112 @@ describe('event cards in a save (§12)', () => {
     delete old.realm.cards;
     old.version = SAVE_VERSION - 1;
     expect(parse(JSON.stringify(old))).toBeNull();
+  });
+});
+
+describe('factions in a save (design §8)', () => {
+  /** A realm with a demanding faction, a striking one and a petition that has waited. */
+  const worked = (): Realm => {
+    const r = createRealm(3);
+    return {
+      ...r,
+      factions: {
+        farmers: { demand: 2, calm: 17, strike: 0 },
+        craftsmen: { demand: 3, calm: 4, strike: 9 },
+      },
+    };
+  };
+  const withFactions = (factions: unknown) => {
+    const save = saved(worked());
+    save.realm.factions = factions;
+    return JSON.stringify(save);
+  };
+  const ok = { demand: 1, calm: 5, strike: 0 };
+
+  it('restores every faction exactly and plays on the same', () => {
+    const realm = worked();
+    const back = parse(serialize(realm))!;
+    expect(back.factions).toEqual(realm.factions);
+    expect(advance(back, 30)).toEqual(advance(realm, 30));
+  });
+
+  it.each([[['factions']], [['factions', 'farmers']], [['factions', 'craftsmen', 'strike']]])(
+    'rejects a save without %j',
+    (path) => {
+      const save = saved(worked());
+      let at: Record<string, unknown> = save.realm;
+      for (const k of path.slice(0, -1)) at = at[k] as Record<string, unknown>;
+      delete at[path.at(-1)!];
+      expect(parse(JSON.stringify(save))).toBeNull();
+    },
+  );
+
+  it.each([
+    ['a string', 'farmers'],
+    ['null', null],
+    ['an array', []],
+    ['an unknown faction', { farmers: ok, craftsmen: ok, faithful: ok }],
+    ['__proto__ as a faction', JSON.parse('{"farmers":{},"craftsmen":{},"__proto__":{"x":1}}')],
+    ['a faction that is a string', { farmers: 'a', craftsmen: ok }],
+    ['a faction that is null', { farmers: null, craftsmen: ok }],
+    ['a faction that is an array', { farmers: [], craftsmen: ok }],
+  ])('rejects factions that are %s', (_, factions) => {
+    expect(parse(withFactions(factions))).toBeNull();
+  });
+
+  it.each([
+    ['demand', 'a negative demand', -1],
+    ['demand', 'a demand past the top level', DEMAND.max + 1],
+    ['demand', 'a fractional demand', 1.5],
+    ['demand', 'a string demand', '2'],
+    ['demand', 'NaN for a demand (saved as null)', null],
+    ['demand', 'an absurd demand', 1e301],
+    ['calm', 'a negative calm count', -1],
+    ['calm', 'a calm count that has reached a level', DEMAND.calm],
+    ['calm', 'a fractional calm count', 0.5],
+    ['calm', 'NaN for a calm count (saved as null)', null],
+    ['calm', 'a string calm count', '5'],
+    ['calm', 'an absurd calm count', 1e301],
+    ['strike', 'a negative strike', -1],
+    ['strike', 'a strike longer than a strike lasts', DEMAND.strike + 1],
+    ['strike', 'a fractional strike', 0.5],
+    ['strike', 'a string strike', '5'],
+    ['strike', 'NaN for a strike (saved as null)', null],
+    ['strike', 'an absurd strike', 1e301],
+  ])('rejects a faction with %s', (key, _, value) => {
+    expect(parse(withFactions({ farmers: { ...ok, [key]: value }, craftsmen: ok }))).toBeNull();
+  });
+
+  it('rejects calm seconds counted for a faction that asks for nothing', () => {
+    expect(parse(withFactions({ farmers: { ...ok, demand: 0 }, craftsmen: ok }))).toBeNull();
+  });
+
+  it('accepts the extremes: no demand, the top demand, the longest strike and a nearly full calm count', () => {
+    const loaded = parse(
+      withFactions({
+        farmers: { demand: 0, calm: 0, strike: DEMAND.strike },
+        craftsmen: { demand: DEMAND.max, calm: DEMAND.calm - 1, strike: 0 },
+      }),
+    )!;
+    expect(loaded.factions.farmers.strike).toBe(DEMAND.strike);
+    expect(loaded.factions.craftsmen.calm).toBe(DEMAND.calm - 1);
+  });
+
+  it('does not copy __proto__ or unknown keys from a faction', () => {
+    const entry = JSON.parse(
+      '{"__proto__":{"polluted":true},"extra":1,"demand":1,"calm":5,"strike":0}',
+    );
+    const loaded = parse(withFactions({ farmers: entry, craftsmen: ok }))!;
+    expect(loaded.factions.farmers).toEqual(ok);
+    expect(Object.getPrototypeOf(loaded.factions.farmers)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('keeps the save the same size whatever a hostile save puts in a faction', () => {
+    const entry = { ...ok, note: 'x'.repeat(100_000) };
+    const loaded = parse(withFactions({ farmers: entry, craftsmen: ok }))!;
+    // Unknown text is dropped, never kept: the 100,000 characters add nothing to the realm.
+    expect(loaded.factions.farmers).toEqual(ok);
+    expect(JSON.stringify(loaded.factions).length).toBeLessThan(200);
   });
 });

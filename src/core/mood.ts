@@ -1,4 +1,5 @@
 /** Mood bands and what each does to growth and work (docs/design.md §7). */
+import { strikeFactor } from './factions.ts';
 import { type Realm } from './model.ts';
 
 /** Mood's range, start and movement (§3, §7). */
@@ -40,9 +41,9 @@ export function bandLine(was: MoodBand, now: MoodBand): string {
   return `Mood ${verb} to ${BAND_INFO[now].name}.`;
 }
 
-/** The work speed of `realm`'s band (§7): it multiplies every job's output and builder work, farming included. */
+/** The work speed of `realm`'s band (§7), slowed by any strike (§8): it multiplies every job's output and builder work, farming included. */
 export function workSpeed(realm: Realm): number {
-  return BAND_INFO[moodBand(realm.mood)].work;
+  return BAND_INFO[moodBand(realm.mood)].work * strikeFactor(realm);
 }
 
 /** The growth factor of `realm`'s band (§7); 0 while Angry, when no one arrives. */

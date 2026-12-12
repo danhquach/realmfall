@@ -47,7 +47,12 @@ const town = (fields: Partial<Realm> = {}): Realm => {
   };
 };
 
-const asked = (backers: number): Petition => ({ building: 'storehouse', backers, timer: 0 });
+const asked = (backers: number): Petition => ({
+  building: 'storehouse',
+  backers,
+  timer: 0,
+  waited: 0,
+});
 
 const lines = (r: Realm, kind: 'petitions' | 'commands' | 'buildings') =>
   r.chronicle.filter((c) => c.kind === kind).map((c) => c.text);
@@ -317,7 +322,7 @@ describe('ordering Storehouse levels by command (§5, §9)', () => {
 
 describe('ordering several of a petitioned building (§9)', () => {
   it('counts as one grant: one lift, one closed petition, one refusal if cancelled', () => {
-    const house: Petition = { building: 'house', backers: 6, timer: 0 };
+    const house: Petition = { building: 'house', backers: 6, timer: 0, waited: 0 };
     const r = order(town({ petitions: [house] }), 'house', 3);
     expect(r.petitions).toEqual([]);
     expect(r.queue).toHaveLength(1);

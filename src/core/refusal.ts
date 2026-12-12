@@ -1,5 +1,6 @@
 /** What a petition's answer does to mood, and when a refused one can return (docs/design.md §8). */
 import { chronicle } from './chronicle.ts';
+import { moveDemand } from './factions.ts';
 import { type Construction, type Petition, type Realm, YEAR_SECONDS } from './model.ts';
 import { bandLine, MOOD, moodBand } from './mood.ts';
 import { population } from './people.ts';
@@ -55,14 +56,19 @@ export function acceptPetition(
   const wanted = PETITION.grantLift * share;
   const { realm: lifted, moved } = shiftMood(realm, wanted);
   const petitions = lifted.petitions.filter((q) => q !== petition);
-  return { realm: { ...lifted, petitions }, share, lift: Math.min(wanted, moved) };
+  // A granted petition makes its faction ask for more (§8).
+  return {
+    realm: moveDemand({ ...lifted, petitions }, petition.building, 1),
+    share,
+    lift: Math.min(wanted, moved),
+  };
 }
 
 /**
  * The price of a refusal (§8) on `building`'s petition that had `share` of the
  * people behind it: first any grant's `lift` is taken back, then mood drops by
- * 20 × share, and the 5-year cool-off starts. The caller writes the Chronicle
- * line that says why.
+ * 20 × share, the faction asks for one level less (§8) and the 5-year cool-off starts. The caller
+ * writes the Chronicle line that says why.
  */
 export function refuseCost(
   realm: Realm,
@@ -70,7 +76,8 @@ export function refuseCost(
   share: number,
   lift: number,
 ): Realm {
-  const { realm: next } = shiftMood(realm, -lift - PETITION.refuseDrop * share);
+  const { realm: shifted } = shiftMood(realm, -lift - PETITION.refuseDrop * share);
+  const next = moveDemand(shifted, building, -1);
   return {
     ...next,
     refusedUntil: { ...next.refusedUntil, [building]: next.time + PETITION.coolOff },

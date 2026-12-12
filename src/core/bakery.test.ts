@@ -390,7 +390,9 @@ describe('a realm with Bakeries feeds more people per farmer (§3, §4)', () => 
       { cards: [...calm] },
       seed,
     );
-    for (let i = 0; i < 240 * 4; i++) r = tick(r, 0.25);
+    // No one answers a petition in this run, so a faction left waiting would strike (§8): keep them at work.
+    const at = createRealm(seed).factions;
+    for (let i = 0; i < 240 * 4; i++) r = { ...tick(r, 0.25), factions: at };
     return r;
   }
   /** People alive per farmer at work. */

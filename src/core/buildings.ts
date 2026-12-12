@@ -18,7 +18,8 @@ import { workSpeed } from './mood.ts';
 import { JOB_WORDS, PEOPLE, places, population, shortfall } from './people.ts';
 import { equippedFor, strength } from './tools.ts';
 import { WALL, wallPercent } from './wall.ts';
-import { acceptPetition, refuseCost } from './refusal.ts';
+import { conflictsWith } from './factions.ts';
+import { acceptPetition, backerShare, refuseCost } from './refusal.ts';
 import {
   addStore,
   canAfford,
@@ -416,6 +417,34 @@ export function addSite(
 }
 
 /**
+ * Refuses every open petition that conflicts with `c`'s (§8): each closes, its backers' mood drops
+ * and its faction asks for less, with a Chronicle line that says why. Used whenever `c`'s petition is
+ * granted, by a grant or by an order.
+ */
+export function refuseConflicting(realm: Realm, c: Construction): Realm {
+  const lost = conflictsWith(
+    realm.petitions.map((q) => q.building),
+    c,
+  );
+  let next = realm;
+  for (const b of lost) {
+    const q = realm.petitions.find((x) => x.building === b)!;
+    next = refuseCost(
+      { ...next, petitions: next.petitions.filter((x) => x.building !== b) },
+      b,
+      backerShare(realm, q.backers),
+      0,
+    );
+    next = chronicle(
+      next,
+      'petitions',
+      `The ${CONSTRUCTION_INFO[b].name} petition is refused: the ${CONSTRUCTION_INFO[c].name} was granted and both need the same stock.`,
+    );
+  }
+  return next;
+}
+
+/**
  * Orders `count` × `c` as one site at the front of the queue, behind a site already started
  * (§6, §9); the order is written to the Chronicle as a command. Its cost is taken when work
  * starts. A level is always one. Nothing changes if canOrder() is false.
@@ -433,7 +462,7 @@ export function order(realm: Realm, c: Construction, count = 1): Realm {
   const say = (label: string) => ({ kind: 'commands' as const, text: `Ordered ${label}.` });
   const petition = realm.petitions.find((p) => p.building === c);
   if (!petition) return addSite(realm, c, n, { by: 'command', ...NO_PETITION }, say, at);
-  const { realm: closed, share, lift } = acceptPetition(realm, petition);
+  const { realm: closed, share, lift } = acceptPetition(refuseConflicting(realm, c), petition);
   const next = addSite(closed, c, n, { by: 'petition', share, lift }, say, at);
   return chronicle(
     next,

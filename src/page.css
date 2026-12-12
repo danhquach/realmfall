@@ -519,6 +519,12 @@ h3 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A petition's faction, backers and the petitions a grant refuses (§8): on a phone or a narrow window the
+   whole text shows on two lines, every card the same; the wide dashboard keeps one line and a tooltip. */
+.card p.asks {
+  white-space: normal;
+  min-height: 3em;
+}
 /* Event cards (§12, §14) are entries of the Petitions list, with the same card look. An option is one
    button saying what it costs and does, two lines high; the text line wraps on a phone, so it is all readable. */
 .card-head {
@@ -1041,6 +1047,10 @@ h3 {
   .petitions {
     height: 12.6em;
     grid-template-columns: repeat(auto-fill, minmax(20em, 1fr));
+  }
+  .card p.asks {
+    white-space: nowrap;
+    min-height: 1.5em;
   }
   /* The queue's five slots in one row, each the same box whatever it holds. */
   .queue-area .queue {

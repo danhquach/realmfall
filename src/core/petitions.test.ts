@@ -77,6 +77,7 @@ const asked = (backers: number, timer = 0): Petition => ({
   building: 'storehouse',
   backers,
   timer,
+  waited: 0,
 });
 
 /** The Chronicle's lines of one kind, oldest first. */
@@ -186,9 +187,9 @@ describe('backers (§8)', () => {
   it('grows by 1 every 4 s while the shortage lasts, up to the population', () => {
     let r = { ...capped(), idle: 6, petitions: [asked(4)] };
     r = seconds(r, 3);
-    expect(r.petitions).toEqual([asked(4, 3)]);
+    expect(r.petitions).toEqual([{ ...asked(4, 3), waited: 3 }]);
     r = seconds(r, 1);
-    expect(r.petitions).toEqual([asked(5, 0)]);
+    expect(r.petitions).toEqual([{ ...asked(5, 0), waited: 4 }]);
     r = seconds(r, 4);
     expect(r.petitions[0]!.backers).toBe(6);
     r = seconds(r, 40);
@@ -198,9 +199,9 @@ describe('backers (§8)', () => {
   it('falls away by 1 every 4 s once the shortage has ended', () => {
     let r = town({ petitions: [asked(3)] });
     r = seconds(r, 4);
-    expect(r.petitions).toEqual([asked(2)]);
+    expect(r.petitions).toEqual([{ ...asked(2), waited: 4 }]);
     r = seconds(r, 4);
-    expect(r.petitions).toEqual([asked(1)]);
+    expect(r.petitions).toEqual([{ ...asked(1), waited: 8 }]);
   });
 
   it('is withdrawn at 0 backers, with no mood change, and written to the Chronicle', () => {
@@ -310,7 +311,7 @@ describe('the petition as shown (§8)', () => {
     // Only the Storehouse can be petitioned for yet: give the House a rule for this test.
     PETITION_RULES.house = { shortage: () => false, gives: () => 'housing' };
     try {
-      const house = { building: 'house' as const, backers: 5, timer: 0 };
+      const house = { building: 'house' as const, backers: 5, timer: 0, waited: 0 };
       const names = (petitions: Petition[]) =>
         petitionView(town({ petitions })).map((v) => v.building);
       expect(names([asked(3), house])).toEqual(['house', 'storehouse']);
