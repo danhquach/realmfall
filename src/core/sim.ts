@@ -38,7 +38,7 @@ import {
  * scripts/sim.mjs prints the table.
  *
  * The player only answers petitions; people pick their own jobs (§4) and build
- * their own Houses, Farms and camps (§6), and no command is given (§9), except by
+ * their own Houses, Wheat farms and camps (§6), and no command is given (§9), except by
  * the `defend` policy, which also raises an army and the Wall (§18, §22).
  */
 

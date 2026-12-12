@@ -51,12 +51,12 @@ export const JOBS = [
 export type Job = (typeof JOBS)[number];
 
 /**
- * Buildings and how many of each stand (docs/design.md §5): House, Farm, Woodcutter's camp, Mill, Mine,
+ * Buildings and how many of each stand (docs/design.md §5): House, Wheat farm, Woodcutter's camp, Mill, Mine,
  * Blacksmith, Tavern, Barracks, Fletcher and Armory.
  */
 export const BUILDINGS = [
   'house',
-  'farm',
+  'wheatFarm',
   'camp',
   'mill',
   'mine',
@@ -68,6 +68,11 @@ export const BUILDINGS = [
 ] as const;
 
 export type Building = (typeof BUILDINGS)[number];
+
+/** The building categories (§5), in the order lists show them. */
+export const CATEGORIES = ['civil', 'industrial', 'agriculture', 'military'] as const;
+
+export type Category = (typeof CATEGORIES)[number];
 
 /** What can be ordered: every building, the next Storehouse level and the next Wall level (§5). */
 export const CONSTRUCTIONS = [...BUILDINGS, 'storehouse', 'wall'] as const;

@@ -33,7 +33,7 @@ describe('the Buildings tile (§14)', () => {
   it('says what each building gives or employs', () => {
     const realm = createRealm(1);
     expect(buildingDetail(realm, 'house')).toBe('Room for 15 people');
-    expect(buildingDetail(realm, 'farm')).toBe('6 of 6 farmers');
+    expect(buildingDetail(realm, 'wheatFarm')).toBe('6 of 6 farmers');
     expect(buildingDetail(realm, 'camp')).toBe('2 of 2 woodcutters');
     expect(buildingDetail(realm, 'mill')).toBe('0 of 0 millers');
     expect(buildingDetail(realm, 'tavern')).toBe('0 of 0 Tavern keepers');

@@ -50,7 +50,7 @@ const NOBODY = {
 };
 
 /**
- * A village of `people` with the given buildings and stores, sorted into places: 8 Farms, a
+ * A village of `people` with the given buildings and stores, sorted into places: 8 Wheat farms, a
  * House for each 5 people and nothing for people to build (no wood, no camp), so no one arrives.
  */
 function village(
@@ -83,7 +83,7 @@ function village(
     },
     buildings: {
       house: Math.floor(people / 5),
-      farm: 8,
+      wheatFarm: 8,
       camp: 0,
       mill: 0,
       mine: 0,
@@ -136,15 +136,15 @@ describe('the Tavern (§5)', () => {
 describe('keepers in the sort and when people leave (§4 Jobs)', () => {
   it('fills keeper places after the woodcutters and before the smiths and miners', () => {
     // 6 people: 3 farmers feed them, 3 are left for a camp, a Tavern, a Blacksmith and a Mine.
-    const r = village(6, { farm: 2, camp: 1, tavern: 1, blacksmith: 1, mine: 1 });
+    const r = village(6, { wheatFarm: 2, camp: 1, tavern: 1, blacksmith: 1, mine: 1 });
     expect(r.jobs).toMatchObject({ farmer: 3, woodcutter: 2, keeper: 1, smith: 0, miner: 0 });
-    const fewer = village(5, { farm: 2, camp: 0, tavern: 1, blacksmith: 1, mine: 1 });
+    const fewer = village(5, { wheatFarm: 2, camp: 0, tavern: 1, blacksmith: 1, mine: 1 });
     expect(fewer.jobs).toMatchObject({ farmer: 3, keeper: 1, smith: 1, miner: 0 });
     expect(peopleLine(fewer)).toBe('3 farmers, 1 smith, 1 Tavern keeper');
   });
 
   it('gives each Tavern one keeper, and the rest idle or back to the farms', () => {
-    const r = village(20, { tavern: 4, farm: 3 });
+    const r = village(20, { tavern: 4, wheatFarm: 3 });
     expect(r.jobs.keeper).toBe(4);
     expect(places(r, 'keeper')).toBe(4);
     expect(peopleLine(r)).toContain('4 Tavern keepers');
@@ -242,7 +242,7 @@ describe('what a Tavern uses (§7)', () => {
   it('serves no one without a keeper or without food', () => {
     const unstaffed = { ...village(10, { tavern: 1 }, { flour: 50 }), jobs: NOBODY, idle: 10 };
     expect(taverns(unstaffed).supplied).toBe(0);
-    const dry = village(10, { tavern: 1, farm: 0 }, { flour: 0, grain: 0 });
+    const dry = village(10, { tavern: 1, wheatFarm: 0 }, { flour: 0, grain: 0 });
     expect(taverns(dry)).toEqual({ flour: 0, grain: 0, supplied: 0 });
     expect(rates(dry).grain).toBeLessThanOrEqual(
       rates({ ...dry, buildings: { ...dry.buildings, tavern: 0 } }).grain + 1e-9,
@@ -271,7 +271,7 @@ describe('what a Tavern uses (§7)', () => {
     ['1.5 grain', { flour: 0, grain: 1.5 }],
   ])('supplies the same near-empty store whatever the step: %s', (_, stores) => {
     // 2 keepers, 2 Taverns, nothing made: a whole second's food or nothing.
-    const r = village(2, { tavern: 2, farm: 0 }, stores);
+    const r = village(2, { tavern: 2, wheatFarm: 0 }, stores);
     expect(r.jobs.keeper).toBe(2);
     const run = (n: number) => {
       let x = r;
@@ -291,7 +291,7 @@ describe('what a Tavern uses (§7)', () => {
   it('keeps a Tavern fed at the start of a second fed to its end', () => {
     // 2 people, 2 Taverns, 2 keepers, no flour, 2.78 grain, nothing grown: the second's grain
     // (2.78 − 1 eaten) feeds both (1.2), and every split of the second agrees.
-    const r = village(2, { tavern: 2, farm: 0 }, { flour: 0, grain: 2.78 });
+    const r = village(2, { tavern: 2, wheatFarm: 0 }, { flour: 0, grain: 2.78 });
     expect(r.tavernSupply).toEqual({ flour: 0, grain: 2 });
     const run = (n: number) => {
       let x = r;
@@ -320,7 +320,7 @@ describe('what a Tavern uses (§7)', () => {
     for (let i = 0; i < 80; i++) {
       const r = village(
         2 + next(13),
-        { tavern: next(4), mill: next(2), farm: next(3), house: 10 },
+        { tavern: next(4), mill: next(2), wheatFarm: next(3), house: 10 },
         { flour: amounts[next(8)]!, grain: amounts[next(8)]! },
       );
       const run = (n: number) => {
@@ -411,7 +411,7 @@ describe('the mood term (§7)', () => {
     const without = { ...fed, buildings: { ...fed.buildings, tavern: 0 } };
     // Flour is eaten either way, so the food term is the same; the Tavern adds its 20.
     expect(moodTarget(fed) - moodTarget(without)).toBeCloseTo(20, 9);
-    const dry = village(10, { tavern: 1, farm: 0 }, { flour: 0, grain: 0 });
+    const dry = village(10, { tavern: 1, wheatFarm: 0 }, { flour: 0, grain: 0 });
     expect(taverned(dry)).toBe(0);
     const unstaffed = { ...fed, jobs: NOBODY, idle: 10 };
     expect(taverned(unstaffed)).toBe(0);
@@ -469,7 +469,7 @@ describe('the Tavern petition (§8)', () => {
   });
 
   it('opens when a Tavern stands but is not supplied or has no keeper', () => {
-    expect(opens(low(village(10, { tavern: 1, farm: 0 }, { flour: 0, grain: 0 })))).toBe(true);
+    expect(opens(low(village(10, { tavern: 1, wheatFarm: 0 }, { flour: 0, grain: 0 })))).toBe(true);
     expect(
       opens(low({ ...village(10, { tavern: 1 }, { flour: 50 }), jobs: NOBODY, idle: 10 })),
     ).toBe(true);

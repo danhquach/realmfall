@@ -276,13 +276,13 @@ describe('a fallen realm', () => {
     expect(game.realm.chronicle).toHaveLength(1);
   });
 
-  /** Nothing to eat and no Farm to work: a save that starves. */
+  /** Nothing to eat and no Wheat farm to work: a save that starves. */
   function starvingSave(): string {
     const realm = createRealm(3);
     const starving = {
       ...realm,
       stores: { ...realm.stores, grain: 0 },
-      buildings: { ...realm.buildings, farm: 0 },
+      buildings: { ...realm.buildings, wheatFarm: 0 },
     };
     const jobs = {
       farmer: 0,

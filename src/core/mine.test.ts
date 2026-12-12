@@ -70,7 +70,7 @@ const stuck = (r: Realm): Realm['queue'] =>
   }));
 
 /**
- * `people` idle people with the `built` buildings (8 Farms, no House, otherwise nothing), the
+ * `people` idle people with the `built` buildings (8 Wheat farms, no House, otherwise nothing), the
  * given stores (300 grain unless set), sorted into places. Nothing is built, no one arrives and no
  * petition opens, so only the jobs, stores and tools move.
  */
@@ -104,7 +104,7 @@ function works(
     },
     buildings: {
       house: 0,
-      farm: 8,
+      wheatFarm: 8,
       camp: 0,
       mill: 0,
       mine: 0,
@@ -398,9 +398,9 @@ describe('the Blacksmith petition (§8)', () => {
 
 describe('smiths (§3, §4, §5)', () => {
   it('are sorted before miners, after woodcutters and builders', () => {
-    const r = works(4, { mine: 1, blacksmith: 1, farm: 2 });
+    const r = works(4, { mine: 1, blacksmith: 1, wheatFarm: 2 });
     expect(r.jobs).toMatchObject({ farmer: 2, smith: 1, miner: 1 });
-    const crowd = works(30, { mine: 2, blacksmith: 1, camp: 1, farm: 2 });
+    const crowd = works(30, { mine: 2, blacksmith: 1, camp: 1, wheatFarm: 2 });
     expect(crowd.jobs).toMatchObject({ woodcutter: 2, smith: 1, miner: 6 });
     expect(places(crowd, 'smith')).toBe(1);
   });
@@ -678,7 +678,7 @@ describe('tools (§5)', () => {
 
 describe('the job sort with tools (§4, §5)', () => {
   const town = (tools: number, fields: Partial<Realm> = {}): Realm =>
-    works(36, { mill: 2, farm: 8 }, { grain: 100, tools }, fields);
+    works(36, { mill: 2, wheatFarm: 8 }, { grain: 100, tools }, fields);
 
   it('needs fewer millers and farmers when tools make them faster', () => {
     const bare = staffed(town(0), { miller: 2 });
@@ -704,7 +704,7 @@ describe('the job sort with tools (§4, §5)', () => {
   it('keeps what millers grind within what the farmers grow, tools on both sides', () => {
     for (const people of [10, 18, 30, 36, 60, 100]) {
       for (const tools of [0, 1, 3, 8, 20, 50, 200]) {
-        const r = sortJobs(works(people, { mill: 3, farm: 12 }, { grain: 100, tools }), false);
+        const r = sortJobs(works(people, { mill: 3, wheatFarm: 12 }, { grain: 100, tools }), false);
         const held = toolsHeld(r);
         const grind = millerOutput(r) * (r.jobs.miller + 0.5 * held.miller);
         const grow = farmerOutput(r) * (r.jobs.farmer + 0.5 * held.farmer);

@@ -56,13 +56,13 @@ function played(): Realm {
   // Storehouse 3 reaches the Storehouse goals.
   realm = { ...realm, storehouse: 3 };
   realm = advance(realm, 600).realm;
-  // People have built their own Houses, Farms and camps by now (§6); pin a
-  // smaller village so places stay known: 2 Farms hold 6 farmers, 1 camp 2.
+  // People have built their own Houses, Wheat farms and camps by now (§6); pin a
+  // smaller village so places stay known: 2 Wheat farms hold 6 farmers, 1 camp 2.
   realm = {
     ...realm,
     buildings: {
       house: 40,
-      farm: 2,
+      wheatFarm: 2,
       camp: 1,
       mill: 0,
       mine: 0,
@@ -88,7 +88,7 @@ function played(): Realm {
   };
   // Fed, so the first order is part-way done at save time. Each command goes to the front (§9),
   // so the House is ordered last to head the queue.
-  realm = order(order(order(realm, 'camp'), 'farm'), 'house', 3);
+  realm = order(order(order(realm, 'camp'), 'wheatFarm'), 'house', 3);
   return advance(realm, 5).realm;
 }
 
@@ -124,13 +124,13 @@ describe('save round trip', () => {
     expect(realm.goals).toContain('storehouse2');
     expect(realm.buildings).toMatchObject({
       house: 40,
-      farm: 2,
+      wheatFarm: 2,
       camp: 1,
       mill: 0,
       mine: 0,
       blacksmith: 0,
     });
-    expect(realm.queue.map((o) => o.building)).toEqual(['house', 'farm', 'camp']);
+    expect(realm.queue.map((o) => o.building)).toEqual(['house', 'wheatFarm', 'camp']);
     expect(realm.queue[0]).toMatchObject({
       started: true,
       waiting: false,
@@ -178,7 +178,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(17);
+    expect(SAVE_VERSION).toBe(18);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -274,12 +274,12 @@ describe('save round trip', () => {
       'barracks',
       'blacksmith',
       'camp',
-      'farm',
       'fletcher',
       'house',
       'mill',
       'mine',
       'tavern',
+      'wheatFarm',
     ]);
   });
 });
@@ -353,7 +353,7 @@ describe('parse rejects bad saves', () => {
     ['buildings', 'mine'],
     ['buildings', 'blacksmith'],
     ['buildings', 'house'],
-    ['buildings', 'farm'],
+    ['buildings', 'wheatFarm'],
     ['buildings', 'camp'],
   ])('a missing %s %s', (...path) => {
     expect(parse(without(path))).toBeNull();
@@ -420,12 +420,12 @@ describe('parse rejects bad saves', () => {
     [['jobs', 'builder'], -1],
     [['jobs', 'builder'], '1'],
     [['buildings', 'house'], 2.5],
-    ['buildings', { house: 3 }], // no Farm or camp
-    ['buildings', { house: 3, farm: 2, mill: 0 }], // no camp
+    ['buildings', { house: 3 }], // no Wheat farm or camp
+    ['buildings', { house: 3, wheatFarm: 2, mill: 0 }], // no camp
     [
       'buildings',
       {
-        farm: 2,
+        wheatFarm: 2,
         camp: 1,
         mill: 0,
         mine: 0,
@@ -436,8 +436,8 @@ describe('parse rejects bad saves', () => {
         armory: 0,
       },
     ], // no House
-    ['buildings', { house: 3, farm: 2, camp: 1, mill: 0, hut: 0 }], // a removed building
-    // More workers than a workplace has places (§4): 2 Farms hold 6, 1 camp 2, no Mine.
+    ['buildings', { house: 3, wheatFarm: 2, camp: 1, mill: 0, hut: 0 }], // a removed building
+    // More workers than a workplace has places (§4): 2 Wheat farms hold 6, 1 camp 2, no Mine.
     [['jobs', 'farmer'], 7], // 6 is the most that loads
     [['jobs', 'woodcutter'], 3],
     [['jobs', 'miner'], 1], // no Mine stands
@@ -910,6 +910,38 @@ describe('millers and Mills in a save (§4, §5)', () => {
     expect(parse(JSON.stringify({ ...v13, version: SAVE_VERSION }))).toBeNull();
   });
 
+  it('starts a new game from a version 17 save, which names the Wheat farm "farm"', () => {
+    const save = saved();
+    const { wheatFarm, ...rest } = save.realm.buildings as Record<string, number>;
+    const v17 = {
+      ...save,
+      version: 17,
+      realm: { ...save.realm, buildings: { ...rest, farm: wheatFarm } },
+    };
+    expect(parse(JSON.stringify(v17))).toBeNull();
+    // The old id under the current version is no building: the save is refused, not guessed at.
+    expect(parse(JSON.stringify({ ...v17, version: SAVE_VERSION }))).toBeNull();
+  });
+
+  it('refuses a queued site or a cool-off under the old "farm" id', () => {
+    const save = saved();
+    const site = {
+      building: 'farm',
+      count: 1,
+      cost: { wood: 30 },
+      work: 20,
+      done: 0,
+      started: false,
+      waiting: false,
+      by: 'command',
+      share: 0,
+      lift: 0,
+    };
+    expect(parse(JSON.stringify({ ...save, realm: { ...save.realm, queue: [site] } }))).toBeNull();
+    const refusedUntil = { ...(save.realm.refusedUntil as object), farm: 0 };
+    expect(parse(JSON.stringify({ ...save, realm: { ...save.realm, refusedUntil } }))).toBeNull();
+  });
+
   it('round-trips the goals reached, in the order reached', () => {
     const realm: Realm = { ...played(), goals: ['tavern', 'people20', 'mill'] };
     expect(parse(serialize(realm))?.goals).toEqual(['tavern', 'people20', 'mill']);
@@ -1083,7 +1115,7 @@ describe('levels and build counts in a save', () => {
     const loaded = parse(
       withQueue([], {
         house: most,
-        farm: most,
+        wheatFarm: most,
         camp: most,
         mill: 0,
         mine: 0,
@@ -1512,7 +1544,15 @@ describe('petitions in a save (§8)', () => {
   });
 
   /** Every building a cool-off is kept for: the petitionable ones and the Storehouse, and the ones no petition asks for yet. */
-  const COOL_OFFS = ['house', 'farm', 'camp', 'mill', 'mine', 'blacksmith', 'storehouse'] as const;
+  const COOL_OFFS = [
+    'house',
+    'wheatFarm',
+    'camp',
+    'mill',
+    'mine',
+    'blacksmith',
+    'storehouse',
+  ] as const;
 
   const until = (key: string, value: unknown) => {
     const save = saved(petitioned());
@@ -1790,7 +1830,7 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
       ...createRealm(1),
       idle: 1,
       jobs: { ...createRealm(1).jobs, farmer: 0, woodcutter: 0 },
-      buildings: { ...createRealm(1).buildings, farm: 0, camp: 0, tavern: 1 },
+      buildings: { ...createRealm(1).buildings, wheatFarm: 0, camp: 0, tavern: 1 },
       stores: {
         grain: 300,
         flour: 0,
@@ -1875,7 +1915,7 @@ describe('the army in a save (design §21)', () => {
   });
 
   it('is version 17: a save from before rivals starts a new game', () => {
-    expect(SAVE_VERSION).toBe(17);
+    expect(SAVE_VERSION).toBe(18);
     const old = saved(garrisoned());
     old.version = 16;
     expect(parse(JSON.stringify(old))).toBeNull();

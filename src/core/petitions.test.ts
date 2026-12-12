@@ -145,7 +145,7 @@ describe('when a petition opens (§8)', () => {
     const steady = town({
       buildings: {
         house: 10,
-        farm: 2,
+        wheatFarm: 2,
         camp: 1,
         mill: 1,
         mine: 0,
@@ -373,7 +373,7 @@ describe('the lord answers (§8)', () => {
     expect(grant(r, 'storehouse')).toBe(r);
     expect(refuse(r, 'storehouse')).toBe(r);
     expect(grant(r, 'house')).toBe(r);
-    expect(refuse(r, 'farm')).toBe(r);
+    expect(refuse(r, 'wheatFarm')).toBe(r);
   });
 
   it('does not grant while the queue is full, the building is queued or the realm has fallen', () => {
@@ -432,7 +432,7 @@ describe('where a granted petition goes in the queue (§6)', () => {
       armour: 0,
     },
   });
-  const site = (r: Realm, building: 'house' | 'farm' | 'camp', by: 'command' | 'people') => ({
+  const site = (r: Realm, building: 'house' | 'wheatFarm' | 'camp', by: 'command' | 'people') => ({
     ...order(r, building).queue.at(-1)!,
     by,
   });
@@ -442,12 +442,12 @@ describe('where a granted petition goes in the queue (§6)', () => {
     const r = rich();
     const queue = [
       site(r, 'house', 'people'),
-      site(r, 'farm', 'command'),
+      site(r, 'wheatFarm', 'command'),
       site(r, 'camp', 'people'),
     ];
     expect(byOf(grant({ ...r, queue }, 'storehouse'))).toEqual([
       'house:people',
-      'farm:command',
+      'wheatFarm:command',
       'storehouse:petition',
       'camp:people',
     ]);
@@ -476,9 +476,9 @@ describe('where a granted petition goes in the queue (§6)', () => {
   it('keeps the order granted: a later grant joins behind an earlier one', () => {
     const r = rich();
     const earlier = { ...site(r, 'house', 'people'), by: 'petition' as const, share: 0.1, lift: 1 };
-    const queue = [site(r, 'farm', 'command'), earlier, site(r, 'camp', 'people')];
+    const queue = [site(r, 'wheatFarm', 'command'), earlier, site(r, 'camp', 'people')];
     expect(byOf(grant({ ...r, queue }, 'storehouse'))).toEqual([
-      'farm:command',
+      'wheatFarm:command',
       'house:petition',
       'storehouse:petition',
       'camp:people',
