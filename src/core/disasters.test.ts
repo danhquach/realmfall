@@ -284,6 +284,7 @@ describe('disasters (design §12)', () => {
       const r = withStores(withBuildings({ ...base(), idle: 12 }, { mine: 1 }), {
         ore: 50,
         stone: 0,
+        hops: 0,
         wood: 100,
       });
       const left = answered(r, 'collapse', 1);

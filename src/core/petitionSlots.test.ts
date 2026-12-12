@@ -11,6 +11,7 @@ const GROUP: Partial<Record<Construction, number>> = {
   mine: 1,
   blacksmith: 1,
   quarry: 0,
+  hopFarm: 0,
 };
 const groupOf = (c: Construction) => GROUP[c]!;
 const start = () => emptySlots([2, 3]);

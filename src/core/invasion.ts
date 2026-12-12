@@ -60,8 +60,12 @@ const LOOTED = [
   'wood',
   'ore',
   'stone',
+  'hops',
   'gold',
 ] as const satisfies readonly Resource[];
+
+/** The word for one of a good whose name is a plural, in the loot line ("1 hop", not "1 hops"). */
+const SINGULAR: Partial<Record<Resource, string>> = { hops: 'hop' };
 
 /** The buildings that can burn, in the order a tie is broken (§22 Battle). */
 const BURNABLE = [
@@ -292,7 +296,10 @@ export function fight(
     const stores = { ...realm.stores };
     for (const k of LOOTED) stores[k] -= taken[k] ?? 0;
     next = { ...next, stores };
-    const list = LOOTED.filter((k) => taken[k]).map((k) => `${amount(taken[k]!)} ${k}`);
+    const list = LOOTED.filter((k) => taken[k]).map((k) => {
+      const n = amount(taken[k]!);
+      return `${n} ${n === '1' ? (SINGULAR[k] ?? k) : k}`;
+    });
     parts.push(`they took ${list.length > 0 ? list.join(', ') : 'nothing'}`);
   }
   if (!away) {

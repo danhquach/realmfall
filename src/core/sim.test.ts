@@ -329,6 +329,7 @@ describe('stallYear', () => {
       wood: 0,
       ore: 0,
       stone: 0,
+      hops: 0,
       tools: 0,
       gold: 0,
       spears: 0,

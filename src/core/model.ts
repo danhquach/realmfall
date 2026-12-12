@@ -2,7 +2,7 @@
 /** The goods (docs/design.md §3). */
 export const CORE_GOODS = ['grain', 'flour', 'bread', 'wood', 'ore', 'stone', 'tools'] as const;
 
-/** Gold and the weapon goods made by fletchers and armourers (docs/design.md §3, §21). */
+/** Gold, hops and the weapon goods made by fletchers and armourers (docs/design.md §3, §21). */
 export const ARMS = [
   'spears',
   'bows',
@@ -13,7 +13,7 @@ export const ARMS = [
   'armour',
 ] as const;
 
-export const RESOURCES = [...CORE_GOODS, 'gold', ...ARMS] as const;
+export const RESOURCES = [...CORE_GOODS, 'gold', 'hops', ...ARMS] as const;
 
 export type Resource = (typeof RESOURCES)[number];
 
@@ -43,6 +43,7 @@ export const JOBS = [
   'woodcutter',
   'miner',
   'quarryman',
+  'hopper',
   'smith',
   'keeper',
   'builder',
@@ -53,12 +54,13 @@ export const JOBS = [
 export type Job = (typeof JOBS)[number];
 
 /**
- * Buildings and how many of each stand (docs/design.md §5): House, Wheat farm, Woodcutter's camp, Mill, Bakery, Mine,
+ * Buildings and how many of each stand (docs/design.md §5): House, Wheat farm, Hop farm, Woodcutter's camp, Mill, Bakery, Mine,
  * Blacksmith, Quarry, Tavern, Chapel, Market, Well, Barracks, Fletcher and Armory.
  */
 export const BUILDINGS = [
   'house',
   'wheatFarm',
+  'hopFarm',
   'camp',
   'mill',
   'bakery',

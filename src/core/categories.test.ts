@@ -32,7 +32,7 @@ describe('building categories (§5)', () => {
     const of = (cat: string) => CONSTRUCTIONS.filter((c) => CONSTRUCTION_INFO[c].category === cat);
     expect(of('civil')).toEqual(['house', 'tavern', 'chapel', 'market', 'well', 'storehouse']);
     expect(of('industrial')).toEqual(['camp', 'mill', 'bakery', 'mine', 'blacksmith', 'quarry']);
-    expect(of('agriculture')).toEqual(['wheatFarm']);
+    expect(of('agriculture')).toEqual(['wheatFarm', 'hopFarm']);
     expect(of('military')).toEqual(['barracks', 'fletcher', 'armory', 'wall']);
   });
 

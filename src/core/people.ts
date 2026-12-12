@@ -13,6 +13,8 @@ export const RATES = {
   minerOre: 0.4,
   /** Stone one quarryman digs per second (§3). */
   quarrymanStone: 0.4,
+  /** Hops one hopper grows per second (§3). */
+  hopperHops: 0.5,
   /** Grain one miller grinds into the same flour per second (§3). */
   millerGrain: 1.5,
   /** Flour one baker bakes into the same bread per second (§3). */
@@ -63,6 +65,7 @@ export function population(realm: Realm): number {
 /** Worker places per workplace (§5), and the builder places of §4. */
 export const PLACES = {
   wheatFarm: 3,
+  hopFarm: 2,
   camp: 2,
   mill: 2,
   bakery: 1,
@@ -117,7 +120,7 @@ export const FLOUR_STOCK = 30;
 export const FLOUR_SURPLUS = 0.5;
 
 /**
- * Worker places for `job` (§4, §5): 3 per Wheat farm, 2 per Woodcutter's camp, 2 per Mill, 1 per Bakery, 3 per Mine, 3 per Quarry,
+ * Worker places for `job` (§4, §5): 3 per Wheat farm, 2 per Hop farm, 2 per Woodcutter's camp, 2 per Mill, 1 per Bakery, 3 per Mine, 3 per Quarry,
  * 1 per Blacksmith, 1 per Tavern, and 2 + ⌊population / 10⌋ builders. Output only ever comes from filled places.
  */
 export function places(realm: Realm, job: Job): number {
@@ -134,6 +137,8 @@ export function places(realm: Realm, job: Job): number {
       return realm.buildings.mine * PLACES.mine;
     case 'quarryman':
       return realm.buildings.quarry * PLACES.quarry;
+    case 'hopper':
+      return realm.buildings.hopFarm * PLACES.hopFarm;
     case 'smith':
       return realm.buildings.blacksmith * PLACES.blacksmith;
     case 'keeper':
@@ -334,7 +339,7 @@ export function farmersNeeded(realm: Realm): number {
  * 3. farmers, enough for 1.1 × the grain needed (eaten and ground), up to the farm places;
  * 4. builders, every builder place, while `building` (a site can be worked);
  * 5. woodcutters, every camp place; 6. Tavern keepers, every Tavern place, then smiths, every
- *    smithy place, then miners, every mine place, then quarrymen, every quarry place, then fletchers and armourers, every place;
+ *    smithy place, then miners, every mine place, then quarrymen, every quarry place, then hoppers, every hop farm place, then fletchers and armourers, every place;
  * 7. farmers again, any farm places still empty; 8. the rest idle.
  * The same realm always gives the same assignment.
  */
@@ -374,6 +379,7 @@ export function sortJobs(realm: Realm, building: boolean): Realm {
   const smith = take(places(realm, 'smith'));
   const miner = take(places(realm, 'miner'));
   const quarryman = take(places(realm, 'quarryman'));
+  const hopper = take(places(realm, 'hopper'));
   const fletcher = take(places(realm, 'fletcher'));
   const armourer = take(places(realm, 'armourer'));
   // With a Mill but no Bakery and no miller yet, one spare person grinds the surplus grain into the first
@@ -392,6 +398,7 @@ export function sortJobs(realm: Realm, building: boolean): Realm {
       woodcutter,
       miner,
       quarryman,
+      hopper,
       smith,
       keeper,
       builder,
@@ -409,6 +416,7 @@ export const JOB_WORDS: Record<Job, [string, string]> = {
   woodcutter: ['woodcutter', 'woodcutters'],
   miner: ['miner', 'miners'],
   quarryman: ['quarryman', 'quarrymen'],
+  hopper: ['hopper', 'hoppers'],
   smith: ['smith', 'smiths'],
   keeper: ['Tavern keeper', 'Tavern keepers'],
   builder: ['builder', 'builders'],
@@ -613,6 +621,25 @@ export function digging(realm: Realm, dt = 1): number {
 }
 
 /**
+ * Hops per second the hoppers grow over a step of `dt` seconds (§3 Hop growing): their output scaled by
+ * `fed`, but only hops that fit under the cap, the same rule as the Mill and the Quarry, so at the cap they
+ * grow none and no hops are lost over it. Nothing takes hops out of the store yet, so there is no consumption
+ * to keep up with.
+ *
+ * TODO(#167 RF-435 Brewery): the Brewery's brewers are the only users of hops (§5 Roster); take what
+ * they brew with out of the store here, as the Mill does with grain.
+ */
+function hopLimit(realm: Realm, dt: number, fed: number): number {
+  const room = Math.max(0, (storeCaps(realm).hops - realm.stores.hops) / secs(dt));
+  return Math.max(0, Math.min(power(realm, 'hopper') * RATES.hopperHops * fed, room));
+}
+
+/** Hops per second the hoppers grow over a step of `dt` seconds (§3 Hop growing). */
+export function hopGrowing(realm: Realm, dt = 1): number {
+  return hopLimit(realm, dt, (1 - shortfall(realm)) * workSpeed(realm));
+}
+
+/**
  * Tools per second the smiths make over a step of `dt` seconds (§3, §5): one per 5 s each,
  * 50% faster with a tool, × (1 − s) while starving and the mood work speed. They can't use more
  * ore or wood than there is (the store plus what is dug and cut that second), so no store goes
@@ -686,7 +713,7 @@ export function making(realm: Realm, dt = 1, smithed = smithing(realm, dt)): Mad
 /**
  * Net change per second of every store over a step of `dt` seconds (§3, §4, §5, §21):
  * people eat bread first, then grain; every job works at the mood work speed
- * (§7), 50% faster with a tool; wood, ore, stone, tools and the millers' and bakers' work also
+ * (§7), 50% faster with a tool; wood, ore, stone, hops, tools and the millers' and bakers' work also
  * shrink by (1 − s) while starving, farming does not. Millers turn grain into
  * flour grain for grain and bakers turn flour into bread flour for flour; smiths turn 1 ore and 1 wood into a tool; fletchers and armourers
  * make weapons from wood and ore (making()); tools in use wear. The
@@ -711,6 +738,7 @@ export function rates(realm: Realm, dt = 1): Record<Resource, number> {
       made.wood,
     ore: power(realm, 'miner') * RATES.minerOre * fed - smithed * TOOLS.smithOre - made.ore,
     stone: digLimit(realm, dt, fed),
+    hops: hopLimit(realm, dt, fed),
     tools: smithed - toolsInUse(realm) / TOOLS.wearSeconds,
     gold: realm.buildings.market * MARKET.gold,
     ...made.goods,
@@ -723,6 +751,7 @@ const LEAVE_BEFORE_SOLDIERS = [
   'armourer',
   'miner',
   'quarryman',
+  'hopper',
   'smith',
   'keeper',
   'woodcutter',
@@ -756,7 +785,7 @@ export function dropRecruit(realm: Realm, index: number): Realm {
 
 /**
  * Removes one person who leaves (§4 Starvation): the sick first (§12), then idle people, then recruits (the newest first,
- * their weapons back in the store), fletchers, armourers, miners, quarrymen, smiths, Tavern keepers,
+ * their weapons back in the store), fletchers, armourers, miners, quarrymen, hoppers, smiths, Tavern keepers,
  * woodcutters, builders, bakers, millers, soldiers (the type a desertion would pick, §21) and farmers, so
  * farmers stay longest.
  */
