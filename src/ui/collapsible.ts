@@ -8,6 +8,8 @@ export interface Collapsible {
    * `cut`: the text can be cut short in its row, so while it shows it also becomes the tooltip.
    */
   setAttention(text: string, cut?: boolean): void;
+  /** Expands the tile if it is collapsed, saving that like a press on its toggle. */
+  open(): void;
 }
 
 /**
@@ -50,6 +52,9 @@ export function makeCollapsible(section: HTMLElement, id: TileId): Collapsible {
   });
 
   return {
+    open() {
+      if (collapsed) set(pressTile(id, true));
+    },
     setAttention(text, cut = false) {
       setText(attention, text);
       // Only text that can be cut short needs its whole text as a tooltip, and only while it shows.
