@@ -837,15 +837,21 @@ describe('Rich vein needs a Mine (§12)', () => {
   });
 
   it('is not one of the good events of time away without a Mine', () => {
-    // One good event lands in the first hour away: over many seeds, a vein only with a Mine.
-    const veins = (mine: number) =>
-      Array.from({ length: 24 }, (_, i) => {
-        const r: Realm = { ...createRealm(i + 1), refusedUntil: ALL_REFUSED };
-        const next = tick({ ...r, buildings: { ...r.buildings, mine } }, 3700, awayFrom(r));
-        return next.chronicle.filter((c) => c.text.startsWith('Rich vein')).length;
-      }).reduce((a, b) => a + b, 0);
-    expect(veins(0)).toBe(0);
-    expect(veins(1)).toBeGreaterThan(0);
+    // One event lands in the first hour away. Find the first seed whose roll is a vein when a Mine
+    // stands; without one the same roll must pick another event, never a vein. (One seed, not a
+    // sweep of both: each run replays an hour, and CI runners are slow, #199.)
+    const events = (seed: number, mine: number) => {
+      const r: Realm = { ...createRealm(seed), refusedUntil: ALL_REFUSED };
+      const next = tick({ ...r, buildings: { ...r.buildings, mine } }, 3700, awayFrom(r));
+      return next.chronicle.filter((c) => c.kind === 'events').map((c) => c.text);
+    };
+    const vein = (texts: string[]) => texts.some((t) => t.startsWith('Rich vein'));
+    let seed = 1;
+    while (seed <= 48 && !vein(events(seed, 1))) seed++;
+    expect(seed).toBeLessThanOrEqual(48);
+    const without = events(seed, 0);
+    expect(without).not.toHaveLength(0);
+    expect(vein(without)).toBe(false);
   });
 });
 
