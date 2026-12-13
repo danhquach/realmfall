@@ -60,6 +60,17 @@ describe('the stores bar boxes (§14)', () => {
     });
   });
 
+  describe('the Train button shows its whole reason (§14)', () => {
+    it('wraps and is never cut with an ellipsis or kept on one line', () => {
+      const order = /\.units \.order \{[^}]*\}/.exec(css)?.[0] ?? '';
+      expect(order).toMatch(/white-space: normal;/);
+      expect(order).toMatch(/min-height: calc\(2lh \+ 10px\);/);
+      // A floor on the text box (the longest reason on two lines), plus the padding and border.
+      expect(order).toMatch(/min-width: calc\(18ch \+ 22px\);/);
+      expect(order).not.toMatch(/text-overflow|nowrap|overflow: hidden/);
+    });
+  });
+
   describe('the 700 to 719 px trim', () => {
     const block =
       /@media \(min-width: 700px\) and \(max-width: 719px\) \{([\s\S]*?)\n\}\n/.exec(css)?.[1] ??

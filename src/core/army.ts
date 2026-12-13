@@ -27,8 +27,12 @@ export const DESERT_EVERY = 2;
  */
 export function trainBlock(realm: Realm, unit: Unit): string | null {
   if (isFallen(realm)) return 'The realm has fallen';
-  if (realm.buildings.barracks < 1) return 'Needs: a Barracks';
-  if (unit === 'cavalry' && realm.buildings.stable < 1) return 'Needs: a Stable';
+  // Every missing building is named at once, so the button never shows only half the answer (§14).
+  const missing = [
+    ...(realm.buildings.barracks < 1 ? ['a Barracks'] : []),
+    ...(unit === 'cavalry' && realm.buildings.stable < 1 ? ['a Stable'] : []),
+  ];
+  if (missing.length > 0) return `Needs ${missing.join(', ')}`;
   if (realm.training.length >= TRAIN.queueMax) return 'Training queue full';
   const needs = UNIT_INFO[unit].needs;
   for (const k of Object.keys(needs) as (keyof typeof needs)[]) {

@@ -593,7 +593,7 @@ export function mountRealmPanels(
       setText(detail, stock);
       fullText(detail);
       setText(btn, block ?? 'Train');
-      // Cut short on screen, its full text a tooltip (§14).
+      // Full text also as a tooltip (§14).
       fullText(btn);
       setLabel(btn, `${name}: ${btn.textContent}`);
       setEnabled(btn, block === null);

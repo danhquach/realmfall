@@ -98,9 +98,9 @@ describe('training cavalry at the Stable (§21)', () => {
     base(b, { swords: 3, horses: 3, ...s });
 
   it('needs a Stable, a horse and a sword, each reported in turn', () => {
-    expect(trainBlock(stocked({}), 'cavalry')).toBe('Needs: a Barracks');
-    expect(trainBlock(stocked({ barracks: 1 }), 'cavalry')).toBe('Needs: a Stable');
-    expect(trainBlock(stocked({ stable: 1 }), 'cavalry')).toBe('Needs: a Barracks');
+    expect(trainBlock(stocked({}), 'cavalry')).toBe('Needs a Barracks, a Stable');
+    expect(trainBlock(stocked({ barracks: 1 }), 'cavalry')).toBe('Needs a Stable');
+    expect(trainBlock(stocked({ stable: 1 }), 'cavalry')).toBe('Needs a Barracks');
     expect(trainBlock(stocked({ barracks: 1, stable: 1 }, { horses: 0 }), 'cavalry')).toBe(
       'Needs horses: 0 / 1',
     );

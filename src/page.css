@@ -905,13 +905,19 @@ h3 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A Train button keeps one size whatever it says: cut short, its full text a tooltip. */
+/* A Train button keeps one size whatever it says, two lines tall: a long reason wraps and is never
+   cut (§14). */
 .units .order {
-  flex: 0 1 17ch;
-  min-width: 6ch;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  flex: 0 0.2 22ch;
+  /* The 18ch is the text (the longest reason, "Needs a Barracks, a Stable", fits two lines of it) and the 22px
+     is the button's 10px + 10px padding and 1px + 1px border, so the text box never gets narrower. */
+  min-width: calc(18ch + 22px);
+  /* Two lines of text plus the button's 4px + 4px padding and 1px + 1px border (the 10px), so a row is as
+     tall with "Train" as with a reason. */
+  min-height: calc(2lh + 10px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 /* The training list keeps a fixed height of its own and scrolls inside it. */
 .training {
