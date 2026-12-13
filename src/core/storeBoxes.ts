@@ -2,8 +2,9 @@ import { BAND_INFO, bandEffect, MOOD, moodBand } from './mood.ts';
 import { moodLine, moodReasons, moodTarget } from './moodTerms.ts';
 import { armoured, shownArms } from './army.ts';
 import { housingCap } from './buildings.ts';
-import { population, rates, soldiers } from './people.ts';
+import { FLOUR_STOCK, population, rates, smithing, soldiers, toolsInUse } from './people.ts';
 import { storeCaps } from './stores.ts';
+import { TOOLS } from './tools.ts';
 import {
   CORE_GOODS,
   GOOD_LINES,
@@ -169,6 +170,21 @@ export function boxState(amount: number, cap: number, rate: number): BoxState {
   return 'ok';
 }
 
+/** What the rate line says of a flour stock held at its no-Bakery size (§3 Milling): 12 characters, the line's width. */
+export const FLOUR_WAIT = 'Needs Bakery';
+
+/** Flour at the small stock that millers keep with no Bakery standing: no more is ground until a Bakery stands (§3). */
+export function flourHeld(realm: Realm, cap: number): boolean {
+  return realm.buildings.bakery === 0 && realm.stores.flour >= Math.min(cap, FLOUR_STOCK);
+}
+
+/** The Tools tooltip's split of the net rate: what the smiths make and what wear takes, per second (§5, §14). */
+function toolsNote(realm: Realm, net: number): string {
+  const made = rateText(smithing(realm)).slice(1);
+  const worn = rateText(toolsInUse(realm) / TOOLS.wearSeconds).slice(1);
+  return `made ${made}, worn out ${worn}, net ${rateText(net).replace('−', '-')}`;
+}
+
 function capitalise(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -183,18 +199,27 @@ export function storeBoxes(realm: Realm): StoreBox[] {
     const cap = caps[good];
     const state = boxState(amount, cap, r[good]);
     const cue = CUES[state];
-    const rate = rateText(r[good]);
     const name = capitalise(good);
+    const held = good === 'flour' && flourHeld(realm, cap);
+    // At its cap a good stores nothing more: the rate line shows what is stored, the tooltip what is lost (§14).
+    const lost = state === 'full' && Math.round(r[good] * 10) > 0 ? r[good] : 0;
+    const rate = rateText(lost > 0 ? 0 : r[good]);
+    const notes = [
+      cue ? cue.toLowerCase() : '',
+      lost > 0 ? `${rateText(lost).slice(1)} lost` : '',
+      held ? 'waits for a Bakery' : '',
+      good === 'tools' ? toolsNote(realm, r.tools) : '',
+    ].filter(Boolean);
     return {
       good,
       line: GOOD_LINES[good],
       name,
       amount: `${compact(amount).padStart(BOX_CHARS.number)}/${compact(cap).padEnd(BOX_CHARS.number)}`,
-      rate: `${rate.padStart(BOX_CHARS.rate)} ${cue.padEnd(4)}`,
+      rate: held ? FLOUR_WAIT : `${rate.padStart(BOX_CHARS.rate)} ${cue.padEnd(4)}`,
       state,
       cue,
       shown: (CORE_GOODS as readonly Resource[]).includes(good) || arms.has(good),
-      label: `${name}: ${Math.floor(amount)} of ${cap}, ${rate.replace('−', '-')}${cue ? `, ${cue.toLowerCase()}` : ''}`,
+      label: `${name}: ${Math.floor(amount)} of ${cap}, ${rate.replace('−', '-')}${notes.map((n) => `, ${n}`).join('')}`,
     };
   });
 }

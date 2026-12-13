@@ -23,6 +23,12 @@ import {
   PEOPLE_NOTE_MAX,
   moodTarget,
   rateText,
+  rates,
+  FLOUR_STOCK,
+  FLOUR_WAIT,
+  smithing,
+  toolsInUse,
+  TOOLS,
   storeBoxes,
   storehouseLevel,
   type Realm,
@@ -94,6 +100,76 @@ describe('storeBoxes: a box for every good (§14)', () => {
     expect(grain.amount).toBe('  120/300  ');
     expect(grain.rate).toMatch(/^ +[+−]\d+\.\d\/s {5}$|^ +[+−]\d+\.\d\/s \w+ *$/);
     expect(grain.label).toContain('Grain: 120 of 300');
+  });
+});
+
+describe('rate cues say what happens to the good (§14)', () => {
+  const base = createRealm(1);
+  const caps = storehouseLevel(0).caps;
+  const box = (realm: Realm, good: (typeof RESOURCES)[number]) =>
+    storeBoxes(realm).find((b) => b.good === good)!;
+
+  it('shows what is stored at a cap, and the surplus lost in the tooltip', () => {
+    const realm: Realm = {
+      ...base,
+      jobs: { ...base.jobs, woodcutter: 5 },
+      stores: { ...base.stores, wood: caps.wood },
+    };
+    expect(rates(realm).wood).toBeGreaterThan(0);
+    const wood = box(realm, 'wood');
+    expect(wood.state).toBe('full');
+    expect(wood.rate).toBe(' +0.0/s Full');
+    expect(wood.label).toBe(
+      `Wood: ${caps.wood} of ${caps.wood}, +0.0/s, full, ${rateText(rates(realm).wood).slice(1)} lost`,
+    );
+  });
+
+  it('keeps a real drain at a cap and says nothing is lost', () => {
+    const realm: Realm = {
+      ...base,
+      jobs: { ...base.jobs, farmer: 0 },
+      stores: { ...base.stores, grain: caps.grain },
+    };
+    expect(rates(realm).grain).toBeLessThan(0);
+    const grain = box(realm, 'grain');
+    expect(grain.state).toBe('full');
+    expect(grain.rate).toMatch(/^ *−\d+\.\d\/s Full$/);
+    expect(grain.label).not.toContain('lost');
+  });
+
+  it('says flour held at its no-Bakery stock waits for a Bakery', () => {
+    const realm: Realm = {
+      ...base,
+      buildings: { ...base.buildings, mill: 1, bakery: 0 },
+      jobs: { ...base.jobs, miller: 1 },
+      stores: { ...base.stores, flour: FLOUR_STOCK },
+    };
+    const flour = box(realm, 'flour');
+    expect(flour.rate).toBe(FLOUR_WAIT);
+    expect(flour.rate).toHaveLength(BOX_CHARS.line);
+    expect(flour.label).toContain('waits for a Bakery');
+    expect(
+      box({ ...realm, stores: { ...realm.stores, flour: FLOUR_STOCK - 1 } }, 'flour').rate,
+    ).not.toBe(FLOUR_WAIT);
+    const baked = { ...realm, buildings: { ...realm.buildings, bakery: 1 } };
+    expect(box(baked, 'flour').rate).not.toBe(FLOUR_WAIT);
+    expect(box(baked, 'flour').label).not.toContain('Bakery');
+  });
+
+  it('splits the tools rate into made and worn out, so a net 0 is explained', () => {
+    const realm: Realm = {
+      ...base,
+      buildings: { ...base.buildings, blacksmith: 1 },
+      jobs: { ...base.jobs, smith: 1, farmer: 20, woodcutter: 3, miner: 3 },
+      stores: { ...base.stores, tools: 5, wood: 100, ore: 100 },
+    };
+    const tools = box(realm, 'tools');
+    const made = smithing(realm);
+    const worn = toolsInUse(realm) / TOOLS.wearSeconds;
+    expect(tools.label).toContain(
+      `made ${rateText(made).slice(1)}, worn out ${rateText(worn).slice(1)}, net ${rateText(made - worn)}`,
+    );
+    expect(box(realm, 'grain').label).not.toContain('worn out');
   });
 });
 
