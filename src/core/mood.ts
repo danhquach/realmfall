@@ -41,6 +41,24 @@ export function bandLine(was: MoodBand, now: MoodBand): string {
   return `Mood ${verb} to ${BAND_INFO[now].name}.`;
 }
 
+/**
+ * What a band costs the realm, in words for the stores bar (§7, §14): "1 leaves every 8 s, work ×0.7" for Angry,
+ * "growth ×0.5, work ×0.85" for Unhappy, and nothing for the bands that cost nothing. Read from BAND_INFO and MOOD, so
+ * the words can't drift from the numbers.
+ */
+export function bandEffect(band: MoodBand): string {
+  const { growth, work } = BAND_INFO[band];
+  if (band === 'angry') return `1 leaves every ${MOOD.angryLeaveEvery} s, work ×${work}`;
+  if (band === 'unhappy') return `growth ×${growth}, work ×${work}`;
+  return '';
+}
+
+/** What a screen reader hears when the band changes (§14): "Mood falls to Angry. 1 leaves every 8 s, work ×0.7." */
+export function bandAnnouncement(was: MoodBand, now: MoodBand): string {
+  const effect = bandEffect(now);
+  return effect ? `${bandLine(was, now)} ${effect}.` : bandLine(was, now);
+}
+
 /** Points past a band's edge the mood must rise before the job sort follows it up into the next band (§4 Jobs). */
 export const SORT_HOLD = 1;
 

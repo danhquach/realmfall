@@ -61,9 +61,15 @@ describe('the stores bar boxes (§14)', () => {
       );
       expect(realm).toMatch(/grid-template-columns: var\(--people-w\) var\(--mood-w\);/);
     });
+    it('marks the mood cell by a dashed outline and bold, never by colour alone (§14)', () => {
+      expect(css).toMatch(
+        /\.cell\[data-state='low'\],\s*\.cell\[data-state='out'\] \{[^}]*outline: 3px dashed/,
+      );
+      expect(css).toMatch(/\.cell\[data-state='out'\] \{[^}]*font-weight: bold;/);
+    });
     it('puts the band and reasons in a note that wraps, is never cut and has two lines of room', () => {
       const note = /\.box\.realm > \.box-note \{[^}]*\}/.exec(css)?.[0] ?? '';
-      expect(note).toMatch(/white-space: normal;/);
+      expect(note).toMatch(/white-space: pre-line;/);
       expect(note).toMatch(/overflow: visible;/);
       expect(note).toMatch(/height: calc\(2em \* var\(--lh\)\);/);
       expect(note).not.toMatch(/line-clamp|ellipsis/);

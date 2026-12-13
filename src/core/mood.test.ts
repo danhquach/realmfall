@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { catchUp } from './loop.ts';
 import {
   BAND_INFO,
+  bandLine,
   buildRate,
+  chronicle,
   createRealm,
   isFallen,
+  LEAVING_LINE,
   MOOD,
   moodBand,
   moodLine,
@@ -330,6 +333,26 @@ describe('mood over time (design §7)', () => {
     expect(population(later)).toBe(4);
     expect(later.idle).toBe(2);
     expect(untimed(angry, 24)).toMatchObject({ idle: 0, jobs: { farmer: 2 } });
+  });
+
+  it('notes in the Chronicle, once per spell of Angry, that people are leaving (§7)', () => {
+    const angry = village(6, 20, 7);
+    const noted = (r: Realm) => r.chronicle.filter((c) => c.text === LEAVING_LINE).length;
+    expect(noted(untimed(angry, 7.75))).toBe(0);
+    expect(noted(untimed(angry, 8))).toBe(1);
+    expect(untimed(angry, 8).chronicle.at(-1)).toMatchObject({ kind: 'realm', text: LEAVING_LINE });
+    // Three departures, one line.
+    expect(population(untimed(angry, 24))).toBe(3);
+    expect(noted(untimed(angry, 24))).toBe(1);
+  });
+
+  it('says it again when the mood falls into Angry a second time', () => {
+    let realm = untimed(village(6, 20, 7), 8);
+    expect(realm.chronicle.filter((c) => c.text === LEAVING_LINE)).toHaveLength(1);
+    // The mood climbed out and fell in again (its own line is what ends a spell).
+    realm = chronicle(realm, 'realm', bandLine('unhappy', 'angry'));
+    realm = untimed(realm, 9);
+    expect(realm.chronicle.filter((c) => c.text === LEAVING_LINE)).toHaveLength(2);
   });
 
   it('ends a realm that stays Angry: it falls and stands still', () => {

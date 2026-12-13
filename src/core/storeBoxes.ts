@@ -1,4 +1,4 @@
-import { BAND_INFO, MOOD, moodBand } from './mood.ts';
+import { BAND_INFO, bandEffect, MOOD, moodBand } from './mood.ts';
 import { moodLine, moodReasons, moodTarget } from './moodTerms.ts';
 import { armoured, shownArms } from './army.ts';
 import { housingCap } from './buildings.ts';
@@ -35,6 +35,9 @@ export const MOOD_NOTE = { lines: 2, chars: 36 } as const;
 
 /** How many lines `text` takes when it wraps at spaces into lines of at most `chars` characters (a longer word takes a line of its own, split). */
 export function wrappedLines(text: string, chars: number): number {
+  // A new line starts at each line break (the mood note's effect is its own line).
+  const parts = text.split('\n');
+  if (parts.length > 1) return parts.reduce((n, part) => n + wrappedLines(part, chars), 0);
   let lines = 1;
   let used = 0;
   for (const word of text.split(' ')) {
@@ -240,16 +243,24 @@ const TREND_MARKS: Record<MoodTrend, string> = { rising: ' ▲', falling: ' ▼'
 /** The mood cell: the number and its band word with a mark for the drift, and the band with the two biggest reasons (§7). */
 export function moodBox(realm: Realm): RealmBox & { trend: MoodTrend } {
   const mood = Math.floor(realm.mood);
-  const band = BAND_INFO[moodBand(realm.mood)].name;
+  const key = moodBand(realm.mood);
+  const band = BAND_INFO[key].name;
+  const effect = bandEffect(key);
   const reasons = moodReasons(realm);
   const gap = moodTarget(realm) - realm.mood;
   const trend: MoodTrend = gap >= TREND_MIN ? 'rising' : gap <= -TREND_MIN ? 'falling' : 'steady';
   return {
     name: 'Mood',
     value: `${mood} · ${band}${TREND_MARKS[trend]}`,
-    note: reasons.length > 0 ? `${band}: ${reasons.join(', ')}` : band,
-    state: 'ok',
+    // A band that costs something says what on its own line, then the biggest reason (§14).
+    note: effect
+      ? [effect, reasons[0]].filter(Boolean).join('\n')
+      : reasons.length > 0
+        ? `${band}: ${reasons.join(', ')}`
+        : band,
+    // Unhappy is marked like Low, Angry like Out (§14).
+    state: key === 'angry' ? 'out' : key === 'unhappy' ? 'low' : 'ok',
     trend,
-    label: trend === 'steady' ? moodLine(realm) : `${moodLine(realm)} (${trend})`,
+    label: `${moodLine(realm)}${effect ? `. ${effect}` : ''}${trend === 'steady' ? '' : ` (${trend})`}`,
   };
 }

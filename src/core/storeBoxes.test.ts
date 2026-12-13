@@ -29,6 +29,8 @@ import {
   allMoodReasons,
   BAND_INFO,
   MOOD_BANDS,
+  bandAnnouncement,
+  bandEffect,
   wrappedLines,
 } from './realm.ts';
 import { POLICIES, decide } from './sim.ts';
@@ -310,8 +312,40 @@ describe('the realm boxes', () => {
     const box = moodBox({ ...createRealm(1), mood: 46.7 });
     expect(box.name).toBe('Mood');
     expect(box.value.startsWith('46 · Unhappy')).toBe(true);
-    expect(box.note.startsWith('Unhappy')).toBe(true);
+    expect(box.note.split('\n')[0]).toBe('growth ×0.5, work ×0.85');
     expect(box.label).toMatch(/^Mood 46, Unhappy/);
+    // The bands that cost nothing keep the band and its reasons.
+    expect(moodBox({ ...createRealm(1), mood: 60 }).note.startsWith('Content')).toBe(true);
+  });
+
+  it('marks Angry like Out and Unhappy like Low, with the effect in words (§14)', () => {
+    const at = (mood: number) => moodBox({ ...createRealm(1), mood });
+    const angry = at(7);
+    expect(angry.state).toBe('out');
+    expect(angry.value).toContain('Angry');
+    expect(angry.note.split('\n')[0]).toBe('1 leaves every 8 s, work ×0.7');
+    expect(angry.label).toContain('1 leaves every 8 s, work ×0.7');
+    expect(at(24.9).state).toBe('out');
+    expect(at(25).state).toBe('low');
+    expect(at(49.9).state).toBe('low');
+    expect(at(50).state).toBe('ok');
+    expect(at(90).state).toBe('ok');
+    expect(at(90).note.startsWith('Joyful')).toBe(true);
+    expect(at(50).label).not.toContain('leaves');
+  });
+
+  it('names the effect from the band numbers, and says a change of band once', () => {
+    expect(bandEffect('angry')).toBe('1 leaves every 8 s, work ×0.7');
+    expect(bandEffect('unhappy')).toBe('growth ×0.5, work ×0.85');
+    expect(bandEffect('content')).toBe('');
+    expect(bandEffect('joyful')).toBe('');
+    expect(bandAnnouncement('unhappy', 'angry')).toBe(
+      'Mood falls to Angry. 1 leaves every 8 s, work ×0.7.',
+    );
+    expect(bandAnnouncement('angry', 'unhappy')).toBe(
+      'Mood rises to Unhappy. growth ×0.5, work ×0.85.',
+    );
+    expect(bandAnnouncement('unhappy', 'content')).toBe('Mood rises to Content.');
   });
 
   it('marks the drift toward the target: ▲ rising, ▼ falling, nothing when steady', () => {
@@ -367,6 +401,21 @@ describe('the mood line is shown in full (§14)', () => {
       const line = `${BAND_INFO[band].name}: ${first}, ${second}`;
       expect(wrappedLines(line, MOOD_NOTE.chars), line).toBeLessThanOrEqual(MOOD_NOTE.lines);
     }
+  });
+
+  it('fits the effect line and any one reason on the note of a marked band', () => {
+    for (const band of MOOD_BANDS) {
+      const effect = bandEffect(band);
+      if (!effect) continue;
+      expect(effect.length).toBeLessThanOrEqual(MOOD_NOTE.chars);
+      for (const reason of reasons)
+        expect(wrappedLines(`${effect}\n${reason}`, MOOD_NOTE.chars), reason).toBe(2);
+    }
+  });
+
+  it('counts a line break as a new line', () => {
+    expect(wrappedLines('aaaa\nbbbb', 20)).toBe(2);
+    expect(wrappedLines('aaaa bbbb\ncccc', 20)).toBe(2);
   });
 
   it('fits every band with every pair of reasons', () => {

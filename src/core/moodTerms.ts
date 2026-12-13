@@ -122,6 +122,24 @@ export function moodReasons(realm: Realm): string[] {
     .map((t) => t.reason);
 }
 
+/** The Chronicle line for the first person to leave in anger (§7). */
+export const LEAVING_LINE = `People are leaving: the realm is Angry, 1 every ${MOOD.angryLeaveEvery} s.`;
+
+/**
+ * Says once per spell of Angry that people are leaving (§7): one line per departure would drown the Chronicle,
+ * so the line is written only if none follows the latest "Mood falls to Angry." (read from the Chronicle itself,
+ * so nothing more is saved).
+ */
+function noteLeaving(realm: Realm): Realm {
+  const fell = bandLine('unhappy', 'angry');
+  for (let i = realm.chronicle.length - 1; i >= 0; i--) {
+    const text = realm.chronicle[i]!.text;
+    if (text === LEAVING_LINE) return realm;
+    if (text === fell) break;
+  }
+  return chronicle(realm, 'realm', LEAVING_LINE);
+}
+
 /** The stores bar's mood (§7), in words, never colour alone: "Mood 46, Unhappy: crowded, a large realm". */
 export function moodLine(realm: Realm): string {
   const head = `Mood ${Math.floor(realm.mood)}, ${BAND_INFO[moodBand(realm.mood)].name}`;
@@ -157,6 +175,7 @@ export function updateMood(before: Realm, next: Realm, dt: number, away: boolean
   let unrest = before.unrest + dt;
   while (unrest >= MOOD.angryLeaveEvery && population(out) > 0) {
     out = loseOne(out);
+    out = noteLeaving(out);
     unrest -= MOOD.angryLeaveEvery;
   }
   // A realm emptied here has fallen; nothing is left to bank (§4).
