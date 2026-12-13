@@ -134,9 +134,10 @@ export function mountRealmPanels(
 ): (realm: Realm) => void {
   const title = el('h1');
   const subtitle = el('p', 'subtitle');
-  // The stores bar (§14): the realm's name and year, then a fixed-width box for its people, its mood
-  // and every good in RESOURCES, so a new good gets a box without any change here. Gold and the
-  // weapon goods are only invisible until they matter, so the bar keeps its height.
+  // The stores bar (§14): the realm's name and year, then the realm cluster (its people and its mood)
+  // and a fixed-width box for every good in RESOURCES, so a new good gets a box without any change here.
+  // A good that doesn't matter yet is invisible at the end of line 1 (a slot, so the bar keeps its height);
+  // on a phone it takes no room.
   const realmId = el('div', 'realm-id');
   // On a phone the cell also counts the boxes that don't fit in the bar (§14).
   // It is a button that opens the bar to show them all, and closes it again.
@@ -157,7 +158,7 @@ export function mountRealmPanels(
   });
   more.classList.add('more');
   realmId.append(title, subtitle, more);
-  // Two lines (§14): the kingdom's goods, people and mood; then the military goods and the army. Which
+  // Two lines (§14): the realm cluster and the kingdom's goods; then the military goods and the army. Which
   // line a good is on comes from GOOD_LINES. The military line is dropped while it has nothing to show.
   const makeLine = (name: string, label: string) => {
     const list = el('ul', `boxes ${name}`);
@@ -166,7 +167,7 @@ export function mountRealmPanels(
     return list;
   };
   const lists: Record<HeaderLine, HTMLUListElement> = {
-    kingdom: makeLine('kingdom', 'Kingdom: stores, people and mood'),
+    kingdom: makeLine('kingdom', 'Kingdom: people, mood and stores'),
     military: makeLine('military', 'Military: weapons, horses and soldiers'),
   };
   const makeBox = (kind: string, line: HeaderLine) => {
@@ -181,8 +182,32 @@ export function mountRealmPanels(
     return { li, name, amount, note };
   };
   const goodUi = new Map(RESOURCES.map((k) => [k, makeBox('good', GOOD_LINES[k])]));
-  const peopleUi = makeBox('people', 'kingdom');
-  const moodUi = makeBox('mood', 'kingdom');
+  // The realm cluster (§14): the people and the mood in one frame, which drags as one box. Its cells keep
+  // their own marks and tooltips; the mood's band and reasons run under both.
+  const makeCell = (kind: string, ...parts: HTMLElement[]) => {
+    const cell = el('div', `cell ${kind}`);
+    cell.append(...parts);
+    return cell;
+  };
+  const peopleUi = {
+    name: el('span', 'box-name'),
+    amount: el('span', 'box-amount'),
+    note: el('span', 'box-note'),
+  };
+  const moodUi = {
+    name: el('span', 'box-name'),
+    amount: el('span', 'box-amount'),
+    note: el('span', 'box-note'),
+  };
+  const peopleCell = makeCell('people', peopleUi.name, peopleUi.amount, peopleUi.note);
+  const moodCell = makeCell('mood', moodUi.name, moodUi.amount);
+  const realmLi = el('li', 'box realm');
+  realmLi.dataset.line = 'kingdom';
+  realmLi.dataset.shown = 'true';
+  // The cluster is never marked as a whole: Full is the people cell's.
+  realmLi.dataset.state = 'ok';
+  realmLi.append(peopleCell, moodCell, moodUi.note);
+  lists.kingdom.append(realmLi);
   const armyUi = makeBox('army', 'military');
   // Every box that can be cut off on a phone (the order of this list does not matter: each is measured).
   const cuttable = [...goodUi.values(), armyUi];
@@ -195,15 +220,14 @@ export function mountRealmPanels(
   const grid = el('div', 'box-grid');
   grid.append(realmId, lists.kingdom, lists.military);
   layout.status.append(grid);
-  // The player orders the boxes within their line (§14). On a phone People and Mood keep their own cells.
+  // The player orders the boxes within their line (§14). On a phone the realm cluster keeps its own row.
   const live = el('p', 'visually-hidden');
   live.setAttribute('role', 'status');
   live.setAttribute('aria-live', 'polite');
   layout.status.append(live);
   const boxLis = new Map<BoxId, HTMLElement>([
     ...RESOURCES.map((k): [BoxId, HTMLElement] => [k, goodUi.get(k)!.li]),
-    ['people', peopleUi.li],
-    ['mood', moodUi.li],
+    ['realm', realmLi],
     ['army', armyUi.li],
   ]);
   // On a phone with the bar closed, whatever lies below the bar's bottom edge is cut off (§14).
@@ -219,7 +243,7 @@ export function mountRealmPanels(
     live,
     initial: boxOrder.initial,
     save: boxOrder.save,
-    pinned: (id) => phone.matches && (id === 'people' || id === 'mood'),
+    pinned: (id) => phone.matches && id === 'realm',
     // A box cut off the bottom of the closed phone bar can't be reached (focusing it would scroll the bar).
     reachable: (id) => boxLis.get(id)!.dataset.shown !== 'false' && !clipped(boxLis.get(id)!),
     clipped,
@@ -527,22 +551,22 @@ export function mountRealmPanels(
       setText(ui.name, box.name);
       setText(ui.amount, box.amount);
       setText(ui.note, box.rate);
-      // Invisible but reserved on a wide screen; taking no room on a phone (§14).
+      // A good that isn't shown takes no room (§14).
       if (ui.li.dataset.shown !== String(box.shown)) ui.li.dataset.shown = String(box.shown);
       setState(ui.li, box.state, box.label);
     }
     // Line 2 is gone, not an empty row, until a military good or a soldier shows (§14).
     const military = militaryLineShown(realm);
     if (lists.military.hidden === military) lists.military.hidden = !military;
-    for (const [ui, box] of [
-      [peopleUi, peopleBox(realm)],
-      [moodUi, moodBox(realm)],
-      [armyUi, armyBox(realm)],
+    for (const [ui, box, at] of [
+      [peopleUi, peopleBox(realm), peopleCell],
+      [moodUi, moodBox(realm), moodCell],
+      [armyUi, armyBox(realm), armyUi.li],
     ] as const) {
       setText(ui.name, box.name);
       setText(ui.amount, box.value);
       setText(ui.note, box.note);
-      setState(ui.li, box.state, box.label);
+      setState(at, box.state, box.label);
     }
     // Line 2 starts a new row of the phone grid: its first shown box is marked, and the CSS puts it in column 1.
     const militaryBoxes = [...lists.military.children] as HTMLElement[];

@@ -60,7 +60,7 @@ body {
 .status-info p {
   margin: 0;
 }
-/* The stores bar (§14): the realm's name and year, then a box for its people, its mood and every good.
+/* The stores bar (§14): the realm's name and year, then the realm cluster (its people and its mood) and a box for every good.
    Every box is the same fixed width and its lines are padded text, so changing numbers never shift a
    neighbour. Gold and the weapon goods are only invisible until they matter, so the bar keeps its height. */
 .box-grid {
@@ -94,8 +94,12 @@ body {
 .realm-id .more {
   display: none;
 }
+/* A good that isn't shown yet (gold, hops, ale, apples) is invisible and sent to the end of line 1, after every box
+   that shows: it still reserves its room, so the bar keeps its height, but never leaves a gap in the middle of the
+   line. A military box that isn't shown takes no room at all (below), and line 2 comes after the invisible slots. */
 .box[data-shown='false'] {
   visibility: hidden;
+  order: 1;
 }
 /* The player orders the boxes (§14): a drag or long press picks one up, Alt+arrows move the focused one.
    The picked-up box is outlined (an outline never changes its size); the page and bar never move sideways. */
@@ -108,7 +112,7 @@ body {
      touchmove handler stops the scroll. A finger that drifts before the press is a scroll, not a drag. */
   touch-action: pan-y;
 }
-/* A box that can't move (People and Mood on a phone) is not a grab target. */
+/* A box that can't move (the realm cluster on a phone) is not a grab target. */
 .box[data-pinned='true'] {
   cursor: default;
 }
@@ -142,12 +146,13 @@ body {
 }
 /* Two lines (§14): line 2, the military, always starts a row of its own at every width, and is gone while
    it has nothing to show. A military box that is not shown takes no room, so one appearing only moves its
-   neighbours on line 2; line 1 keeps its invisible slots and never moves. */
+   neighbours on line 2. */
 .boxes.military {
   display: flex;
   flex: 0 0 100%;
   flex-wrap: wrap;
   gap: var(--gap);
+  order: 2;
 }
 .box[data-line='military'][data-shown='false'] {
   display: none;
@@ -173,20 +178,56 @@ body {
   border: 1px solid var(--line);
   white-space: pre;
 }
-/* The mood box (§14) is three boxes wide: its number beside its name, then its band and reasons on two
-   lines, always in full (never cut). Its three lines are as tall as any other box, so the bar keeps its height. */
-.box.mood {
-  width: calc(3 * var(--box-w) + 2 * var(--gap) - var(--box-x));
+/* The realm cluster (§14): the people and the mood in one frame. The people cell is a column of three lines;
+   beside it the mood cell has its number and band on one line, and under that its band and reasons on two
+   lines of 36 characters, always in full (never cut). Three lines, as tall as any other box, so the bar keeps
+   its height. */
+.box.realm {
+  --people-w: 16ch;
+  --mood-w: 36ch;
+  --cell-gap: 8px;
+  width: calc(var(--people-w) + var(--cell-gap) + var(--mood-w));
   display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 8px;
-  align-content: start;
+  grid-template-columns: var(--people-w) var(--mood-w);
+  grid-template-rows: auto auto auto;
+  column-gap: var(--cell-gap);
 }
-.box.mood .box-note {
-  grid-column: 1 / -1;
+.cell {
+  min-width: 0;
+}
+.cell.people {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  display: flex;
+  flex-direction: column;
+}
+.cell.mood {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  gap: 6px;
+}
+.box.realm > .box-note {
+  grid-column: 2;
+  grid-row: 2 / 4;
   white-space: normal;
   overflow: visible;
   height: calc(2em * var(--lh));
+}
+/* A cell is marked like a box (the word, and a border that is not colour alone), but by an outline, so a mark never
+   changes the cluster's size. */
+.cell:not([data-state='ok']) .box-note {
+  color: var(--ink);
+  font-weight: bold;
+}
+/* Its padding is taken back by its margin, so the text keeps its place and the mark has room around it. */
+.cell.people {
+  padding: 0 4px;
+  margin: 0 -4px;
+}
+.cell[data-state='full'] {
+  outline: 3px double var(--ink);
+  outline-offset: -1px;
 }
 .box-name {
   font-weight: bold;
@@ -247,7 +288,7 @@ body {
   }
 }
 /* The narrowest medium windows (700 to 719 px) trim 4 px of padding from every box, so the bar still fits six
-   to a row and keeps its three rows with the mood box three boxes wide. */
+   to a row and keeps its rows with the realm cluster next to the goods. */
 @media (min-width: 700px) and (max-width: 719px) {
   .box-grid {
     --box-x: 10px;
@@ -265,18 +306,19 @@ body {
 @media (max-width: 699px) {
   .app > .status {
     --box-w: 94px;
-    /* The column gap, and a box's padding and border (two sides each), which the mood box's width adds up. */
+    /* The column gap, and a box's padding and border (two sides each), which the realm cluster's width adds up. */
     --col-gap: 3px;
     --box-px: 5px;
     --box-pad: calc(2 * var(--box-px) + 2px);
     display: grid;
     grid-template-columns: repeat(3, var(--box-w));
+    grid-template-rows: 34px 44px;
     grid-auto-rows: 34px;
     justify-content: space-between;
     align-content: start;
     gap: 1px var(--col-gap);
-    /* Three rows and their gaps; the fourth row starts just past the bottom edge, so none of it shows. */
-    height: 108px;
+    /* Three rows (the cluster's is taller) and their gaps; the fourth row starts just past the bottom edge, so none of it shows. */
+    height: 118px;
     overflow: hidden;
     padding-top: 4px;
     padding-bottom: 0;
@@ -296,18 +338,18 @@ body {
     grid-column: 1;
   }
   .realm-id {
-    grid-column: 1;
+    grid-column: 1 / 3;
     grid-row: 1;
     /* Not clipped, so the toggle's focus ring and tap area show; above the boxes it reaches over. */
     position: relative;
     z-index: 1;
     overflow: visible;
-    width: var(--box-w);
+    width: calc(2 * var(--box-w) + var(--col-gap));
     font-size: 10px;
     line-height: 11px;
   }
   /* The toggle: a button in the name cell. Its tap area reaches up over the name and year and down over the
-     mood box: 44 px tall on a touch screen, 28 px with a mouse. */
+     realm cluster: 44 px tall on a touch screen, 28 px with a mouse. */
   .realm-id .more {
     position: relative;
     display: block;
@@ -371,17 +413,31 @@ body {
   .box[data-shown='false'] {
     display: none;
   }
-  .box.people {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  /* The mood box takes the whole of row 2: its number beside its name, then its band and reasons on two lines. */
-  .box.mood {
+  /* The realm cluster takes the whole of row 2, four lines tall: the people's name and amount beside the mood's
+     number and band, the free homes under the people, and the mood's band and reasons on two lines across the
+     whole width. */
+  .box.realm {
     grid-column: 1 / -1;
     grid-row: 2;
     width: calc(3 * var(--box-w) + 2 * var(--col-gap) - var(--box-pad));
+    height: 40px;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: repeat(4, 10px);
+    column-gap: 10px;
   }
-  .box.mood .box-note {
+  .cell.people {
+    grid-row: 1 / 3;
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: 10px 10px;
+    column-gap: 6px;
+  }
+  .cell.people .box-note {
+    grid-column: 1 / -1;
+  }
+  .box.realm > .box-note {
+    grid-column: 1 / -1;
+    grid-row: 3 / 5;
     height: 20px;
   }
 }

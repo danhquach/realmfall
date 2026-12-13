@@ -1,5 +1,5 @@
-import { BAND_INFO, moodBand } from './mood.ts';
-import { moodLine, moodReasons } from './moodTerms.ts';
+import { BAND_INFO, MOOD, moodBand } from './mood.ts';
+import { moodLine, moodReasons, moodTarget } from './moodTerms.ts';
 import { armoured, shownArms } from './army.ts';
 import { housingCap } from './buildings.ts';
 import { population, rates, soldiers } from './people.ts';
@@ -14,9 +14,10 @@ import {
 } from './model.ts';
 
 /**
- * The stores bar's boxes (docs/design.md §14): one per good, the realm's people and mood, and the army.
- * Line 1 holds the kingdom's goods, then people and mood; line 2 the military goods and the army (GOOD_LINES).
- * Every line is padded to a fixed length, so a box is the same width whatever the numbers do.
+ * The stores bar's boxes (docs/design.md §14): one per good, the realm cluster (the people and the mood in one
+ * frame) and the army. Line 1 holds the realm cluster, then the kingdom's goods; line 2 the military goods and
+ * the army (GOOD_LINES). A good's lines are padded to a fixed length, so its box is the same width whatever the
+ * numbers do; the cluster has a fixed width in the page.
  */
 
 /** A good that falls and would be empty within this many seconds is marked "Low" (§14). */
@@ -26,9 +27,9 @@ export const LOW_SECONDS = 30;
 export const BOX_CHARS = { number: 5, amount: 11, rate: 7, line: 12 } as const;
 
 /**
- * The mood box's last line (§14): its band and reasons, shown in full on `lines` lines of at least `chars`
- * characters each, never cut. The box is three boxes wide (12 characters of text each, 36 in all, plus its
- * padding), so 36 is what the CSS guarantees at every width; the tests wrap every line at 36.
+ * The mood cell's note (§14): its band and reasons, shown in full on `lines` lines of at least `chars`
+ * characters each, never cut. The cluster's mood column is 36 characters wide (--mood-w in page.css), so 36
+ * is what the CSS guarantees at every width; the tests wrap every line at 36.
  */
 export const MOOD_NOTE = { lines: 2, chars: 36 } as const;
 
@@ -109,7 +110,7 @@ export function moreCue(
   };
 }
 
-/** The people box and the mood box: a name, a value and a note, each padded. */
+/** The army box, and the people and mood cells of the realm cluster: a name, a value and a note. */
 export interface RealmBox {
   name: string;
   value: string;
@@ -117,6 +118,18 @@ export interface RealmBox {
   state: BoxState;
   label: string;
 }
+
+/** The longest the people cell's note can be: a count of 5 characters and " free homes" (§14). */
+export const PEOPLE_NOTE_MAX = 16;
+
+/** The people cell's third line (§14): "7 free homes", "1 free home", or "No homes free" when none is. */
+export function freeHomes(free: number): string {
+  if (!(free >= 1)) return 'No homes free';
+  return `${compact(free)} free ${Math.floor(free) === 1 ? 'home' : 'homes'}`;
+}
+
+/** How far the mood must be from its target to show it as rising or falling: one second of drift (§7). */
+const TREND_MIN = MOOD.drift;
 
 /** A whole number of at most 5 characters: "9999", "15k", "2M", then "G", "T" and "9e307". */
 export function compact(n: number): string {
@@ -183,7 +196,7 @@ export function storeBoxes(realm: Realm): StoreBox[] {
   });
 }
 
-/** The people box: people and housing, "Full" when there is no room (§5). */
+/** The people cell: people and housing, and the free homes; marked Full when there are none (§5). */
 export function peopleBox(realm: Realm): RealmBox {
   const people = population(realm);
   const housing = housingCap(realm);
@@ -192,7 +205,7 @@ export function peopleBox(realm: Realm): RealmBox {
   return {
     name: 'People',
     value: `${compact(people).padStart(BOX_CHARS.number)}/${compact(housing).padEnd(BOX_CHARS.number)}`,
-    note: (free <= 0 ? 'No room' : `Room ${compact(free)}`).padEnd(BOX_CHARS.line),
+    note: freeHomes(free),
     state,
     label: `People: ${people} housed in room for ${housing}`,
   };
@@ -219,16 +232,24 @@ export function militaryLineShown(realm: Realm): boolean {
   return soldiers(realm) > 0 || storeBoxes(realm).some((b) => b.line === 'military' && b.shown);
 }
 
-/** The mood box: the number, its band word and the two biggest reasons (§7). */
-export function moodBox(realm: Realm): RealmBox {
+/** Where the mood is heading (§7): under half a point from its target is steady. */
+export type MoodTrend = 'rising' | 'falling' | 'steady';
+
+const TREND_MARKS: Record<MoodTrend, string> = { rising: ' ▲', falling: ' ▼', steady: '' };
+
+/** The mood cell: the number and its band word with a mark for the drift, and the band with the two biggest reasons (§7). */
+export function moodBox(realm: Realm): RealmBox & { trend: MoodTrend } {
   const mood = Math.floor(realm.mood);
   const band = BAND_INFO[moodBand(realm.mood)].name;
   const reasons = moodReasons(realm);
+  const gap = moodTarget(realm) - realm.mood;
+  const trend: MoodTrend = gap >= TREND_MIN ? 'rising' : gap <= -TREND_MIN ? 'falling' : 'steady';
   return {
     name: 'Mood',
-    value: `${String(mood).padStart(3)}/100`,
+    value: `${mood} · ${band}${TREND_MARKS[trend]}`,
     note: reasons.length > 0 ? `${band}: ${reasons.join(', ')}` : band,
     state: 'ok',
-    label: moodLine(realm),
+    trend,
+    label: trend === 'steady' ? moodLine(realm) : `${moodLine(realm)} (${trend})`,
   };
 }

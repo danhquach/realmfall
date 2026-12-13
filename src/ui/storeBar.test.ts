@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { MOOD_NOTE, PEOPLE_NOTE_MAX } from '../core/realm.ts';
 
 const css = readFileSync(new URL('../page.css', import.meta.url), 'utf8');
 
@@ -44,19 +45,61 @@ describe('the stores bar boxes (§14)', () => {
     });
   });
 
-  describe('the mood box shows its whole line (§14)', () => {
-    it('is three boxes wide with a note that wraps, is never cut and has two lines of room', () => {
-      expect(css).toMatch(/\.box\.mood \{\s*width: calc\(3 \* var\(--box-w\)/);
-      const note = /\.box\.mood \.box-note \{[^}]*\}/.exec(css)?.[0] ?? '';
+  describe('the realm cluster shows the mood line in full (§14)', () => {
+    it('is one frame: one box, with cells that have no border of their own', () => {
+      expect(css).toMatch(/\.box\.realm \{[^}]*display: grid;/);
+      const cell = /\n\.cell \{[^}]*\}/.exec(css)?.[0] ?? '';
+      expect(cell).not.toMatch(/border|background/);
+      expect(css).not.toMatch(/\.box\.(people|mood)\b/);
+    });
+    it('has a people column wide enough for the free-homes line and a mood column of 36 characters', () => {
+      const realm = /\.box\.realm \{[^}]*\}/.exec(css)?.[0] ?? '';
+      expect(realm).toContain(`--people-w: ${PEOPLE_NOTE_MAX}ch;`);
+      expect(realm).toContain(`--mood-w: ${MOOD_NOTE.chars}ch;`);
+      expect(realm).toMatch(
+        /width: calc\(var\(--people-w\) \+ var\(--cell-gap\) \+ var\(--mood-w\)\);/,
+      );
+      expect(realm).toMatch(/grid-template-columns: var\(--people-w\) var\(--mood-w\);/);
+    });
+    it('puts the band and reasons in a note that wraps, is never cut and has two lines of room', () => {
+      const note = /\.box\.realm > \.box-note \{[^}]*\}/.exec(css)?.[0] ?? '';
       expect(note).toMatch(/white-space: normal;/);
       expect(note).toMatch(/overflow: visible;/);
       expect(note).toMatch(/height: calc\(2em \* var\(--lh\)\);/);
-    });
-    it('does not clamp or ellipsize the mood note on a phone', () => {
-      const phone = css.slice(css.indexOf('@media (max-width: 699px)'));
-      const note = /\.box\.mood \.box-note \{[^}]*\}/.exec(phone)?.[0] ?? '';
       expect(note).not.toMatch(/line-clamp|ellipsis/);
+    });
+    it('does not clamp or ellipsize the note on a phone, and gives it two lines across the whole width', () => {
+      const phone = css.slice(css.indexOf('@media (max-width: 699px)'));
+      const note = /\.box\.realm > \.box-note \{[^}]*\}/.exec(phone)?.[0] ?? '';
+      expect(note).not.toMatch(/line-clamp|ellipsis/);
+      expect(note).toMatch(/grid-column: 1 \/ -1;/);
       expect(note).toMatch(/height: 20px;/);
+    });
+    it('is the first full-width row of the phone bar, above the goods, and the name cell never leaves the row above', () => {
+      const phone = css.slice(css.indexOf('@media (max-width: 699px)'));
+      expect(phone).toMatch(/\.box\.realm \{\s*grid-column: 1 \/ -1;\s*grid-row: 2;/);
+      // The name cell covers the two columns left of New game, so no good can fill the cell beside it.
+      expect(phone).toMatch(/\.realm-id \{\s*grid-column: 1 \/ 3;\s*grid-row: 1;/);
+      expect(phone).toMatch(/grid-template-rows: 34px 44px;/);
+    });
+    it('marks a full people cell by an outline, which never changes the cluster size', () => {
+      const full = /\.cell\[data-state='full'\] \{[^}]*\}/.exec(css)?.[0] ?? '';
+      expect(full).toMatch(/outline: 3px double/);
+      expect(full).not.toMatch(/border|padding|width|height|margin/);
+    });
+  });
+
+  describe('a good that is not shown yet leaves no gap (§14)', () => {
+    it('is invisible and sent after every shown box of line 1, so its room is only reserved at the end', () => {
+      const hidden = /\n\.box\[data-shown='false'\] \{[^}]*\}/.exec(css)?.[0] ?? '';
+      expect(hidden).toMatch(/visibility: hidden;/);
+      expect(hidden).toMatch(/order: 1;/);
+      expect(hidden).not.toMatch(/display: none/);
+    });
+    it('keeps line 2 after those slots, and takes no room on a phone', () => {
+      expect(/\n\.boxes\.military \{[^}]*\}/.exec(css)?.[0]).toMatch(/order: 2;/);
+      const phone = css.slice(css.indexOf('@media (max-width: 699px)'));
+      expect(phone).toMatch(/\.box\[data-shown='false'\] \{\s*display: none;/);
     });
   });
 

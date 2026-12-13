@@ -19,6 +19,9 @@ import {
   PETITIONABLE,
   moreCue,
   peopleBox,
+  freeHomes,
+  PEOPLE_NOTE_MAX,
+  moodTarget,
   rateText,
   storeBoxes,
   storehouseLevel,
@@ -29,6 +32,9 @@ import {
   wrappedLines,
 } from './realm.ts';
 import { POLICIES, decide } from './sim.ts';
+
+/** The longest the mood cell's value can be: 3 digits, " · ", "Unhappy" and " ▲". */
+const MOOD_VALUE_MAX = 3 + 3 + 7 + 2;
 
 /** Plays `years` years, once a second, handing every second's realm to `seen`. */
 function play(years: number, policy: (typeof POLICIES)[number], seen: (r: Realm) => void): void {
@@ -188,8 +194,10 @@ describe('box width stays the same as the numbers change (§14 A steady screen)'
         }
         const people = peopleBox(realm);
         expect(people.value).toHaveLength(BOX_CHARS.amount);
-        expect(people.note).toHaveLength(BOX_CHARS.line);
-        expect(moodBox(realm).value).toHaveLength(7);
+        // The note and the mood's value are not padded: the cluster's cells have a fixed width in the page,
+        // and these are the longest they can be (a free-homes count is at most 5 characters).
+        expect(people.note.length).toBeLessThanOrEqual(PEOPLE_NOTE_MAX);
+        expect(moodBox(realm).value.length).toBeLessThanOrEqual(MOOD_VALUE_MAX);
       });
       expect(steps).toBe(100 * YEAR_SECONDS);
       // The marks do occur in a long run, so the lengths above were checked on marked boxes too.
@@ -273,12 +281,27 @@ describe('a box at its cap or falling to 0 is marked (§14)', () => {
     expect(empty.rate.trimEnd().endsWith('Out')).toBe(true);
   });
 
-  it('marks the people box Full when there is no room', () => {
+  it('marks the people cell Full when no home is free, and says how many are free otherwise', () => {
     const realm = createRealm(1);
     const full = peopleBox({ ...realm, buildings: { ...realm.buildings, house: 0 } });
     expect(full.state).toBe('full');
-    expect(full.note.trimEnd()).toBe('No room');
-    expect(peopleBox(realm).note.trimEnd()).toMatch(/^Room \d+$/);
+    expect(full.note).toBe('No homes free');
+    const open = peopleBox(realm);
+    expect(open.state).toBe('ok');
+    expect(open.note).toMatch(/^\d+ free homes$/);
+    expect(open.note).not.toMatch(/room/i);
+    expect(open.note.length).toBeLessThanOrEqual(PEOPLE_NOTE_MAX);
+  });
+
+  it('says "1 free home" for one, and compacts a big count', () => {
+    const free = freeHomes;
+    expect(free(1)).toBe('1 free home');
+    expect(free(2)).toBe('2 free homes');
+    expect(free(15_000)).toBe('15k free homes');
+    expect(free(0)).toBe('No homes free');
+    expect(free(-4)).toBe('No homes free');
+    expect(free(Number.NaN)).toBe('No homes free');
+    expect(`${free(99_999_999_999_999)} `.length).toBeLessThanOrEqual(PEOPLE_NOTE_MAX + 1);
   });
 });
 
@@ -286,9 +309,45 @@ describe('the realm boxes', () => {
   it('shows mood with its band word and its reasons', () => {
     const box = moodBox({ ...createRealm(1), mood: 46.7 });
     expect(box.name).toBe('Mood');
-    expect(box.value).toBe(' 46/100');
+    expect(box.value.startsWith('46 · Unhappy')).toBe(true);
     expect(box.note.startsWith('Unhappy')).toBe(true);
     expect(box.label).toMatch(/^Mood 46, Unhappy/);
+  });
+
+  it('marks the drift toward the target: ▲ rising, ▼ falling, nothing when steady', () => {
+    const base = createRealm(1);
+    const target = moodTarget(base);
+    const at = (mood: number) => moodBox({ ...base, mood });
+    const up = at(Math.max(0, target - 10));
+    const down = at(Math.min(100, target + 10));
+    const flat = at(target);
+    if (target >= 10) {
+      expect(up.trend).toBe('rising');
+      expect(up.value.endsWith(' ▲')).toBe(true);
+      expect(up.label).toMatch(/\(rising\)$/);
+    }
+    if (target <= 90) {
+      expect(down.trend).toBe('falling');
+      expect(down.value.endsWith(' ▼')).toBe(true);
+      expect(down.label).toMatch(/\(falling\)$/);
+    }
+    expect(flat.trend).toBe('steady');
+    expect(flat.value).toMatch(/^\d+ · [A-Za-z]+$/);
+    expect(flat.label).not.toMatch(/rising|falling/);
+    // Under half a point from the target is steady: it arrives within the second.
+    expect(at(target + 0.4).trend).toBe('steady');
+    expect(at(target - 0.4).trend).toBe('steady');
+  });
+
+  it('names every band and keeps the value inside the cell over every mood', () => {
+    for (let mood = 0; mood <= 100; mood += 0.5) {
+      const { value } = moodBox({ ...createRealm(1), mood });
+      expect(value.length).toBeLessThanOrEqual(MOOD_VALUE_MAX);
+      expect(
+        MOOD_BANDS.some((b) => value.includes(BAND_INFO[b].name)),
+        value,
+      ).toBe(true);
+    }
   });
 });
 
