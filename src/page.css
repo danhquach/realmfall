@@ -498,9 +498,14 @@ body {
 .notice.fallen strong {
   color: var(--negative);
 }
-/* A fallen realm's action panels are locked (inert) and dimmed. */
+/* A fallen realm's action panels are locked (inert) and dimmed by colour, never
+   by opacity: an opacity would take their text below 4.5:1 (docs/design.md §14). */
 [inert] {
-  opacity: 0.6;
+  color: var(--muted);
+}
+[inert] button {
+  color: var(--muted);
+  border-color: var(--line);
 }
 @media (max-width: 699px) {
   body {

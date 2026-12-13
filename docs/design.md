@@ -196,7 +196,7 @@ A realm with no one left has fallen, and the run is over.
 - **Notice:** from the first frame the realm is fallen (also right after a
   load or offline catch-up), a notice under the stores bar says "Hearthmoor
   has fallen." with a **Start a new realm** button (§11). Petitions,
-  Buildings, the build queue and Goals are locked and dimmed; People and the
+  Buildings, the build queue and Goals are locked and dimmed (their text turns to the muted colour; never an opacity, which would take it under 4.5:1, §14); People and the
   Chronicle stay readable.
 
 ## 5. Buildings
@@ -832,7 +832,7 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    - **Out:** under 1 and falling (the rate, shown to 0.1, is below 0). The cue "Out" and a dashed border in the alert colour, with the box in bold.
    - **Low:** falling and empty within 30 seconds at the current rate. The cue "Low" and a dashed border.
 
-   Out is checked first, then Full, then Low, so a box has one mark. A rate too small to show ("-0.0") is not falling. The cue sits on the rate's line and its tooltip says the whole box in a sentence ("Wood: 1500 of 1500, +15.6/s, full"). Contrast (WCAG 2.1 AA): every text colour is at least 4.5:1 against the background (light 13.2 ink, 5.2 muted, 5.8 alert; dark 13.6, 6.4, 7.6) and the Full, Low and Out borders at least 3:1 (ink 13.2 / 13.6, alert 5.8 / 7.6); the unmarked border is a decoration only and carries no meaning.
+   Out is checked first, then Full, then Low, so a box has one mark. A rate too small to show ("-0.0") is not falling. The cue sits on the rate's line and its tooltip says the whole box in a sentence ("Wood: 1500 of 1500, +15.6/s, full"). Contrast (WCAG 2.1 AA): every text colour is at least 4.5:1 against the background (light 13.2 ink, 5.2 muted, 5.8 alert; dark 13.6, 6.4, 7.6) and the Full, Low and Out borders at least 3:1 (ink 13.2 / 13.6, alert 5.8 / 7.6); the unmarked border is a decoration only and carries no meaning. **Every text colour of the page comes from the theme's variables, `--ink`, `--muted`, `--negative` and `--bg`, set once in the two blocks at the top of `page.css`** (light, and dark under `prefers-color-scheme`); no hex colour appears outside those blocks, every `color:` is a theme variable (the one literal colour left is a panel's translucent black drop shadow, which carries no text or meaning) and no rule dims text with `opacity` (only a locked building's sprite is faded). Measured in the page (1440 and 390 px, both themes, every tab, locked panels included) the lowest text contrast is 5.17:1 (light) and 6.39:1 (dark); a test (`src/ui/contrast.test.ts`) holds the palette, the no-opacity rule and the trait tier colours (§13) to 4.5:1. Large text (3:1) is not relied on.
 
    **Fixed width.** Every good's box is 12 characters of text wide plus its padding and border, whatever it says (the realm cluster is a fixed 52 characters, 16 for the people and 36 for the mood, whatever it says). Each line is padded to a set length: the amount line is 11 characters (amount and cap 5 each around the "/"), and the rate line 12 (the rate 7, a space and the cue 4). A number over 9999 is written short ("10k", "2M", "7G", "3T", then "1e300") so it never needs more. A marked box swaps a 1px border and 3px of padding for a 3px border and 1px of padding, so a mark never changes its size. The lengths hold over a 100-year run under every policy (tested), and a box is the same size marked or not (measured in the page).
 
