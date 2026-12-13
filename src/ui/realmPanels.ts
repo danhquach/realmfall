@@ -522,10 +522,11 @@ export function mountRealmPanels(
         if (!p) return;
         paintEntry(
           card,
-          petitionLine(p, CATEGORY_NAMES[category]),
-          petitionDetails(p, formatCost(p.cost)),
+          petitionLine(p),
+          petitionDetails(p, CATEGORY_NAMES[category], formatCost(p.cost)),
           repaintExpanded(openEntries, live, petitionKey(p.building)),
         );
+        card.line.classList.toggle('refuses', p.blocks.length > 0);
         setIcon(card.grant, '✓', grantName(p));
         setIcon(card.refuse, '✕', refuseName(p));
         setEnabled(card.grant, p.blocked === null);

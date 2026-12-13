@@ -6,15 +6,16 @@ import type { PetitionView } from '../core/petitions.ts';
  * icon buttons' full names and the expanded details. Pure, so it is unit-tested.
  */
 
-/** A petition's collapsed line: "Tavern · Civil · 11 of 134". */
-export function petitionLine(p: PetitionView, category: string): string {
-  return `${p.label} · ${category} · ${p.backers} of ${p.people}`;
+/** A petition's collapsed line: "Mill · Farmers · 90 of 763 back it", then "· refuses Mine" when a grant would refuse another. */
+export function petitionLine(p: PetitionView): string {
+  const line = `${p.label} · ${p.faction} · ${p.backers} of ${p.people} back it`;
+  return p.blocks.length > 0 ? `${line} · refuses ${p.blocks.join(', ')}` : line;
 }
 
 /** A petition's expanded details, one per line: faction, cost, gives, what a grant refuses, can it be granted. */
-export function petitionDetails(p: PetitionView, cost: string): string {
+export function petitionDetails(p: PetitionView, category: string, cost: string): string {
   const lines = [
-    `${p.faction} · ${p.backers} of ${p.people} · urgency ${Math.round(p.share * 100)}% of the people`,
+    `${p.faction} · ${category} · ${p.backers} of ${p.people} · urgency ${Math.round(p.share * 100)}% of the people`,
     `Costs ${cost}.`,
   ];
   if (p.gives) lines.push(`Gives: ${p.gives}.`);
@@ -23,9 +24,12 @@ export function petitionDetails(p: PetitionView, cost: string): string {
   return lines.join('\n');
 }
 
-/** The Grant icon's tooltip and accessible name; a greyed one says why. */
+/** The Grant icon's tooltip and accessible name; a greyed one says why, a conflicting one says what it refuses. */
 export function grantName(p: PetitionView): string {
-  return p.blocked === null ? `Grant ${p.label}` : `Grant ${p.label}: can't grant, ${p.blocked}`;
+  const base =
+    p.blocked === null ? `Grant ${p.label}` : `Grant ${p.label}: can't grant, ${p.blocked}`;
+  if (p.blocks.length === 0) return base;
+  return `${base}${p.blocked === null ? ':' : ';'} also refuses ${p.blocks.join(', ')}`;
 }
 
 export function refuseName(p: PetitionView): string {

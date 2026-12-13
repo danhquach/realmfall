@@ -716,6 +716,11 @@ h3 {
 .entry-toggle[aria-expanded='true'] .entry-line::before {
   content: '▾ ' / '';
 }
+/* A line that names a refusal wraps rather than cutting it short (§14). */
+.entry-line.refuses {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .entry-details {
   margin: 2px 0 0;
   padding: 0 4px 2px;
