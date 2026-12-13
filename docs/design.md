@@ -906,10 +906,15 @@ player's pointer or focus.
 - The Petitions and events tile keeps a fixed-height tile whether or not any are open, so
   Buildings never moves when one opens.
   On the dashboard the tile keeps its height and expanded entries scroll inside it. Collapsed entries are compact (a line and 2 px of gap), so a tile shows five of them at once at every width. Measured in the page at 1440×900, 1000×700, 390×844 and 320×568 with a realm that had 4 petitions and 2 event cards open: a collapsed entry is 32 px high with a mouse and 46 px on a touch screen (the line itself 30 and 44 px); five entries fit whole in the tile (199 px on the dashboard, 257 px on a phone), where the old cards showed one row of cards or one card; the Petitions, Buildings, Army and Chronicle tiles are exactly the same height as on the build before one-line entries, the page never scrolls on the dashboard, and nothing runs sideways.
-- A building's row never changes size: on the dashboard its button is a
-  fixed width, wide enough for the longest order; in narrower columns it
-  fills the row under the name, two lines high.
-- A command's button keeps one size whatever it says.
+- A building's button is short ("Build", "Build 3", "Upgrade") and keeps its size and place; the cost is a line
+  of its own that wraps in the row's text, never cut (§14), so a row's height follows its cost line. A locked row
+  or one at its max has no cost line (the button says what it needs, or that it is built), so such a row grows by that line
+  when it unlocks. This is the one deliberate change of size in a row; the tile scrolls inside itself, so nothing else moves.
+  Measured in the page (headless Chromium, the built page) on the Civil tab at 2270, 1440 and 1000 px with a mouse and at
+  390 and 320 px with touch, with each row's cost line set to the worst the game can write (five goods all short and a five-digit
+  work figure, 3 to 6 lines): no cost line is cut or outside its row, the button's text is whole (30 px high with a mouse, 44 px
+  with touch), and the page never scrolls sideways.
+- A command's button keeps its place and a short label; a long blocked reason (what it needs, queue full, a cap) wraps inside the button.
 - The People tile keeps a row for every job, then soldiers, recruits, the idle and the sick.
 - The Rivals tile keeps its three cards, each with the same lines and buttons whatever is known: an unknown fact says "?", a button that can't be pressed keeps its place and says why, and a conquered rival's card is taken by its replacement at once. On the narrowest dashboard (1000 to 1139 px) the column is about 190 px wide, so the four buttons take a row each, one line high, and a card is taller there (about 330 px against 287 px); each size is steady at its width. It sits at the top of the scrolling column, so it never changes the size of another tile.
 - The Army tile keeps a row for every unit type, a Wall line and the alert line (empty and borderless when no invasion is announced; §14 item 8), and its training list a fixed height of its own that scrolls inside.

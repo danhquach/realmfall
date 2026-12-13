@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { RESOURCES } from '../core/model.ts';
 import type { Resource } from '../core/model.ts';
-import { costLine } from './costText.ts';
+import {
+  CONSTRUCTION_INFO,
+  atMax,
+  createRealm,
+  orderCost,
+  orderWork,
+  unmetNeeds,
+} from '../core/realm.ts';
+import type { Construction } from '../core/realm.ts';
+import { costLine, rowCost } from './costText.ts';
 
 const stores = (over: Partial<Record<Resource, number>> = {}): Record<Resource, number> => {
   const s = {} as Record<Resource, number>;
@@ -27,5 +36,31 @@ describe('costLine', () => {
   });
   it('names the work alone for a free cost', () => {
     expect(costLine({}, stores(), 7)).toBe('Costs 7 work');
+  });
+});
+
+describe('rowCost', () => {
+  const all = Object.keys(CONSTRUCTION_INFO) as Construction[];
+  const realm = createRealm(1);
+
+  it('is the cost line of the order for a building that can be ordered', () => {
+    const open = all.find((c) => !atMax(realm, c) && unmetNeeds(realm, c).length === 0)!;
+    expect(rowCost(realm, open, 1)).toBe(
+      costLine(orderCost(realm, open, 1), realm.stores, orderWork(realm, open, 1)),
+    );
+  });
+  it('is hidden (null) while the building is locked: its button says what it needs', () => {
+    const locked = all.find((c) => !atMax(realm, c) && unmetNeeds(realm, c).length > 0)!;
+    expect(rowCost(realm, locked, 1)).toBeNull();
+  });
+  it('is hidden (null) at the top level of a levelled building', () => {
+    const top = {
+      ...realm,
+      storehouse: CONSTRUCTION_INFO.storehouse.max,
+      wall: CONSTRUCTION_INFO.wall.max,
+    };
+    expect(atMax(top, 'storehouse')).toBe(true);
+    expect(rowCost(top, 'storehouse', 1)).toBeNull();
+    expect(rowCost(top, 'wall', 1)).toBeNull();
   });
 });

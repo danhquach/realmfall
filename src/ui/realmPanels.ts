@@ -1,4 +1,4 @@
-import { costLine } from './costText.ts';
+import { rowCost } from './costText.ts';
 import {
   BUILD_MAX,
   CONSTRUCTION_INFO,
@@ -38,8 +38,6 @@ import {
   type HiddenMarks,
   needText,
   order,
-  orderCost,
-  orderWork,
   PETITIONABLE,
   JOB_ROW_NAMES,
   jobRows,
@@ -636,16 +634,10 @@ export function mountRealmPanels(
       li.classList.toggle('locked', locked);
       const done = have >= CONSTRUCTION_INFO[c].max;
       const block = orderBlock(realm, c, count);
-      const price = `${formatCost(orderCost(realm, c, count))}, ${orderWork(realm, c, count)} work`;
       // The cost is a wrapping line in the row's text, so it is never cut and a missing good is named (§14).
-      const showCost = !atMax(realm, c) && !locked;
-      cost.hidden = !showCost;
-      setText(
-        cost,
-        showCost
-          ? costLine(orderCost(realm, c, count), realm.stores, orderWork(realm, c, count))
-          : '',
-      );
+      const costText = rowCost(realm, c, count);
+      cost.hidden = costText === null;
+      setText(cost, costText ?? '');
       const next = have + queued(realm, c) + 1;
       if (atMax(realm, c)) setText(btn, !done ? 'Queued' : levelled ? 'Top level' : 'Built');
       else if (locked) setText(btn, `Needs: ${needs.map(needText).join(', ')}`);
@@ -654,14 +646,14 @@ export function mountRealmPanels(
       else if (levelled) setText(btn, 'Upgrade');
       else if (row.picker) setText(btn, `Build ${count}`);
       else setText(btn, 'Build');
-      // The button keeps one width (§14): cut short on screen, its full text a tooltip.
-      fullText(btn);
-      setLabel(
-        btn,
-        levelled && !atMax(realm, c) && !locked && !block
-          ? `${name}: Upgrade to level ${next} · ${price}`
-          : `${name}: ${btn.textContent}`,
-      );
+      // A long blocked reason (Needs: ..., Queue full, cap) wraps inside the button (§14); the tooltip and
+      // the aria-label carry the full order, with its cost.
+      const btnLabel =
+        costText !== null && !block
+          ? `${name}: ${levelled ? `Upgrade to level ${next}` : btn.textContent} · ${costText}`
+          : `${name}: ${btn.textContent}`;
+      setLabel(btn, btnLabel);
+      if (btn.title !== btnLabel) btn.title = btnLabel;
       setEnabled(btn, block === null);
       if (row.picker) {
         setText(row.picker.shown, `×${count}`);

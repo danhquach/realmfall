@@ -812,7 +812,6 @@ h3 {
 .building-list .order {
   flex: 1 1 auto;
   min-width: 0;
-  height: calc(2 * 1.25em + 8px);
   overflow: hidden;
   line-height: 1.25;
 }
