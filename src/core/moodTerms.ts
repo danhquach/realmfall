@@ -15,7 +15,13 @@ import {
   shortfall,
   tavernShare,
 } from './people.ts';
-import { PETITIONABLE, petitionReason, petitionTerms } from './petitions.ts';
+import {
+  PETITIONABLE,
+  petitionReason,
+  petitionsReason,
+  petitionsTerm,
+  petitionTerms,
+} from './petitions.ts';
 
 /** The target's base and term weights (§7). */
 export const MOOD_TERMS = {
@@ -61,6 +67,8 @@ export function allMoodReasons(): string[] {
   return [
     ...Object.values(REASONS),
     ...PETITIONABLE.map(petitionReason),
+    // At most one petition is open per petitionable building, so counts run 2..N.
+    ...Array.from({ length: PETITIONABLE.length - 1 }, (_, i) => petitionsReason(i + 2)),
     ...FACTIONS.map(demandReason),
   ];
 }
@@ -114,9 +122,11 @@ export function moodTarget(realm: Realm): number {
   return Math.min(MOOD.max, Math.max(MOOD.min, sum));
 }
 
-/** The two biggest current reasons, biggest first (§7). */
+/** The two biggest current reasons, biggest first (§7). Every waiting petition's term is summed into one reason. */
 export function moodReasons(realm: Realm): string[] {
-  return moodTerms(realm)
+  const own = new Set(petitionTerms(realm).map((t) => t.reason));
+  const petitions = petitionsTerm(realm);
+  return [...moodTerms(realm).filter((t) => !own.has(t.reason)), ...(petitions ? [petitions] : [])]
     .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
     .slice(0, 2)
     .map((t) => t.reason);

@@ -227,6 +227,46 @@ describe('mood target (design §7)', () => {
   });
 });
 
+describe('waiting petitions rank as one reason (design §7)', () => {
+  const waiting = (
+    buildings: ('mill' | 'bakery' | 'mine' | 'tavern' | 'blacksmith')[],
+    demand = 0,
+  ): Realm => {
+    const base = village(100, 100);
+    return {
+      ...base,
+      petitions: buildings.map((building) => ({ building, backers: 12, timer: 0, waited: 0 })),
+      factions: {
+        ...base.factions,
+        craftsmen: { ...base.factions.craftsmen, demand },
+      },
+    };
+  };
+
+  it('puts 5 petitions at a share of 0.12 ahead of a smaller demand term', () => {
+    const realm = waiting(['mill', 'bakery', 'mine', 'tavern', 'blacksmith'], 3);
+    const terms = moodTerms(realm);
+    expect(terms.map((t) => t.reason)).toContain('Craftsmen demand more');
+    expect(moodReasons(realm)).toEqual(['5 petitions waiting', 'a large realm']);
+    expect(moodLine({ ...realm, mood: 46 })).toBe(
+      'Mood 46, Unhappy: 5 petitions waiting, a large realm',
+    );
+  });
+
+  it('sums the terms, so the target is the same as with the terms apart', () => {
+    const realm = waiting(['mill', 'bakery', 'mine', 'tavern', 'blacksmith'], 3);
+    const apart = moodTerms(realm).reduce((s, t) => s + t.value, 50);
+    expect(moodTarget(realm)).toBeCloseTo(apart);
+    expect(apart).toBeCloseTo(50 - 12 - 7 - 3, 5);
+  });
+
+  it('names the building for one petition, and counts two or more', () => {
+    expect(moodReasons(waiting(['mill']))).toContain('Mill petition waiting');
+    expect(moodReasons(waiting(['mill', 'mine']))).toContain('2 petitions waiting');
+    expect(moodReasons(waiting([])).some((r) => /petition/.test(r))).toBe(false);
+  });
+});
+
 describe('mood over time (design §7)', () => {
   it('moves toward its target by 0.5 a second without passing it', () => {
     const realm = village(10, 20, 60);

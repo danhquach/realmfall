@@ -361,7 +361,7 @@ points per second (4 a year).
 | Hunger | −40 × shortfall s (§4) |
 | Crowding | −10 while population ≥ housing |
 | Realm size | −1 per 10 people past the first 30, at most −30 |
-| Waiting petitions | −20 × backer share, for each open petition (§8) |
+| Waiting petitions | −20 × backer share, for each open petition (§8); the reasons count them together (below) |
 | Demands | −1 per level of each faction's demand, 0 to 3 each (§8) |
 | Taverns | +20 × the share of people served by supplied Taverns |
 | Ale | +10 × the share of people served by Taverns that also serve ale |
@@ -405,6 +405,15 @@ The stores bar shows mood as a number with its band word and the two biggest
 current reasons ("Mood 46, Unhappy: crowded, Mill petition waiting"), never by
 colour alone. A band that costs something is marked and says what (§14): Unhappy
 "growth ×0.5, work ×0.85" and Angry "1 leaves every 8 s, work ×0.7".
+
+Waiting petitions count as one reason when the reasons are ranked: every open
+petition's term is summed (five petitions at a backer share of 0.12 each cost
+−12 together, though each alone costs only −2.4), and the sum competes with
+the other terms for the top two. It reads "N petitions waiting" ("Mood 7,
+Angry: 5 petitions waiting, a large realm"), or "Mill petition waiting" (the
+building's name) when only one is open, so the player sees that answering
+petitions is the fastest way to lift the mood. The target itself is unchanged:
+it adds the same terms either way.
 
 ## 8. Petitions
 
@@ -808,7 +817,7 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    - **Soldiers** (line 2): "Soldiers"; the soldiers standing ("17"); and "Armour 3", how many wear armour (§21). It is never marked.
    - **Realm cluster** (line 1, first): "who lives here and how they feel", one frame (one border, one background) with **People on the left and Mood on the right**, side by side at every width, so the two are never split by a gap or a line break. It is a fixed width in the page: a people column of 16 characters and a mood column of 36.
      - **People cell** (three lines): "People"; people and housing ("152/155"); and the free homes, "7 free homes" ("1 free home"; a count over 9999 is written short, "15k free homes"), or "No homes free" when none is, which marks the cell **Full**: the note in bold and a thick double outline around the cell, never colour alone. The cluster's frame itself is never marked.
-     - **Mood cell:** "Mood" and, beside it, the number and the band word ("7 · Angry") with a small arrow for the drift toward the mood's target (§7): ▲ rising, ▼ falling, nothing when it is within half a point of its target (steady). Every band keeps its word, so the mood is never shown by colour or arrow alone, and its tooltip says the drift, and for a marked band the effect ("Mood 7, Angry: crowded. 1 leaves every 8 s, work ×0.7 (rising)"). Under it, across the rest of the cluster's width, the band and the two biggest reasons (§7, "Unhappy: crowded, a large realm"), wrapped over **two lines** of 36 characters, shown in full at every width and never cut (Unhappy and Angry are marked, below, and their note is the effect on line 1 and the biggest reason on line 2); the longest line the game can make ("Content: Blacksmith petition waiting, Storehouse petition waiting", 65 characters) fits (tested over every band and every pair of reasons, and measured in the page at every pixel from 320 to 1600 px). On a phone the cluster is four lines tall and the note runs across its whole width (below). The tooltip of each cell still says the same words, but is no longer the only place they are shown. **Unhappy is marked like Low and Angry like Out:** a thick dashed outline around the cell (Angry's in the alert colour, with the cell and its note in bold), and the note names the effect on its first line ("1 leaves every 8 s, work ×0.7"; Unhappy "growth ×0.5, work ×0.85", the design's own numbers, §7) with the biggest reason under it; the tooltip says the effect too. A change of band is said once to a screen reader, politely ("Mood falls to Angry. 1 leaves every 8 s, work ×0.7."), through the bar's status line, never every second. Measured in the page at 1440, 1000, 390 and 320 px (mouse and touch), the marks change neither the cluster's size nor the bar's height and the page never scrolls.
+     - **Mood cell:** "Mood" and, beside it, the number and the band word ("7 · Angry") with a small arrow for the drift toward the mood's target (§7): ▲ rising, ▼ falling, nothing when it is within half a point of its target (steady). Every band keeps its word, so the mood is never shown by colour or arrow alone, and its tooltip says the drift, and for a marked band the effect ("Mood 7, Angry: crowded. 1 leaves every 8 s, work ×0.7 (rising)"). Under it, across the rest of the cluster's width, the band and the two biggest reasons (§7, "Unhappy: crowded, a large realm"), wrapped over **two lines** of 36 characters, shown in full at every width and never cut (Unhappy and Angry are marked, below, and their note is the effect on line 1 and the biggest reason on line 2); the longest line the game can make ("Content: Blacksmith petition waiting, Storehouse petition waiting", 65 characters; "N petitions waiting" is shorter than any one building's reason) fits (tested over every band and every pair of reasons, and measured in the page at every pixel from 320 to 1600 px). On a phone the cluster is four lines tall and the note runs across its whole width (below). The tooltip of each cell still says the same words, but is no longer the only place they are shown. **Unhappy is marked like Low and Angry like Out:** a thick dashed outline around the cell (Angry's in the alert colour, with the cell and its note in bold), and the note names the effect on its first line ("1 leaves every 8 s, work ×0.7"; Unhappy "growth ×0.5, work ×0.85", the design's own numbers, §7) with the biggest reason under it; the tooltip says the effect too. A change of band is said once to a screen reader, politely ("Mood falls to Angry. 1 leaves every 8 s, work ×0.7."), through the bar's status line, never every second. Measured in the page at 1440, 1000, 390 and 320 px (mouse and touch), the marks change neither the cluster's size nor the bar's height and the page never scrolls.
 
    Every good in the goods list (§3) gets a box, in that order to start with (the default order; the player can change it, see **Order** below), so a good added to the list gets one with no other change: grain, flour, bread, wood, ore, stone, tools, gold, hops, ale, apples, horses and the seven weapon goods (§21) today. The core goods always show.
 
