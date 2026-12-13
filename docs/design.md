@@ -156,6 +156,8 @@ Only **civilians** are sorted: everyone except soldiers, recruits (§21) and the
 the same decisions always give the same assignment. The People tile shows who
 does what, one row per job, then soldiers, recruits, the idle and the sick (6 farmers, 2 woodcutters, 2 idle at the start; §14).
 
+**Why people are idle.** Two things leave people idle. Usually every work place is filled ("No free work places."); the fix is more work places: Wheat farms, camps, mines and the other workplaces of §5. But millers, bakers and orchardists are taken on only as many as the food needs (steps 1-3 above), so their places can stand empty while people are idle; the reason is then "Mills, Bakeries and orchards take only as many as the food needs. More Wheat farms give them work." The builder places also stay empty while no site is worked; the Idle row's tooltip then adds that builders are taken on when a building site is worked. Once idle people are over 10% of the population, the People tile shows a one-line hint (§14).
+
 ### Growth
 
 +1 person every 4 s × the mood band's growth factor (§7) while grain plus
@@ -920,7 +922,7 @@ player's pointer or focus.
   work figure, 3 to 6 lines): no cost line is cut or outside its row, the button's text is whole (30 px high with a mouse, 44 px
   with touch), and the page never scrolls sideways.
 - A command's button keeps its place and a short label; a long blocked reason (what it needs, queue full, a cap) wraps inside the button.
-- The People tile keeps a row for every job, then soldiers, recruits, the idle and the sick.
+- The People tile keeps a row for every job, then soldiers, recruits, the idle and the sick. The Idle row's tooltip gives the reason ("No free work places.", or the food reason when mill, bakery or orchard places stand empty; §4). Under the rows is a one-line hint, "229 idle: no free work places. Build more." (or "N idle: Mills, Bakeries and orchards wait on food. Build more Wheat farms."), shown when idle people are over 10% of the population (`IDLE_HINT_SHARE`, `idleHint()` in `src/core/people.ts`); with no hint due the line keeps its place, hidden, so the tile never changes height. It is cut with an ellipsis in a narrow column and keeps its whole text as a tooltip.
 - The Rivals tile keeps its three cards, each with the same lines and buttons whatever is known: an unknown fact says "?", a button that can't be pressed keeps its place and says why, and a conquered rival's card is taken by its replacement at once. On the narrowest dashboard (1000 to 1139 px) the column is about 190 px wide, so the four buttons take a row each, one line high, and a card is taller there (about 330 px against 287 px); each size is steady at its width. It sits at the top of the scrolling column, so it never changes the size of another tile.
 - The Army tile keeps a row for every unit type, a Wall line and the alert line (not shown when no invasion is announced; §14 item 8), and its training list a fixed height of its own that scrolls inside (the list is hidden while nobody is training).
   Its count line wraps in a narrow column and always keeps two lines, so it never changes height. On a short window the tile scrolls

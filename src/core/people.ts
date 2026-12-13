@@ -532,6 +532,43 @@ export function peopleLine(realm: Realm): string {
   return parts.length > 0 ? parts.join(', ') : 'No one';
 }
 
+/** Idle people over this share of the population earn a hint on the People tile (§14). */
+export const IDLE_HINT_SHARE = 0.1;
+
+/** Jobs whose places the sort sizes by need, not by places (§4 steps 1-3): they can stand empty while people are idle. */
+const SIZED_JOBS = ['miller', 'baker', 'orchardist'] as const;
+
+/**
+ * Why people are idle (§4), or null when no one is. Usually every work place is filled; but millers, bakers and orchardists are
+ * taken on only as the food needs, so their places can stand empty (food), and the builder places stand empty while no site is worked.
+ */
+function idleCause(realm: Realm): { food: boolean; builders: boolean } | null {
+  if (realm.idle <= 0) return null;
+  return {
+    food: SIZED_JOBS.some((job) => realm.jobs[job] < places(realm, job)),
+    builders: realm.jobs.builder < places(realm, 'builder'),
+  };
+}
+
+/** The Idle row's tooltip (§4, §14): why people are idle, or null when no one is. */
+export function idleReason(realm: Realm): string | null {
+  const cause = idleCause(realm);
+  if (!cause) return null;
+  const why = cause.food
+    ? 'Mills, Bakeries and orchards take only as many as the food needs. More Wheat farms give them work.'
+    : 'No free work places.';
+  return cause.builders ? `${why} Builders are taken on when a building site is worked.` : why;
+}
+
+/** The People tile's one-line hint (§14): set once idle people pass 10% of the population, else null. */
+export function idleHint(realm: Realm): string | null {
+  const cause = idleCause(realm);
+  if (!cause || realm.idle <= population(realm) * IDLE_HINT_SHARE) return null;
+  return cause.food
+    ? `${realm.idle} idle: Mills, Bakeries and orchards wait on food. Build more Wheat farms.`
+    : `${realm.idle} idle: no free work places. Build more.`;
+}
+
 /**
  * The People tile's rows (§14): every job in the order of §4, zeros included, then the idle, so
  * each row keeps its place as people change jobs.

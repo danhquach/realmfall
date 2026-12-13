@@ -43,6 +43,8 @@ import {
   order,
   PETITIONABLE,
   JOB_ROW_NAMES,
+  idleHint,
+  idleReason,
   jobRows,
   toolsLine,
   queueView,
@@ -269,10 +271,13 @@ export function mountRealmPanels(
     jobList.append(li);
     return count;
   });
+  const IDLE_ROW = JOB_ROW_NAMES.indexOf('Idle');
   const toolsText = el('p', 'people-line');
   // People build their basic needs themselves (§6); everything else waits for the lord.
   const ownSites = el('p', 'own-sites');
-  peoplePanel.append(jobList, toolsText, ownSites);
+  // One line for the idle hint (§14): it keeps its place, hidden, when no hint is due.
+  const idleText = el('p', 'idle-hint');
+  peoplePanel.append(jobList, idleText, toolsText, ownSites);
 
   // One tab per category, in order, each with its own list (§5, §14). The chosen tab lives here, so
   // the redraws keep it.
@@ -604,6 +609,12 @@ export function mountRealmPanels(
     keepStop();
 
     jobRows(realm).forEach(({ count }, i) => setText(jobItems[i]!, String(count).padStart(4)));
+    setText(idleText, idleHint(realm) ?? '');
+    fullText(idleText);
+    idleText.style.visibility = idleText.textContent ? 'visible' : 'hidden';
+    const idleRow = jobItems[IDLE_ROW]!.parentElement!;
+    const why = idleReason(realm) ?? '';
+    if (idleRow.title !== why) idleRow.title = why;
     setText(toolsText, toolsLine(realm));
 
     setText(armyText, armyLine(realm));

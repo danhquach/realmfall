@@ -888,11 +888,21 @@ h3 {
 .jobs .count {
   white-space: pre;
 }
-/* The two lines under the jobs wrap in full, whatever the column width: the column scrolls, so no
-   line is ever cut at the tile's edge or ended with an ellipsis. */
+/* The idle hint (§14) is one line of fixed height, cut with an ellipsis (its full text is the
+   tooltip), so it never changes the tile's height, shown or hidden. */
+.panel .idle-hint {
+  margin: 6px 0 0;
+  min-height: 1.25em;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .panel .people-line {
   margin-top: 8px;
 }
+/* The two lines under the hint wrap in full, whatever the column width: the column scrolls, so no
+   line is ever cut at the tile's edge or ended with an ellipsis. */
 .panel .people-line,
 .panel .own-sites {
   overflow-wrap: anywhere;
