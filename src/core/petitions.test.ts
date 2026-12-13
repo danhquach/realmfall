@@ -297,7 +297,7 @@ describe('the petition as shown (§8)', () => {
       label: 'Storehouse level 1',
       backers: 3,
       people: 24,
-      asks: '3 of 24 people ask for this',
+      asks: '3 of 24 back it',
       share: 3 / 24,
       cost: { wood: 120 },
       blocked: null,

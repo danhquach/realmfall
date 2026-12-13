@@ -43,13 +43,20 @@ const event = {
 
 describe('one-line entries (§14)', () => {
   it('writes a petition line on one line', () => {
-    expect(petitionLine(petition, 'Civil')).toBe('Tavern · Civil · 11 of 134');
+    expect(petitionLine({ ...petition, blocks: [] })).toBe('Tavern · Farmers · 11 of 134 back it');
+  });
+
+  it('adds what a grant refuses to the line', () => {
+    expect(petitionLine(petition)).toBe('Tavern · Farmers · 11 of 134 back it · refuses Mine');
+    expect(petitionLine({ ...petition, blocks: ['Bakery', 'Tavern'] })).toContain(
+      '· refuses Bakery, Tavern',
+    );
   });
 
   it('puts every detail in the expanded text', () => {
-    const d = petitionDetails(petition, '10 wood');
+    const d = petitionDetails(petition, 'Civil', '10 wood');
     for (const part of [
-      'Farmers',
+      'Farmers · Civil',
       '11 of 134',
       '10 wood',
       'Room to drink',
@@ -59,13 +66,19 @@ describe('one-line entries (§14)', () => {
       expect(d).toContain(part);
     }
     expect(
-      petitionDetails({ ...petition, blocked: 'no room', blocks: [], gives: '' }, 'free'),
+      petitionDetails({ ...petition, blocked: 'no room', blocks: [], gives: '' }, 'Civil', 'free'),
     ).toContain("Can't grant: no room.");
   });
 
   it('names icon buttons in full, and a greyed one says why', () => {
-    expect(grantName(petition)).toBe('Grant Tavern');
-    expect(grantName({ ...petition, blocked: 'needs 10 wood' })).toContain('needs 10 wood');
+    expect(grantName({ ...petition, blocks: [] })).toBe('Grant Tavern');
+    expect(grantName({ ...petition, blocks: [], blocked: 'needs 10 wood' })).toContain(
+      'needs 10 wood',
+    );
+    expect(grantName(petition)).toBe('Grant Tavern: also refuses Mine');
+    expect(grantName({ ...petition, blocks: ['Bakery', 'Tavern'], blocked: 'needs 10 wood' })).toBe(
+      "Grant Tavern: can't grant, needs 10 wood; also refuses Bakery, Tavern",
+    );
     expect(refuseName(petition)).toBe('Refuse Tavern');
     expect(optionName(event.options[0])).toBe('Take them in: -30 grain, +3 people');
     expect(optionName(event.options[1])).toBe(

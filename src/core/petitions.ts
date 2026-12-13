@@ -296,7 +296,7 @@ export interface PetitionView {
   label: string;
   backers: number;
   people: number;
-  /** "3 of 12 people ask for this". */
+  /** "3 of 12 back it". */
   asks: string;
   /** Backer share, backers ÷ population, 0 to 1: the petition's urgency (§8). */
   share: number;
@@ -325,7 +325,7 @@ export function petitionView(realm: Realm): PetitionView[] {
         label: nextLabel(realm, p.building),
         backers,
         people,
-        asks: `${backers} of ${people} people ask for this`,
+        asks: `${backers} of ${people} back it`,
         share: people > 0 ? backers / people : 0,
         cost: orderCost(realm, p.building),
         gives: PETITION_RULES[p.building]?.gives(realm) ?? '',
