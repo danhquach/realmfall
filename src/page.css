@@ -764,7 +764,7 @@ h3 {
     text-overflow: ellipsis;
   }
 }
-/* The queue keeps a row for each of its slots. */
+/* While any site is queued, the queue keeps a row for each of its slots; an empty queue hides the list. */
 .queue li {
   flex-wrap: nowrap;
   /* A free slot is as tall as one with its Cancel button. */
@@ -890,13 +890,13 @@ h3 {
   margin: 0 0 4px;
   min-height: 2.8em;
 }
-/* The Wall and the announced invasion (§14, §22): the warning keeps three lines of height, empty or
-   not, and is cut there with its full text as a tooltip, so it never moves the rows below it. */
+/* The Wall and the announced invasion (§14, §22): the warning takes room only while an invasion is
+   announced, then keeps three lines of height, cut there with its full text as a tooltip. */
 .wall-line {
   margin: 0 0 2px;
 }
-/* An alert (§14, §22): the word "Invasion" and a border, never colour alone. Its box keeps its size
-   (three lines of warning, a row for what is needed) whether or not an invasion is announced. */
+/* An alert (§14, §22): the word "Invasion" and a border, never colour alone. Its box takes room only while an invasion is
+   announced, then keeps a fixed size (three lines of warning, a row for what is needed). */
 .warn-line {
   margin: 0 0 4px;
   padding: 2px 6px;
@@ -932,8 +932,10 @@ h3 {
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+/* A row wraps its Train button under the unit's name where the column is too narrow for both side by side
+   (the 1000 to 1139 px dashboard), so the button keeps its full text and nothing runs sideways. */
 .units li {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   justify-content: flex-start;
   gap: 2px 10px;
   padding: 1px 0;
@@ -965,6 +967,7 @@ h3 {
    cut (§14). */
 .units .order {
   flex: 0 0.2 22ch;
+  margin-left: auto;
   /* The 18ch is the text (the longest reason, "Needs a Barracks, a Stable", fits two lines of it) and the 22px
      is the button's 10px + 10px padding and 1px + 1px border, so the text box never gets narrower. */
   min-width: calc(18ch + 22px);
@@ -1378,7 +1381,9 @@ h3 {
      above (the Army tile scrolls in its row), so the Chronicle keeps the room it had: the queue's height
      open less collapsed (--queue-freed, from the same values as the slot's rows, so it is right for a
      mouse and a touch screen). */
-  .app:has(.queue-area .panel.collapsed):not(:has(.chronicle-area .panel.collapsed)) {
+  .app:has(.queue-area .panel.collapsed):not(:has(.queue[hidden])):not(
+      :has(.chronicle-area .panel.collapsed)
+    ) {
     grid-template-rows: auto minmax(0, auto) minmax(calc(11em + var(--queue-freed)), 1fr) auto;
   }
   .app:has(.chronicle-area .panel.collapsed) .army-area:not(:has(.panel.collapsed)) > .panel {

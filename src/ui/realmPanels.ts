@@ -360,7 +360,7 @@ export function mountRealmPanels(
   // row per queue place made once so a focused Cancel keeps focus.
   const armyPanel = panel('Army');
   const armyText = el('p', 'army-line');
-  // The Wall (§22) and the announced invasion (§22): the warning keeps three lines of height empty or not (§14).
+  // The Wall (§22) and the announced invasion (§22): the warning takes its room only while one is announced (§14).
   const wallText = el('p', 'wall-line');
   // An alert line: the word, the warning and its countdown, then what the realm lacks with a control.
   const warnLine = el('div', 'warn-line');
@@ -601,6 +601,8 @@ export function mountRealmPanels(
     setText(wallText, wallLine(realm));
     fullText(wallText);
     const alert = invasionAlert(realm);
+    if (alert === null) keepFocus(warnLine, trainStatus);
+    warnLine.hidden = alert === null;
     setText(warnBody, alert?.warning ?? '');
     warnLine.classList.toggle('active', alert !== null);
     warnWord.hidden = alert === null;
@@ -635,6 +637,8 @@ export function mountRealmPanels(
       );
       setLabel(cancel, `Cancel ${r.name}`);
     });
+    // With nobody training the list takes no room; it comes back, at its fixed height, with the first recruit (§14).
+    trainList.hidden = recruits.length === 0;
 
     lastRealm = realm;
     paintPetitions(realm);
@@ -702,7 +706,7 @@ export function mountRealmPanels(
     );
     queueRows.forEach(({ li, label, progress, cancel }, i) => {
       const o = view[i];
-      // Every slot keeps its row, so a site coming or going moves nothing else (§14).
+      // Every slot keeps its row while any site is queued, so a site going moves nothing else (§14).
       li.classList.toggle('empty', !o);
       progress.hidden = !o;
       cancel.hidden = !o;
@@ -729,5 +733,7 @@ export function mountRealmPanels(
       if (progress.value !== o.done) progress.value = o.done;
       setLabel(cancel, `Cancel ${o.label}`);
     });
+    // An empty queue is its one status line; the slots come back with the first site (§14).
+    queueList.hidden = view.length === 0;
   };
 }
