@@ -261,6 +261,24 @@ export function petitionReason(c: Construction): string {
   return `${CONSTRUCTION_INFO[c].name} petition waiting`;
 }
 
+/**
+ * The waiting petitions as the one reason that ranks (§7): their terms summed, read "N petitions waiting",
+ * or "<Building> petition waiting" for one. Null while none costs anything.
+ */
+export function petitionsTerm(realm: Realm): { reason: string; value: number } | null {
+  const terms = petitionTerms(realm).filter((t) => t.value !== 0);
+  if (terms.length === 0) return null;
+  return {
+    reason: terms.length === 1 ? terms[0]!.reason : petitionsReason(terms.length),
+    value: terms.reduce((s, t) => s + t.value, 0),
+  };
+}
+
+/** The reason for `n` petitions waiting together (§7): "3 petitions waiting". */
+export function petitionsReason(n: number): string {
+  return `${n} petitions waiting`;
+}
+
 /** Mood's target is lowered by 20 × backer share for each open petition (§7), reason "<Building> petition waiting". */
 export function petitionTerms(realm: Realm): { reason: string; value: number }[] {
   return realm.petitions.map((p) => ({
