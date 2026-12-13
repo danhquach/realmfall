@@ -960,9 +960,64 @@ h3 {
 .controls {
   align-items: center;
 }
-.fold {
-  min-height: 28px;
-  padding: 2px 8px;
+/* Collapsible tiles (§14): the heading holds a toggle and, while collapsed, what needs attention. The
+   body is a wrapper that adds no box of its own, so each tile's own layout still reaches its content. */
+.tile-body {
+  display: contents;
+}
+.panel h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 4px;
+  min-width: 0;
+}
+/* As tall as the heading it sits in, on a mouse and on a touch screen alike: a touch screen gets its
+   44 px target from an invisible area around the toggle (below), which adds no height. */
+.tile-toggle {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  white-space: nowrap;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+}
+.tile-toggle .mark {
+  margin-right: 0.5ch;
+}
+.tile-toggle:hover {
+  text-decoration: underline;
+}
+.attention {
+  display: none;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  letter-spacing: normal;
+  text-transform: none;
+  font-weight: normal;
+}
+.panel.collapsed .attention:not(:empty) {
+  display: block;
+}
+.panel.collapsed > .tile-body {
+  display: none;
+}
+/* A collapsed tile is its heading row alone. */
+.panel.collapsed h2 {
+  margin-bottom: 0;
+}
+.panel.collapsed .panel-head > .note,
+.panel.collapsed .chronicle-head > .fresh {
+  display: none;
 }
 /* Denser panels, so more fits. */
 .app {
@@ -999,9 +1054,21 @@ h3 {
   }
 }
 @media (pointer: coarse) {
-  .fold,
   .chronicle-head .fresh {
     min-height: 44px;
+  }
+  /* A tile has 12 px above its heading instead of 8 (4 px taller than on a mouse), so the toggle's 44 px
+     target fits inside its own tile: a column that clips or scrolls can't cut it, and it never reaches
+     over a neighbouring tile. */
+  .panel {
+    padding-top: 12px;
+  }
+  .tile-toggle::after {
+    content: '';
+    position: absolute;
+    /* 44 px in all: the heading's 24 px, 12 px above it (the tile's padding) and 8 px below it (exactly the
+       8 px under a heading), never over the body, so a control there keeps its taps. */
+    inset: -12px -4px -8px;
   }
 }
 /* A queue row never pushes its Cancel button out of a narrow column. */
@@ -1075,11 +1142,18 @@ h3 {
     height: auto;
     min-height: 0;
   }
+  .chronicle-area .chronicle.collapsed {
+    flex: none;
+  }
 }
 /* Wide: a dashboard (§14). Decisions on the left (Petitions over Buildings), People over Goals in
    the middle, the build queue under both, the Chronicle on the right. Each tile keeps its place. */
 @media (min-height: 700px) and (min-width: 1000px) {
   .app {
+    /* The queue's button row, and the height a collapsed queue frees: its slot (two label lines, the button
+       row, 4 px of row gap, 8 px of padding, 2 px of border) and the 8 px under its heading. */
+    --queue-button: 30px;
+    --queue-freed: calc(2 * 1.4em + var(--queue-button) + 22px);
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 0.8fr) minmax(0, 0.9fr);
     /* The Army row is as tall as its tile unless the window is short, when the tile scrolls and the Chronicle keeps 11em. */
     grid-template-rows: auto minmax(0, auto) minmax(11em, 1fr) auto;
@@ -1161,7 +1235,7 @@ h3 {
   .queue-area .queue li {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: calc(2 * 1.4em) 30px;
+    grid-template-rows: calc(2 * 1.4em) var(--queue-button);
     align-items: center;
     gap: 4px 6px;
     height: auto;
@@ -1192,8 +1266,53 @@ h3 {
   }
 }
 @media (min-height: 700px) and (min-width: 1000px) and (pointer: coarse) {
-  .queue-area .queue li {
-    grid-template-rows: calc(2 * 1.4em) 44px;
+  .app {
+    --queue-button: 44px;
+  }
+}
+/* Collapsed tiles hand their space to their neighbours (§14). A collapsed Army or queue tile shrinks its
+   row, and the Chronicle, which spans the rows below the Army and beside the queue, takes it. */
+@media (min-height: 700px) and (min-width: 1000px) {
+  /* A collapsed Chronicle gives its column to the Army, which then takes the rest of the height. */
+  .app:has(.chronicle-area .panel.collapsed) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'bar bar bar'
+      'decide village army'
+      'queue queue log';
+  }
+  /* The Chronicle's room is its own rows plus the queue's; a collapsed queue leaves its row to the tiles
+     above (the Army tile scrolls in its row), so the Chronicle keeps the room it had: the queue's height
+     open less collapsed (--queue-freed, from the same values as the slot's rows, so it is right for a
+     mouse and a touch screen). */
+  .app:has(.queue-area .panel.collapsed):not(:has(.chronicle-area .panel.collapsed)) {
+    grid-template-rows: auto minmax(0, auto) minmax(calc(11em + var(--queue-freed)), 1fr) auto;
+  }
+  .app:has(.chronicle-area .panel.collapsed) .army-area:not(:has(.panel.collapsed)) > .panel {
+    box-sizing: border-box;
+    min-height: 100%;
+  }
+  /* A collapsed Buildings tile gives its height to Petitions; one collapsed Petitions tile already
+     gives its height to Buildings, which fills the column. */
+  .actions:has(.buildings-area .panel.collapsed):not(:has(.petitions-area .panel.collapsed))
+    .petitions-area {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+  .actions:has(.buildings-area .panel.collapsed):not(:has(.petitions-area .panel.collapsed))
+    .petitions-area
+    > .panel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .actions:has(.buildings-area .panel.collapsed):not(:has(.petitions-area .panel.collapsed))
+    .petitions {
+    height: auto;
+    flex: 1;
+    min-height: 0;
   }
 }
 /* Medium: decisions on the left; the village over the Chronicle on the right. */
@@ -1206,6 +1325,14 @@ h3 {
       'bar bar'
       'decide village'
       'decide log';
+  }
+  /* Collapsed tiles hand their space to their neighbours (§14): the Chronicle takes the right column
+     when every village tile is collapsed, and the village takes it when the Chronicle is. */
+  .app:not(:has(.village-area .panel:not(.collapsed))) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .app:has(.chronicle-area .panel.collapsed) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
 }
 /* Phone: one area at a time, picked on the tab bar, with the full height. */

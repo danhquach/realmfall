@@ -5,6 +5,7 @@ import {
   type ChronicleKind,
   type Realm,
 } from '../core/realm.ts';
+import { makeCollapsible } from './collapsible.ts';
 
 const KIND_NAMES: Record<ChronicleKind, string> = {
   petitions: 'Petitions',
@@ -77,6 +78,7 @@ export function mountChronicle(root: HTMLElement): (realm: Realm) => void {
   head.className = 'chronicle-head';
   head.append(heading, fresh);
   section.append(head, filters, scroller, live);
+  makeCollapsible(section, 'chronicle');
   root.append(section);
 
   /** Shown lines added while the player was reading older ones. */
