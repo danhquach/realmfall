@@ -27,8 +27,10 @@ import {
   cancelOrder,
   grant,
   armyBox,
+  bandAnnouncement,
   GOOD_LINES,
   militaryLineShown,
+  moodBand,
   moodBox,
   moreCue,
   peopleBox,
@@ -36,6 +38,7 @@ import {
   type BoxState,
   type HeaderLine,
   type HiddenMarks,
+  type MoodBand,
   needText,
   order,
   PETITIONABLE,
@@ -225,6 +228,7 @@ export function mountRealmPanels(
   live.setAttribute('role', 'status');
   live.setAttribute('aria-live', 'polite');
   layout.status.append(live);
+  let lastBand: MoodBand | undefined;
   const boxLis = new Map<BoxId, HTMLElement>([
     ...RESOURCES.map((k): [BoxId, HTMLElement] => [k, goodUi.get(k)!.li]),
     ['realm', realmLi],
@@ -567,6 +571,12 @@ export function mountRealmPanels(
       setText(ui.amount, box.value);
       setText(ui.note, box.note);
       setState(at, box.state, box.label);
+    }
+    // The band is said once when it changes, politely, not every second (§14).
+    const band = moodBand(realm.mood);
+    if (band !== lastBand) {
+      if (lastBand !== undefined) setText(live, bandAnnouncement(lastBand, band));
+      lastBand = band;
     }
     // Line 2 starts a new row of the phone grid: its first shown box is marked, and the CSS puts it in column 1.
     const militaryBoxes = [...lists.military.children] as HTMLElement[];

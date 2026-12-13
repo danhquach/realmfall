@@ -210,7 +210,7 @@ body {
 .box.realm > .box-note {
   grid-column: 2;
   grid-row: 2 / 4;
-  white-space: normal;
+  white-space: pre-line;
   overflow: visible;
   height: calc(2em * var(--lh));
 }
@@ -221,13 +221,32 @@ body {
   font-weight: bold;
 }
 /* Its padding is taken back by its margin, so the text keeps its place and the mark has room around it. */
-.cell.people {
+.cell.people,
+.cell.mood {
   padding: 0 4px;
   margin: 0 -4px;
 }
 .cell[data-state='full'] {
   outline: 3px double var(--ink);
   outline-offset: -1px;
+}
+/* The mood cell: Unhappy is marked like Low (dashed), Angry like Out (dashed in the alert colour, in bold); its
+   note, which names what the band costs, is bold too. The band word is always in the cell. */
+.cell[data-state='low'],
+.cell[data-state='out'] {
+  outline: 3px dashed var(--ink);
+  outline-offset: -1px;
+}
+.cell[data-state='out'] {
+  outline-color: var(--negative);
+  font-weight: bold;
+}
+.box.realm:has(.cell.mood:not([data-state='ok'])) > .box-note {
+  color: var(--ink);
+  font-weight: bold;
+}
+.box.realm:has(.cell.mood[data-state='out']) > .box-note {
+  color: var(--negative);
 }
 .box-name {
   font-weight: bold;
