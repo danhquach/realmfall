@@ -576,15 +576,6 @@ h3 {
 .subtitle {
   white-space: pre;
 }
-/* Two rows each, whatever the column width: cut short with the full text as a tooltip. */
-.own-sites {
-  height: 3em;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
 .note[tabindex='-1']:focus {
   outline: 1px dashed var(--muted);
 }
@@ -822,11 +813,14 @@ h3 {
 .jobs .count {
   white-space: pre;
 }
+/* The two lines under the jobs wrap in full, whatever the column width: the column scrolls, so no
+   line is ever cut at the tile's edge or ended with an ellipsis. */
 .panel .people-line {
   margin-top: 8px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+.panel .people-line,
+.panel .own-sites {
+  overflow-wrap: anywhere;
 }
 
 /* People and Goals are plain children of the village area except on the wide dashboard, where

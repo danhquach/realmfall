@@ -862,7 +862,10 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    (farmers, millers, bakers, woodcutters, miners, quarrymen, hoppers, brewers, orchardists, herders, smiths, Tavern keepers, builders,
    fletchers, armourers), then soldiers, recruits and the idle; then the tools line (§5) and what people are building on their own
    (§6: "People are building on their own: House, Wheat farm."), each on its own
-   row.
+   row. Those two lines wrap in full at any column width, never cut at the tile's edge or ended
+   with an ellipsis; the middle column scrolls, so a longer tile only moves Goals down (measured
+   in the page at 1440×900, 1000×700 and 2270×1290, mouse and touch: the last line of the tile
+   sits inside it, no line is clipped, the page never scrolls).
 6. **Goals** (§10): its "Next:" line, a note and every goal; a collapsible tile like the rest (above), collapsed at the start.
 7. **Rivals** (§23): a card per rival, always three, each the same size: its name, level and stance; its army, wall and people, and its stores, each with the year it was scouted or "?"; the win chance or "?" until its facts are scouted; and the buttons **Scout** (40 grain), **Tribute** (30 gold), **Plunder** and **Conquer**. A button that can't be pressed says why on itself, like Train ("No soldiers", "Needs gold: 0 / 30", "At peace"). On the wide dashboard it is the first tile of the middle column, which scrolls as one, so the buttons that call off an announced invasion are in view without scrolling; on a phone it is in the Realm tab, over People, so there is no new tab.
 8. **Army** (§21): a row per unit type, always the same six, each with how many

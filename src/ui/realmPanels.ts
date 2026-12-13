@@ -571,7 +571,6 @@ export function mountRealmPanels(
 
     jobRows(realm).forEach(({ count }, i) => setText(jobItems[i]!, String(count).padStart(4)));
     setText(toolsText, toolsLine(realm));
-    fullText(toolsText);
 
     setText(armyText, armyLine(realm));
     fullText(armyText);
@@ -669,7 +668,6 @@ export function mountRealmPanels(
         ? `People are building on their own: ${theirs.join(', ')}.`
         : "People build Houses, Wheat farms and Woodcutter's camps on their own when they need them.",
     );
-    fullText(ownSites);
     setText(
       queueStatus,
       view.length === 0
