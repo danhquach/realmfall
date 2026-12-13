@@ -47,6 +47,9 @@ import {
   idleReason,
   jobRows,
   toolsLine,
+  PLAGUE_HELP,
+  plagueLine,
+  sickCount,
   queueView,
   petitionView,
   queued,
@@ -78,7 +81,7 @@ import { mountGoalsPanel } from './goalsPanel.ts';
 import { mountRivalsPanel } from './rivalsPanel.ts';
 import type { Layout } from './layout.ts';
 import { spriteUrl } from './sprites.ts';
-import { invasionAttention, openAttention } from './tilePrefs.ts';
+import { invasionAttention, openAttention, plagueAttention } from './tilePrefs.ts';
 import { ALERT_WORD, invasionAlert } from './invasionAlert.ts';
 
 /** Applies a player action: the caller swaps in the returned realm and redraws. */
@@ -272,12 +275,18 @@ export function mountRealmPanels(
     return count;
   });
   const IDLE_ROW = JOB_ROW_NAMES.indexOf('Idle');
+  // One line for the idle hint (§14): it keeps its place, hidden, when no hint is due.
+  const idleText = el('p', 'idle-hint');
+  // A plague shows here while it runs, with what helps (§12, §14); always two one-line rows so the tile keeps its height.
+  const plagueText = el('span');
+  const plagueHelp = el('span', undefined, PLAGUE_HELP);
+  plagueHelp.title = PLAGUE_HELP;
+  const plagueBlock = el('p', 'plague-line');
+  plagueBlock.append(plagueText, plagueHelp);
   const toolsText = el('p', 'people-line');
   // People build their basic needs themselves (§6); everything else waits for the lord.
   const ownSites = el('p', 'own-sites');
-  // One line for the idle hint (§14): it keeps its place, hidden, when no hint is due.
-  const idleText = el('p', 'idle-hint');
-  peoplePanel.append(jobList, idleText, toolsText, ownSites);
+  peoplePanel.append(jobList, idleText, plagueBlock, toolsText, ownSites);
 
   // One tab per category, in order, each with its own list (§5, §14). The chosen tab lives here, so
   // the redraws keep it.
@@ -471,7 +480,7 @@ export function mountRealmPanels(
   // Every tile collapses (§14); a collapsed heading keeps what needs attention in view.
   const petitionsTile = makeCollapsible(petitionsPanel, 'petitions');
   const buildingsTile = makeCollapsible(buildingsPanel, 'buildings');
-  makeCollapsible(peoplePanel, 'people');
+  const peopleTile = makeCollapsible(peoplePanel, 'people');
   makeCollapsible(queuePanel, 'queue');
   layout.petitions.append(petitionsPanel);
   layout.buildings.append(buildingsPanel);
@@ -616,6 +625,10 @@ export function mountRealmPanels(
     const idleRow = jobItems[IDLE_ROW]!.parentElement!;
     const why = idleReason(realm) ?? '';
     if (idleRow.title !== why) idleRow.title = why;
+    setText(plagueText, plagueLine(realm));
+    fullText(plagueText);
+    plagueText.dataset.active = String(sickCount(realm) > 0);
+    peopleTile.setAttention(plagueAttention(sickCount(realm)));
     setText(toolsText, toolsLine(realm));
 
     setText(armyText, armyLine(realm));
