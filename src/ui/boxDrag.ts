@@ -36,7 +36,7 @@ export interface BoxOrderDeps {
   save: (order: BoxOrder) => void;
   /** Whether the player can see and focus a box now: shown, and not cut off the bottom of a closed phone bar. */
   reachable: (id: BoxId) => boolean;
-  /** People and Mood have their own cells on a phone, so they can't be moved there. */
+  /** The realm cluster has its own row on a phone, so it can't be moved there. */
   pinned: (id: BoxId) => boolean;
   /** Whether a control is cut off the bottom of the closed phone bar. */
   clipped: (el: HTMLElement) => boolean;
@@ -110,7 +110,7 @@ export function mountBoxOrder(deps: BoxOrderDeps): () => void {
     for (const [id, li] of boxes) {
       const want = id === stop ? '0' : '-1';
       if (li.getAttribute('tabindex') !== want) li.setAttribute('tabindex', want);
-      // A box that can't move (People and Mood on a phone) has no hint and no grab cursor.
+      // A box that can't move (the realm cluster on a phone) has no hint and no grab cursor.
       const movable = !pinned(id);
       if ((li.dataset.pinned === 'true') === movable) {
         if (movable) delete li.dataset.pinned;

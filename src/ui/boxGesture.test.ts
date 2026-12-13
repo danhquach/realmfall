@@ -103,25 +103,25 @@ describe('key presses', () => {
 describe('why a key press could not move a box', () => {
   const none = () => false;
   const all = () => true;
-  const phonePinned = (id: BoxId) => id === 'people' || id === 'mood';
+  const phonePinned = (id: BoxId) => id === 'realm';
   it('says "already" only at a real end of the line', () => {
-    expect(blockedText(BEFORE, 'grain', -1, { shown: all, pinned: none })).toBe(
-      'Grain is already first on the kingdom line.',
+    expect(blockedText(BEFORE, 'realm', -1, { shown: all, pinned: none })).toBe(
+      'People and Mood is already first on the kingdom line.',
     );
     expect(blockedText(BEFORE, 'army', 1, { shown: all, pinned: none })).toBe(
       'Soldiers is already last on the military line.',
     );
   });
   it('treats boxes that are not shown as no box', () => {
-    const lastShown = (id: BoxId) => id !== 'people' && id !== 'mood';
+    const lastShown = (id: BoxId) => id !== 'realm';
     expect(blockedText(BEFORE, 'apples', 1, { shown: lastShown, pinned: none })).toBe(
       'Apples is already last on the kingdom line.',
     );
   });
   it('names pinned People and Mood instead of claiming an end', () => {
-    const text = blockedText(BEFORE, 'apples', 1, { shown: all, pinned: phonePinned });
+    const text = blockedText(BEFORE, 'grain', -1, { shown: all, pinned: phonePinned });
     expect(text).not.toMatch(/already/);
-    expect(text).toContain('People and Mood');
+    expect(text).toBe("Grain can't move past People and Mood, which keep their place on a phone.");
   });
   it('says to open the bar when the boxes that follow are only cut off', () => {
     expect(blockedText(BEFORE, 'flour', 1, { shown: all, pinned: none })).toBe(OPEN_BAR_TEXT);
@@ -133,8 +133,8 @@ describe('why a key press could not move a box', () => {
     );
   });
   it('says a pinned box keeps its place', () => {
-    expect(blockedText(BEFORE, 'mood', -1, { shown: all, pinned: phonePinned })).toBe(
-      'Mood keeps its place on a phone.',
+    expect(blockedText(BEFORE, 'realm', -1, { shown: all, pinned: phonePinned })).toBe(
+      'People and Mood keeps its place on a phone.',
     );
   });
 });

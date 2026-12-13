@@ -21,12 +21,10 @@ import {
 const DEFAULT = defaultOrder();
 
 describe('the default order (§14)', () => {
-  it('puts every good on its own line in goods-list order, then people and mood, then the army', () => {
-    expect(DEFAULT.kingdom.slice(-2)).toEqual(['people', 'mood']);
+  it('puts the realm cluster first, then every good on its own line in goods-list order, and the army last on line 2', () => {
+    expect(DEFAULT.kingdom[0]).toBe('realm');
     expect(DEFAULT.military.at(-1)).toBe('army');
-    expect(DEFAULT.kingdom.slice(0, -2)).toEqual(
-      RESOURCES.filter((g) => GOOD_LINES[g] === 'kingdom'),
-    );
+    expect(DEFAULT.kingdom.slice(1)).toEqual(RESOURCES.filter((g) => GOOD_LINES[g] === 'kingdom'));
     expect(DEFAULT.military.slice(0, -1)).toEqual(
       RESOURCES.filter((g) => GOOD_LINES[g] === 'military'),
     );
@@ -34,7 +32,7 @@ describe('the default order (§14)', () => {
   it('holds every box exactly once', () => {
     const all = [...DEFAULT.kingdom, ...DEFAULT.military];
     expect(new Set(all).size).toBe(all.length);
-    expect(all.length).toBe(RESOURCES.length + 3);
+    expect(all.length).toBe(RESOURCES.length + 2);
   });
 });
 
@@ -165,7 +163,7 @@ describe('moving boxes', () => {
   it('clamps a place past the ends and leaves the order alone when nothing moves', () => {
     expect(placeBox(DEFAULT, 'wood', 999).kingdom.at(-1)).toBe('wood');
     expect(placeBox(DEFAULT, 'wood', -5).kingdom[0]).toBe('wood');
-    expect(placeBox(DEFAULT, 'grain', 0)).toBe(DEFAULT);
+    expect(placeBox(DEFAULT, 'realm', 0)).toBe(DEFAULT);
   });
   it('can never put a box on the other line', () => {
     for (const id of [...DEFAULT.kingdom, ...DEFAULT.military]) {
@@ -175,27 +173,32 @@ describe('moving boxes', () => {
     }
   });
   it('moves one step with the keyboard and stops at the ends', () => {
-    expect(moveBox(DEFAULT, 'flour', -1).kingdom.slice(0, 2)).toEqual(['flour', 'grain']);
-    expect(moveBox(DEFAULT, 'flour', 1).kingdom.slice(0, 3)).toEqual(['grain', 'bread', 'flour']);
-    expect(moveBox(DEFAULT, 'grain', -1)).toBe(DEFAULT);
+    expect(moveBox(DEFAULT, 'flour', -1).kingdom.slice(0, 3)).toEqual(['realm', 'flour', 'grain']);
+    expect(moveBox(DEFAULT, 'flour', 1).kingdom.slice(0, 4)).toEqual([
+      'realm',
+      'grain',
+      'bread',
+      'flour',
+    ]);
+    expect(moveBox(DEFAULT, 'realm', -1)).toBe(DEFAULT);
     expect(moveBox(DEFAULT, 'army', 1)).toBe(DEFAULT);
-    expect(moveBox(DEFAULT, 'mood', 1)).toBe(DEFAULT);
+    expect(moveBox(DEFAULT, DEFAULT.kingdom.at(-1)!, 1)).toBe(DEFAULT);
   });
   it('steps past the next box that shows, not past one that is hidden', () => {
     const shown = (id: BoxId) => id !== 'bread';
-    expect(moveBox(DEFAULT, 'flour', 1, shown).kingdom.slice(0, 4)).toEqual([
+    expect(moveBox(DEFAULT, 'flour', 1, shown).kingdom.slice(1, 5)).toEqual([
       'grain',
       'bread',
       'wood',
       'flour',
     ]);
-    expect(moveBox(DEFAULT, 'wood', -1, shown).kingdom.slice(0, 4)).toEqual([
+    expect(moveBox(DEFAULT, 'wood', -1, shown).kingdom.slice(1, 5)).toEqual([
       'grain',
       'wood',
       'flour',
       'bread',
     ]);
-    expect(moveBox(DEFAULT, 'mood', 1, () => false)).toBe(DEFAULT);
+    expect(moveBox(DEFAULT, 'realm', 1, () => false)).toBe(DEFAULT);
   });
   it('moves the army box left over the military goods', () => {
     expect(moveBox(DEFAULT, 'army', -1).military.slice(-2)).toEqual(['army', 'armour']);
@@ -211,7 +214,7 @@ describe('what a screen reader hears', () => {
   it('names the box, its place among the shown boxes and the line', () => {
     const order = moveBox(DEFAULT, 'flour', 1);
     expect(moveText(order, 'flour')).toBe(
-      `Flour moved to place 3 of ${DEFAULT.kingdom.length} on the kingdom line.`,
+      `Flour moved to place 4 of ${DEFAULT.kingdom.length} on the kingdom line.`,
     );
     expect(moveText(DEFAULT, 'army', (id) => id === 'army')).toBe(
       'Soldiers moved to place 1 of 1 on the military line.',
@@ -219,7 +222,7 @@ describe('what a screen reader hears', () => {
   });
   it('counts only shown boxes in the place', () => {
     expect(placeOf(DEFAULT, 'wood', (id) => id !== 'flour')).toEqual({
-      place: 3,
+      place: 4,
       of: DEFAULT.kingdom.length - 1,
     });
   });
@@ -229,6 +232,55 @@ describe('what a screen reader hears', () => {
   });
   it('names the army box Soldiers, as the bar does', () => {
     expect(boxName('army')).toBe('Soldiers');
-    expect(boxName('people')).toBe('People');
+    expect(boxName('realm')).toBe('People and Mood');
+    expect(boxName('wood')).toBe('Wood');
+  });
+});
+
+describe('the realm cluster and an older saved order (§14)', () => {
+  it('reads the old People and Mood ids as the one cluster, at the place of the first', () => {
+    const order = normalizeOrder({ kingdom: ['wood', 'mood', 'grain', 'people'] });
+    expect(order.kingdom.slice(0, 3)).toEqual(['wood', 'realm', 'grain']);
+    expect(order.kingdom.filter((x) => x === 'realm')).toHaveLength(1);
+    expect(new Set(order.kingdom)).toEqual(new Set(DEFAULT.kingdom));
+    expect(order.kingdom).toHaveLength(DEFAULT.kingdom.length);
+    expect(order.military).toEqual(DEFAULT.military);
+  });
+  it('reads an order saved when People and Mood were last on the line without losing a box', () => {
+    const old = {
+      kingdom: [...RESOURCES.filter((g) => GOOD_LINES[g] === 'kingdom'), 'people', 'mood'],
+      military: DEFAULT.military,
+    };
+    const order = parseOrder(JSON.stringify(old));
+    expect(order.kingdom.at(-1)).toBe('realm');
+    expect(new Set(order.kingdom)).toEqual(new Set(DEFAULT.kingdom));
+    expect(order.kingdom).toHaveLength(DEFAULT.kingdom.length);
+  });
+  it('reads a mood or people id on its own as the cluster too', () => {
+    expect(normalizeOrder({ kingdom: ['mood'] }).kingdom[0]).toBe('realm');
+    expect(normalizeOrder({ kingdom: ['people'] }).kingdom[0]).toBe('realm');
+  });
+  it('still drops an old id on the military line, and lookalike ids', () => {
+    expect(normalizeOrder({ military: ['mood', 'people'] }).military).toEqual(DEFAULT.military);
+    const zwsp = String.fromCharCode(0x200b);
+    const bidi = String.fromCharCode(0x202e);
+    const order = normalizeOrder({
+      kingdom: ['Mood', 'MOOD', 'mood ', ' people', `peo${zwsp}ple`, `mo${bidi}od`, 'wood'],
+    });
+    expect(order.kingdom[0]).toBe('wood');
+    expect(order.kingdom).toHaveLength(DEFAULT.kingdom.length);
+  });
+  it('keeps the cluster as one box: no People or Mood id is ever written', () => {
+    const text = serializeOrder(placeBox(DEFAULT, 'realm', 3));
+    expect(text).toContain('"realm"');
+    expect(text).not.toMatch(/"(people|mood)"/);
+    expect(placeBox(DEFAULT, 'realm', 3).kingdom[3]).toBe('realm');
+    expect(lineOf('realm')).toBe('kingdom');
+  });
+  it('moves the cluster past one box with the keyboard', () => {
+    expect(moveBox(DEFAULT, 'realm', 1).kingdom.slice(0, 3)).toEqual(['grain', 'realm', 'flour']);
+    expect(moveText(moveBox(DEFAULT, 'realm', 1), 'realm')).toBe(
+      `People and Mood moved to place 2 of ${DEFAULT.kingdom.length} on the kingdom line.`,
+    );
   });
 });

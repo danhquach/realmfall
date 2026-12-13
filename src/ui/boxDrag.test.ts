@@ -120,7 +120,12 @@ const save = vi.fn();
 const pinnedIds = new Set<BoxId>();
 let sync: () => void;
 
-const kingdom = () => lists.kingdom.children.map((l) => l.dataset.id).slice(0, 4);
+// The goods in order; the realm cluster stands first on the line and is left out.
+const kingdom = () =>
+  lists.kingdom.children
+    .map((l) => l.dataset.id)
+    .filter((id) => id !== 'realm')
+    .slice(0, 4);
 const total = () =>
   win.listeners + doc.listeners + [...lis.values()].reduce((n, l) => n + l.listeners, 0);
 
@@ -246,7 +251,43 @@ describe('a drag in the page (boxDrag wiring)', () => {
     lis.get('flour')!.dispatchEvent(key('ArrowRight', true));
     expect(kingdom()).toEqual(['grain', 'bread', 'flour', 'wood']);
     expect(save).toHaveBeenCalledTimes(1);
-    expect(live.textContent).toMatch(/^Flour moved to place 3/);
+    expect(live.textContent).toMatch(/^Flour moved to place 4/);
+  });
+
+  it('moves the realm cluster as one unit by Alt+arrow, announced by its name', () => {
+    lis.get('realm')!.dispatchEvent(key('ArrowRight', true));
+    const saved = save.mock.calls[0]![0] as { kingdom: string[] };
+    expect(saved.kingdom.slice(0, 3)).toEqual(['grain', 'realm', 'flour']);
+    expect(saved.kingdom.filter((id) => id === 'realm')).toHaveLength(1);
+    expect(live.textContent).toMatch(/^People and Mood moved to place 2 of /);
+    expect(lists.kingdom.children[1]!.dataset.id).toBe('realm');
+  });
+
+  it('drags the realm cluster as one unit, and a drop on it moves the box that was dragged', () => {
+    const realm = lis.get('realm')!;
+    realm.dispatchEvent(down('mouse'));
+    doc.under = lis.get('flour')!;
+    win.dispatchEvent(move(60));
+    expect(realm.classes.has('dragging')).toBe(true);
+    expect(lists.kingdom.children.slice(0, 3).map((l) => l.dataset.id)).toEqual([
+      'grain',
+      'flour',
+      'realm',
+    ]);
+    win.dispatchEvent(ev('pointerup', { pointerId: 1 }));
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(live.textContent).toMatch(/^People and Mood moved to place 3 of /);
+    // Another box dropped over the cluster goes to the cluster's place, never inside it.
+    const wood = lis.get('wood')!;
+    wood.dispatchEvent(down('mouse'));
+    doc.under = realm;
+    win.dispatchEvent(move(10));
+    expect(lists.kingdom.children.slice(0, 4).map((l) => l.dataset.id)).toEqual([
+      'grain',
+      'flour',
+      'wood',
+      'realm',
+    ]);
   });
 
   it.each(['touch', 'pen'])(
@@ -277,18 +318,18 @@ describe('a drag in the page (boxDrag wiring)', () => {
     expect(wood.classes.has('dragging')).toBe(false);
   });
 
-  it('takes the hint and shortcuts off a box that becomes pinned and puts them back when it is movable again', () => {
-    const mood = lis.get('mood')!;
-    expect(mood.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowLeft Alt+ArrowRight');
-    pinnedIds.add('mood');
+  it('takes the hint and shortcuts off the realm cluster when it becomes pinned (a phone) and puts them back when it is movable again', () => {
+    const realm = lis.get('realm')!;
+    expect(realm.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowLeft Alt+ArrowRight');
+    pinnedIds.add('realm');
     sync();
-    expect(mood.hasAttribute('aria-keyshortcuts')).toBe(false);
-    expect(mood.hasAttribute('aria-describedby')).toBe(false);
-    expect(mood.dataset.pinned).toBe('true');
+    expect(realm.hasAttribute('aria-keyshortcuts')).toBe(false);
+    expect(realm.hasAttribute('aria-describedby')).toBe(false);
+    expect(realm.dataset.pinned).toBe('true');
     pinnedIds.clear();
     sync();
-    expect(mood.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowLeft Alt+ArrowRight');
-    expect(mood.getAttribute('aria-describedby')).toBe('box-order-hint');
-    expect(mood.dataset.pinned).toBeUndefined();
+    expect(realm.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowLeft Alt+ArrowRight');
+    expect(realm.getAttribute('aria-describedby')).toBe('box-order-hint');
+    expect(realm.dataset.pinned).toBeUndefined();
   });
 });

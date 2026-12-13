@@ -30,6 +30,21 @@ describe('the saved box order (§14)', () => {
     expect(items.has(BOX_ORDER_KEY)).toBe(false);
     expect(loadBoxOrder(store)).toEqual(defaultOrder());
   });
+  it('loads an order saved with separate People and Mood ids into the cluster, losing no box', () => {
+    const old = {
+      kingdom: ['wood', 'people', 'grain', 'mood'],
+      military: ['army', 'horses'],
+    };
+    const { store } = memoryStorage({ [BOX_ORDER_KEY]: JSON.stringify(old) });
+    const order = loadBoxOrder(store);
+    expect(order.kingdom.slice(0, 3)).toEqual(['wood', 'realm', 'grain']);
+    expect([...order.kingdom].sort()).toEqual([...defaultOrder().kingdom].sort());
+    expect(order.military[0]).toBe('army');
+    // Saved again, it is written with the cluster's own id.
+    saveBoxOrder(order, store);
+    expect(store.getItem(BOX_ORDER_KEY)).toContain('"realm"');
+    expect(store.getItem(BOX_ORDER_KEY)).not.toMatch(/"(people|mood)"/);
+  });
   it('has a key of its own, apart from the save', () => {
     expect(BOX_ORDER_KEY).not.toBe(SAVE_KEY);
   });

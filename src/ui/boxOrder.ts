@@ -7,8 +7,8 @@ import type { HeaderLine, Resource } from '../core/model.ts';
  * that exist before it is used, so no box is ever lost and nothing else gets in.
  */
 
-/** A box on the bar: a good, or the people, mood or army box. */
-export type BoxId = Resource | 'people' | 'mood' | 'army';
+/** A box on the bar: a good, the realm cluster (the people and the mood in one frame) or the army box. */
+export type BoxId = Resource | 'realm' | 'army';
 
 /** The boxes of each line, left to right. */
 export type BoxOrder = Record<HeaderLine, BoxId[]>;
@@ -18,11 +18,11 @@ export const MAX_ORDER_TEXT = 4096;
 /** More ids than this in a line are ignored: a line never holds more than twenty. */
 export const MAX_LINE_IDS = 64;
 
-/** The default order (§14): goods-list order, then people and mood on line 1 and the army on line 2. */
+/** The default order (§14): the realm cluster, then the goods-list order, on line 1; the goods, then the army, on line 2. */
 export function defaultOrder(): BoxOrder {
   const goods = (line: HeaderLine): BoxId[] => RESOURCES.filter((g) => GOOD_LINES[g] === line);
   return {
-    kingdom: [...goods('kingdom'), 'people', 'mood'],
+    kingdom: ['realm', ...goods('kingdom')],
     military: [...goods('military'), 'army'],
   };
 }
@@ -32,6 +32,9 @@ function allowed(line: HeaderLine): BoxId[] {
   return defaultOrder()[line];
 }
 
+/** The ids an older saved order used for the two boxes that are one cluster now (§14). */
+const OLD_REALM_IDS: ReadonlySet<unknown> = new Set(['people', 'mood']);
+
 /** One line of a saved order: only its own boxes, each once, then the ones the saved line lacks. */
 function cleanLine(raw: unknown, line: HeaderLine): BoxId[] {
   const may = allowed(line);
@@ -39,7 +42,9 @@ function cleanLine(raw: unknown, line: HeaderLine): BoxId[] {
   const seen = new Set<string>();
   const out: BoxId[] = [];
   if (Array.isArray(raw)) {
-    for (const v of raw.slice(0, MAX_LINE_IDS) as unknown[]) {
+    for (const w of raw.slice(0, MAX_LINE_IDS) as unknown[]) {
+      // An old People or Mood id stands for the cluster, at the place of whichever came first.
+      const v = OLD_REALM_IDS.has(w) ? 'realm' : w;
       if (typeof v !== 'string' || !ok.has(v) || seen.has(v)) continue;
       seen.add(v);
       out.push(v as BoxId);
@@ -117,7 +122,9 @@ export function moveBox(
 
 /** A box's name as the bar says it. */
 export function boxName(id: BoxId): string {
-  return id === 'army' ? 'Soldiers' : id.charAt(0).toUpperCase() + id.slice(1);
+  if (id === 'army') return 'Soldiers';
+  if (id === 'realm') return 'People and Mood';
+  return id.charAt(0).toUpperCase() + id.slice(1);
 }
 
 const LINE_NAMES: Record<HeaderLine, string> = {
