@@ -15,7 +15,16 @@ import {
 } from './model.ts';
 import { isFallen } from './fallen.ts';
 import { workSpeed } from './mood.ts';
-import { CHAPEL, JOB_WORDS, MARKET, PEOPLE, places, population, shortfall } from './people.ts';
+import {
+  CHAPEL,
+  JOB_WORDS,
+  MARKET,
+  PEOPLE,
+  places,
+  population,
+  shortfall,
+  sortJobs,
+} from './people.ts';
 import { equippedFor, strength } from './tools.ts';
 import { WALL, wallPercent } from './wall.ts';
 import { conflictsWith } from './factions.ts';
@@ -657,6 +666,21 @@ export function buildRate(realm: Realm): number {
   const builders = Math.min(realm.jobs.builder, places(realm, 'builder'));
   const work = strength(builders, equippedFor(realm.stores.tools, realm.jobs, 'builder'));
   return work * (1 - shortfall(realm)) * workSpeed(realm);
+}
+
+/**
+ * How long `work` builder-seconds take (§6, §14): the crew the sort would give the builders while a site is worked
+ * (§4: every builder place, once food has its people, however the people are employed now) at the current tool, hunger and mood factors. `seconds` is null
+ * with no crew or no speed.
+ */
+export function buildTime(
+  realm: Realm,
+  work: number,
+): { builders: number; seconds: number | null } {
+  const sorted = sortJobs(realm, true);
+  const builders = sorted.jobs.builder;
+  const rate = buildRate(sorted);
+  return { builders, seconds: rate > 0 ? work / rate : null };
 }
 
 /**

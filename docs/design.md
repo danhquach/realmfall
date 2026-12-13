@@ -326,6 +326,7 @@ when the level is built.
   on it, so it advances by (builders × tool and mood factors) builder-seconds
   per second. A House (20) takes 20 s with one builder and about 7 s with
   three.
+- **Work in seconds.** A building's cost line turns its work into time (§14): "20 work, about 1 s with 78 builders". The time is the work divided by the build rate of the crew that would do it (the crew the job sort gives the builders while a site is worked, §4: every builder place that the people left after food can fill, whatever they do now) with the tool, hunger and mood factors above, rounded up (at least 1 s; over a minute in minutes); with no crew it says "no builders to do it". It is for that building alone, not counting the sites ahead of it in the queue.
 - **The cost is taken when work starts**, not when the site is queued. If the first site's cost can't be paid yet, it waits and the Chronicle says so once ("The Mill waits for wood: 42 / 60."). While it waits, the next site in the queue whose cost is in store is worked instead; still one site at a time. A site that
   has started is finished before a new command can go in front of it.
 - **Done:** the building takes effect and the next site starts.
@@ -868,8 +869,8 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    (the Storehouse and the Wall: their level), what it gives or employs ("Room for 15
    people", "6 of 6 farmers"), and its command (§9): how many to build
    (− ×1 +) and a Build or Upgrade button. Its cost sits in the row's text as a line that wraps, so it is never cut
-   ("Costs 360 wood, 40 ore (short 15), 120 work"): a good not yet in store carries the word "short" and the amount missing,
-   so it's never told by colour alone. A
+   ("Costs 360 wood, 40 ore (short 15), 120 work, about 8 s with 15 builders"): a good not yet in store carries the word "short" and the amount missing,
+   so it's never told by colour alone. "work" is builder-seconds, so the line turns it into time with the crew and speed factors of §6 (the Build button's tooltip and label carry the same line). A
    building whose requirement isn't met is dimmed and its button says what it
    needs, so it's never told by colour alone.
 5. **People:** one row per job, every job always shown, zeros included
