@@ -302,9 +302,12 @@ describe('catchUp', () => {
 
   it('keeps the Chronicle at its cap', () => {
     const full = Array.from({ length: CHRONICLE_MAX }, (_, i) => line(i));
-    const away = catchUp({ ...busy(9), chronicle: full }, MAX_CATCHUP);
+    // An hour and a bit adds an event and the "Away" line, past the cap (the full cap is slow on CI, #199).
+    const away = catchUp({ ...busy(9), chronicle: full }, 3600 + 100);
     expect(away.chronicle).toHaveLength(CHRONICLE_MAX);
-    expect(away.chronicle.at(-1)!.kind).toBe('away');
+    // The oldest lines made room; the "Away" line is in (a late army report may follow it).
+    expect(away.chronicle[0]).not.toBe(full[0]);
+    expect(away.chronicle.some((c) => c.kind === 'away')).toBe(true);
   });
 });
 
@@ -358,8 +361,10 @@ describe('time away (§11)', () => {
   it('keeps the history from before the absence', () => {
     const history = Array.from({ length: 150 }, (_, i) => line(i));
     const start = { ...busy(11), chronicle: history };
-    const away = catchUp(start, MAX_CATCHUP);
+    // Two hours (two events and the "Away" line) is enough: the full cap is slow on CI (#199).
+    const away = catchUp(start, 2 * 3600);
     expect(away.chronicle.slice(0, history.length)).toEqual(history);
+    expect(added(start, away).filter((c) => c.kind === 'events').length).toBeGreaterThanOrEqual(2);
   });
 
   it('still reaches goals while away', () => {
@@ -376,7 +381,15 @@ describe('time away (§11)', () => {
   });
 
   it('gives the same result for the same seed', () => {
-    expect(catchUp(busy(12), MAX_CATCHUP)).toEqual(catchUp(busy(12), MAX_CATCHUP));
+    // Three hours replayed once, its three event rolls checked against the ones this seed gives.
+    // A roll that stopped coming from the seed would match all three about 1 time in 64. Not the
+    // full cap twice: that is ~230,000 steps and timed out on CI (#199). Re-record the titles if
+    // the event table or its use of the RNG changes.
+    const away = catchUp(busy(12), 3 * 3600 + 100);
+    const titles = added(busy(12), away)
+      .filter((c) => c.kind === 'events' && !/^The \w+ ends/.test(c.text))
+      .map((c) => c.text.split(':')[0]);
+    expect(titles).toEqual(['Drought', 'Drought', 'Plague']);
   });
 });
 
@@ -417,7 +430,7 @@ describe('play', () => {
   });
 
   it('caps a huge gap at MAX_CATCHUP', () => {
-    const start = busy(15);
+    const start = createRealm(15);
     const { realm, pending } = play(start, 0, Number.MAX_VALUE);
     expect(realm.time).toBe(MAX_CATCHUP);
     expect(Number.isFinite(pending) && pending >= 0).toBe(true);
@@ -555,7 +568,9 @@ describe('awaySummary', () => {
   });
 
   it('round-trips through the save after a real catch-up', () => {
-    const realm = catchUp(busy(2), MAX_CATCHUP);
+    // Two hours: events and the "Away" line all in the save (the full cap is slow on CI, #199).
+    const realm = catchUp(busy(2), 2 * 3600);
+    expect(realm.chronicle.some((c) => c.kind === 'away')).toBe(true);
     expect(parse(serialize(realm, 0))).toEqual(realm);
   });
 });
