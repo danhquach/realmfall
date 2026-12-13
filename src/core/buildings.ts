@@ -868,6 +868,7 @@ export function buildingDetail(realm: Realm, c: Construction): string {
   if (c === 'house') return `Room for ${housingCap(realm)} people`;
   if (c === 'storehouse') return "Raises every store's cap";
   if (c === 'market') return `+${realm.buildings.market * MARKET.gold} gold/s`;
+  if (c === 'well' && realm.buildings.well === 0) return 'No Well: fires take their full toll';
   if (c === 'well') return `Fire toll -${realm.buildings.well}, halves plague and drought`;
   if (c === 'chapel') return `Mood for ${realm.buildings.chapel * CHAPEL.covers} people`;
   if (c === 'wall') return `+${wallPercent(realm.wall)}% defence`;

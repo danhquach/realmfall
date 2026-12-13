@@ -240,7 +240,7 @@ The full set of buildings, built and planned. A **planned** building is not in t
 |---|---|---|---|
 | Civil | House | Built | Housing |
 | Civil | Tavern | Built | Mood from food (§7) |
-| Civil | Well | Built | "Fire toll -N, halves plague and drought", N the Wells standing (§12) |
+| Civil | Well | Built | "Fire toll -N, halves plague and drought", N the Wells standing (§12); with none, "No Well: fires take their full toll" |
 | Civil | Storehouse | Built | Bigger caps |
 | Civil | Chapel | Built | Mood for up to 40 people, with its own petitions (§7, §8); halves a plague (§12) |
 | Civil | Market | Built | Brings in gold as tax from trade (1 gold/s each); gold is a good capped by the Storehouse and pays army upkeep (§21) |

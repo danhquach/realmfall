@@ -33,7 +33,7 @@ describe("the Well's line (§14)", () => {
     const wells = (n: number): Realm => ({ ...r, buildings: { ...r.buildings, well: n } });
     expect(buildingDetail(wells(1), 'well')).toBe('Fire toll -1, halves plague and drought');
     expect(buildingDetail(wells(3), 'well')).toBe('Fire toll -3, halves plague and drought');
-    expect(buildingDetail(wells(0), 'well')).toBe('Fire toll -0, halves plague and drought');
+    expect(buildingDetail(wells(0), 'well')).toBe('No Well: fires take their full toll');
   });
 });
 
