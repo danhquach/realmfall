@@ -871,6 +871,10 @@ h3 {
 }
 /* The two lines under the jobs wrap in full, whatever the column width: the column scrolls, so no
    line is ever cut at the tile's edge or ended with an ellipsis. */
+.panel .idle-hint {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
 .panel .people-line {
   margin-top: 8px;
 }
