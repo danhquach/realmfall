@@ -865,7 +865,7 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
 7. **Rivals** (§23): a card per rival, always three, each the same size: its name, level and stance; its army, wall and people, and its stores, each with the year it was scouted or "?"; the win chance or "?" until its facts are scouted; and the buttons **Scout** (40 grain), **Tribute** (30 gold), **Plunder** and **Conquer**. A button that can't be pressed says why on itself, like Train ("No soldiers", "Needs gold: 0 / 30", "At peace"). On the wide dashboard it is the first tile of the middle column, which scrolls as one, so the buttons that call off an announced invasion are in view without scrolling; on a phone it is in the Realm tab, over People, so there is no new tab.
 8. **Army** (§21): a row per unit type, always the same six, each with how many
    stand, its weapons in store and a **Train** button that says what it needs
-   when it can't be pressed ("Needs: a Barracks", "Needs spears: 0 / 1", "Queue full"); under them the
+   when it can't be pressed ("Needs a Barracks", "Needs a Barracks, a Stable", "Needs spears: 0 / 1", "Queue full"); the button is two lines tall whatever it says (its text box is never narrower than 18 characters, so the longest reason, "Needs a Barracks, a Stable", fits two lines), so a long reason wraps and is never cut with an ellipsis, and a row is as tall with "Train" as with a reason; under them the
    training list with a Cancel per recruit, and the line "12 soldiers · 12 armed · 5 armoured". Under that, the
    **Wall line** ("Wall level 2 (+40% defence)", §22) and the **warning line**, an alert: while an invasion is
    announced, the word **Invasion** (never colour alone) and a border round "Bandits arrive in 24 s: about 10, mostly spearmen, some archers." (§22),
@@ -1564,7 +1564,7 @@ that invasion battles (§22) use.
 - Training is not written to the Chronicle (§13); no one counts them in batches.
 - **Cavalry needs a Stable** (§5) as well as a Barracks, a sword and a horse. The Stable gates the order and
   trains no one itself: a cavalry recruit waits in the shared queue and trains in a Barracks slot like any
-  other, and a Barracks that burned stops it (the Train button says "Needs: a Barracks"). The button says "Needs: a Stable" until one
+  other, and a Barracks that burned stops it (the Train button says "Needs a Barracks"). With neither standing the button names both ("Needs a Barracks, a Stable"), and says "Needs a Stable" until one
   stands, then "Needs horses: 0 / 1" or "Needs swords: 0 / 1" in turn. More than one Stable changes nothing: one is enough.
   A Stable that stands keeps working if its Barracks is lost (§5), and no invasion burns it (§22).
 

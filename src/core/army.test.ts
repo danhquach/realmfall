@@ -366,7 +366,7 @@ describe('making weapons (design §21)', () => {
 
 describe('training (design §21)', () => {
   it('needs the Barracks, the weapon in store, and says why', () => {
-    expect(trainBlock(camp({}, { spears: 5 }), 'spearman')).toBe('Needs: a Barracks');
+    expect(trainBlock(camp({}, { spears: 5 }), 'spearman')).toBe('Needs a Barracks');
     expect(trainBlock(camp({ barracks: 1 }), 'spearman')).toBe('Needs spears: 0 / 1');
     expect(trainBlock(camp({ barracks: 1 }, { spears: 0.9 }), 'spearman')).toBe(
       'Needs spears: 0 / 1',
@@ -401,7 +401,7 @@ describe('training (design §21)', () => {
 
   it("can't train cavalry without a Stable, even with a sword and a horse in store (§21)", () => {
     const r = { ...barracks(), stores: { ...barracks().stores, swords: 5, horses: 5 } };
-    expect(trainBlock(r, 'cavalry')).toBe('Needs: a Stable');
+    expect(trainBlock(r, 'cavalry')).toBe('Needs a Stable');
     expect(train(r, 'cavalry')).toBe(r);
   });
 
@@ -420,15 +420,25 @@ describe('training (design §21)', () => {
   it('needs the Barracks as well as the Stable: a Barracks that burned stops the training (§21, §22)', () => {
     const r = { ...stable(), stores: { ...stable().stores, swords: 5, horses: 5 } };
     const noBarracks = { ...r, buildings: { ...r.buildings, barracks: 0 } };
-    expect(trainBlock(noBarracks, 'cavalry')).toBe('Needs: a Barracks');
+    expect(trainBlock(noBarracks, 'cavalry')).toBe('Needs a Barracks');
     expect(train(noBarracks, 'cavalry')).toBe(noBarracks);
+  });
+
+  it('names every missing building at once, never cut to one (§14, §21)', () => {
+    const none = camp({}, { swords: 5, horses: 5, spears: 5 });
+    expect(trainBlock(none, 'cavalry')).toBe('Needs a Barracks, a Stable');
+    expect(trainBlock(none, 'spearman')).toBe('Needs a Barracks');
+    expect(unitRows(none).map((r) => r.block)).toEqual([
+      ...Array(5).fill('Needs a Barracks'),
+      'Needs a Barracks, a Stable',
+    ]);
   });
 
   it('keeps the Stable to cavalry: foot soldiers need no Stable, and a Stable alone trains nothing (§21)', () => {
     expect(trainBlock(barracks(), 'spearman')).toBeNull();
     const only = camp({ stable: 1 }, { swords: 5, horses: 5, spears: 5 });
-    expect(trainBlock(only, 'cavalry')).toBe('Needs: a Barracks');
-    expect(trainBlock(only, 'spearman')).toBe('Needs: a Barracks');
+    expect(trainBlock(only, 'cavalry')).toBe('Needs a Barracks');
+    expect(trainBlock(only, 'spearman')).toBe('Needs a Barracks');
   });
 
   it('gives a cancelled cavalry recruit back its horse and sword, up to the caps', () => {
@@ -811,7 +821,7 @@ describe('what the Army tile shows (design §14, §21)', () => {
     expect(rows[0]).toMatchObject({ count: 3, stock: 'spears 20', block: null });
     expect(rows[4]).toMatchObject({ stock: 'swords 20, shields 20', block: null });
     expect(rows[2]!.block).toBe('Needs crossbows: 0 / 1');
-    expect(rows[5]).toMatchObject({ stock: 'swords 20, horses 0', block: 'Needs: a Stable' });
+    expect(rows[5]).toMatchObject({ stock: 'swords 20, horses 0', block: 'Needs a Stable' });
     expect(unitRows(createRealm(1)).every((u) => u.block !== null)).toBe(true);
   });
 
