@@ -550,6 +550,7 @@ function idleCause(realm: Realm): { food: boolean; builders: boolean } | null {
   };
 }
 
+/** The Idle row's tooltip (§4, §14): why people are idle, or null when no one is. */
 export function idleReason(realm: Realm): string | null {
   const cause = idleCause(realm);
   if (!cause) return null;
