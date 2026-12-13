@@ -104,6 +104,11 @@ export function invasionAttention(secondsLeft: number | null): string {
   return secondsLeft === null ? '' : ` · invasion in ${secondsLeft} s`;
 }
 
+/** The People tile's note in its collapsed heading: the sick while a plague runs; empty with none (§14). */
+export function plagueAttention(sick: number): string {
+  return sick > 0 ? ` · plague, ${sick} sick` : '';
+}
+
 /** The Goals tile's note in its collapsed heading: its "Next:" line (§14). */
 export function goalAttention(next: string): string {
   return ` · ${next}`;

@@ -5,6 +5,7 @@ import {
   goalAttention,
   invasionAttention,
   openAttention,
+  plagueAttention,
   parseTileState,
   pressTile,
   TILE_PREF_KEY,
@@ -184,6 +185,10 @@ describe('the collapsed-tile preference (§14)', () => {
     it('says when an invasion arrives, nothing without one', () => {
       expect(invasionAttention(24)).toBe(' · invasion in 24 s');
       expect(invasionAttention(null)).toBe('');
+    });
+    it('carries the sick while a plague runs', () => {
+      expect(plagueAttention(113)).toBe(' · plague, 113 sick');
+      expect(plagueAttention(0)).toBe('');
     });
     it('carries the next goal', () => {
       expect(goalAttention('Next: 20 people')).toBe(' · Next: 20 people');

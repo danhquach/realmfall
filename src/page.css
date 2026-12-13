@@ -908,6 +908,20 @@ h3 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.panel .plague-line {
+  margin: 8px 0 0;
+  line-height: 1.25;
+}
+.panel .plague-line span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel .plague-line span[data-active='true'] {
+  font-weight: bold;
+  color: var(--negative);
+}
 .panel .people-line {
   margin-top: 8px;
 }
