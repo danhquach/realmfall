@@ -1,3 +1,4 @@
+import { costLine } from './costText.ts';
 import {
   BUILD_MAX,
   CONSTRUCTION_INFO,
@@ -116,6 +117,7 @@ interface BuildRow {
   li: HTMLLIElement;
   label: HTMLSpanElement;
   detail: HTMLSpanElement;
+  cost: HTMLSpanElement;
   btn: HTMLButtonElement;
   count: number;
   picker: { less: HTMLButtonElement; shown: HTMLSpanElement; more: HTMLButtonElement } | null;
@@ -285,9 +287,10 @@ export function mountRealmPanels(
     const { list: buildList } = tabs.find((t) => t.group.buildings.includes(c))!;
     const label = el('span', 'label');
     const detail = el('span', 'detail');
+    const cost = el('span', 'cost');
     const btn = button('', () => act((r) => order(r, c, row.count)));
     btn.classList.add('order');
-    const row: BuildRow = { c, li: el('li'), label, detail, btn, count: 1, picker: null };
+    const row: BuildRow = { c, li: el('li'), label, detail, cost, btn, count: 1, picker: null };
     // The sprite is decoration: the row's text names the building (§15).
     const sprite = el('img', 'sprite');
     sprite.src = spriteUrl(c);
@@ -295,7 +298,7 @@ export function mountRealmPanels(
     sprite.width = 32;
     sprite.height = 32;
     const info = el('span', 'info');
-    info.append(label, detail);
+    info.append(label, detail, cost);
     const controls = el('span', 'controls');
     if (CONSTRUCTION_INFO[c].max > 1 && !CONSTRUCTION_INFO[c].levelled) {
       const { name } = CONSTRUCTION_INFO[c];
@@ -622,7 +625,7 @@ export function mountRealmPanels(
       );
     }
     for (const row of buildRows) {
-      const { c, li, label, detail, btn, count } = row;
+      const { c, li, label, detail, cost, btn, count } = row;
       const { name, levelled } = CONSTRUCTION_INFO[c];
       const have = built(realm, c);
       setText(label, levelled ? `${name} level ${have}` : `${name}  ${have}`);
@@ -634,14 +637,23 @@ export function mountRealmPanels(
       const done = have >= CONSTRUCTION_INFO[c].max;
       const block = orderBlock(realm, c, count);
       const price = `${formatCost(orderCost(realm, c, count))}, ${orderWork(realm, c, count)} work`;
+      // The cost is a wrapping line in the row's text, so it is never cut and a missing good is named (§14).
+      const showCost = !atMax(realm, c) && !locked;
+      cost.hidden = !showCost;
+      setText(
+        cost,
+        showCost
+          ? costLine(orderCost(realm, c, count), realm.stores, orderWork(realm, c, count))
+          : '',
+      );
       const next = have + queued(realm, c) + 1;
       if (atMax(realm, c)) setText(btn, !done ? 'Queued' : levelled ? 'Top level' : 'Built');
       else if (locked) setText(btn, `Needs: ${needs.map(needText).join(', ')}`);
       // Greyed with the reason (§9): queue full, cost over a cap, too many for its limit.
       else if (block) setText(btn, block);
-      else if (levelled) setText(btn, `Upgrade · ${price}`);
-      else if (row.picker) setText(btn, `Build ${count} · ${price}`);
-      else setText(btn, `Build · ${price}`);
+      else if (levelled) setText(btn, 'Upgrade');
+      else if (row.picker) setText(btn, `Build ${count}`);
+      else setText(btn, 'Build');
       // The button keeps one width (§14): cut short on screen, its full text a tooltip.
       fullText(btn);
       setLabel(

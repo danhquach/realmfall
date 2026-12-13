@@ -853,7 +853,9 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    always in the same place: its sprite (§15), name and how many stand
    (the Storehouse and the Wall: their level), what it gives or employs ("Room for 15
    people", "6 of 6 farmers"), and its command (§9): how many to build
-   (− ×1 +) and a Build or Upgrade button with the cost on one line. A
+   (− ×1 +) and a Build or Upgrade button. Its cost sits in the row's text as a line that wraps, so it is never cut
+   ("Costs 360 wood, 40 ore (short 15), 120 work"): a good not yet in store carries the word "short" and the amount missing,
+   so it's never told by colour alone. A
    building whose requirement isn't met is dimmed and its button says what it
    needs, so it's never told by colour alone.
 5. **People:** one row per job, every job always shown, zeros included

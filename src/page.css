@@ -790,14 +790,21 @@ h3 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The cost wraps under the details, so it is never cut (§14). */
+.building-list .cost {
+  overflow-wrap: anywhere;
+}
+.building-list .cost[hidden] {
+  display: none;
+}
 .locked .sprite {
   opacity: 0.45;
 }
 .locked .label {
   font-weight: normal;
 }
-/* A command's controls take their own row under the name; the button takes the rest of it and
-   gets two lines, so its cost always shows. The dashboard puts them beside the name (below). */
+/* A command's controls take their own row under the name; the button takes the rest of it.
+   The cost is a line of its own in the row text. The dashboard puts them beside the name (below). */
 .building-list .controls {
   flex: 1 1 100%;
   flex-wrap: nowrap;
