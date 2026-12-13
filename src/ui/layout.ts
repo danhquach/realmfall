@@ -25,6 +25,8 @@ export interface Layout {
   chronicle: HTMLElement;
   /** Shows on the phone tab bar how many petitions and event cards wait, from any tab (§14). */
   setWaiting(decisions: number): void;
+  /** Shows the phone's Build tab (the Buildings tile); no change to the other layouts. */
+  showBuild(): void;
 }
 
 /** The phone layout's tabs (§14) and the areas each shows. */
@@ -134,5 +136,6 @@ export function mountLayout(root: HTMLElement): Layout {
     queue,
     chronicle,
     setWaiting,
+    showBuild: () => show('build'),
   };
 }

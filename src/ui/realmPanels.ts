@@ -14,7 +14,6 @@ import {
   armyLine,
   cancelTraining,
   invasionSecondsLeft,
-  invasionWarning,
   wallLine,
   train,
   trainingView,
@@ -76,6 +75,7 @@ import { mountRivalsPanel } from './rivalsPanel.ts';
 import type { Layout } from './layout.ts';
 import { spriteUrl } from './sprites.ts';
 import { invasionAttention, openAttention } from './tilePrefs.ts';
+import { ALERT_WORD, invasionAlert } from './invasionAlert.ts';
 
 /** Applies a player action: the caller swaps in the returned realm and redraws. */
 export type Act = (change: (realm: Realm) => Realm) => void;
@@ -337,7 +337,22 @@ export function mountRealmPanels(
   const armyText = el('p', 'army-line');
   // The Wall (§22) and the announced invasion (§22): the warning keeps three lines of height empty or not (§14).
   const wallText = el('p', 'wall-line');
-  const warnText = el('p', 'warn-line');
+  // An alert line: the word, the warning and its countdown, then what the realm lacks with a control.
+  const warnLine = el('div', 'warn-line');
+  const warnText = el('p', 'warn-text');
+  const warnWord = el('strong', 'alert-word', ALERT_WORD);
+  const warnBody = el('span');
+  warnText.append(warnWord, ' ', warnBody);
+  const warnNeed = el('p', 'warn-need');
+  const alertNeed = el('span');
+  const openMilitary = button('Open Military', () => {
+    layout.showBuild();
+    buildingsTile.open();
+    const military = tabs.findIndex((t) => t.group.category === 'military');
+    if (military >= 0) selectTab(military, true);
+  });
+  warnNeed.append(alertNeed, openMilitary);
+  warnLine.append(warnText, warnNeed);
   const unitList = el('ul', 'rows units');
   unitList.setAttribute('role', 'list');
   const unitUi = UNITS.map((unit) => {
@@ -367,7 +382,7 @@ export function mountRealmPanels(
     return { li, label, cancel };
   });
   withStatus(armyPanel, trainStatus);
-  armyPanel.append(armyText, wallText, warnText, unitList, trainList);
+  armyPanel.append(armyText, wallText, warnLine, unitList, trainList);
   const armyTile = makeCollapsible(armyPanel, 'army');
   layout.army.append(armyPanel);
 
@@ -421,7 +436,7 @@ export function mountRealmPanels(
   queuePanel.append(queueList);
   // Every tile collapses (§14); a collapsed heading keeps what needs attention in view.
   const petitionsTile = makeCollapsible(petitionsPanel, 'petitions');
-  makeCollapsible(buildingsPanel, 'buildings');
+  const buildingsTile = makeCollapsible(buildingsPanel, 'buildings');
   makeCollapsible(peoplePanel, 'people');
   makeCollapsible(queuePanel, 'queue');
   layout.petitions.append(petitionsPanel);
@@ -561,9 +576,17 @@ export function mountRealmPanels(
     fullText(armyText);
     setText(wallText, wallLine(realm));
     fullText(wallText);
-    setText(warnText, invasionWarning(realm) ?? '');
+    const alert = invasionAlert(realm);
+    setText(warnBody, alert?.warning ?? '');
+    warnLine.classList.toggle('active', alert !== null);
+    warnWord.hidden = alert === null;
+    setText(alertNeed, alert?.need ?? '');
+    // Empty or with nothing to ask, the row keeps its place and is hidden from everyone.
+    warnNeed.style.visibility = alert?.need ? 'visible' : 'hidden';
+    openMilitary.hidden = !alert?.opensMilitary;
     armyTile.setAttention(invasionAttention(invasionSecondsLeft(realm)));
     fullText(warnText);
+    fullText(alertNeed);
     unitRows(realm).forEach(({ name, count, stock, block }, i) => {
       const { label, detail, btn } = unitUi[i]!;
       setText(label, `${name}  ${count}`);

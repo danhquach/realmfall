@@ -867,9 +867,13 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    stand, its weapons in store and a **Train** button that says what it needs
    when it can't be pressed ("Needs: a Barracks", "Needs spears: 0 / 1", "Queue full"); under them the
    training list with a Cancel per recruit, and the line "12 soldiers · 12 armed · 5 armoured". Under that, the
-   **Wall line** ("Wall level 2 (+40% defence)", §22) and the **warning line**: while an invasion is
-   announced, "Bandits arrive in 24 s: about 10, mostly spearmen, some archers." (§22), so the player can train the counter.
-   Without one it is empty, and its three lines of height are kept either way (a longer warning is cut there, its full text a tooltip).
+   **Wall line** ("Wall level 2 (+40% defence)", §22) and the **warning line**, an alert: while an invasion is
+   announced, the word **Invasion** (never colour alone) and a border round "Bandits arrive in 24 s: about 10, mostly spearmen, some archers." (§22),
+   so the player can train the counter; the countdown is on the line and in the collapsed heading, and it is not a live region (the Chronicle's scout report, §13, is what a screen reader hears, once).
+   With no soldiers a line under it says what is needed: "No army: order a Barracks under Military" with an **Open Military** button that expands the Buildings tile
+   if it is collapsed, picks its Military tab and, on a phone, shows the Build tab; once a Barracks stands it reads "No army: train soldiers below" with no button.
+   Without an invasion the alert is empty with no border, and its size (three lines of warning, two of need and a button) is kept either way
+   (a longer warning is cut there, its full text a tooltip).
 9. **Build queue:** a slot per site (§6), each with its progress, who asked
    for it and Cancel.
 10. **Chronicle** pane (§13).
@@ -906,7 +910,7 @@ player's pointer or focus.
 - A command's button keeps one size whatever it says.
 - The People tile keeps a row for every job, then soldiers, recruits, the idle and the sick.
 - The Rivals tile keeps its three cards, each with the same lines and buttons whatever is known: an unknown fact says "?", a button that can't be pressed keeps its place and says why, and a conquered rival's card is taken by its replacement at once. On the narrowest dashboard (1000 to 1139 px) the column is about 190 px wide, so the four buttons take a row each, one line high, and a card is taller there (about 330 px against 287 px); each size is steady at its width. It sits at the top of the scrolling column, so it never changes the size of another tile.
-- The Army tile keeps a row for every unit type, a Wall line and a three-line warning line (empty when no invasion is announced), and its training list a fixed height of its own that scrolls inside.
+- The Army tile keeps a row for every unit type, a Wall line and the alert line (empty and borderless when no invasion is announced; §14 item 8), and its training list a fixed height of its own that scrolls inside.
   Its count line wraps in a narrow column and always keeps two lines, so it never changes height. On a short window the tile scrolls
   inside itself and the Chronicle keeps room for its filters and a few lines (11em).
 

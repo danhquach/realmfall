@@ -839,11 +839,42 @@ h3 {
 .wall-line {
   margin: 0 0 2px;
 }
+/* An alert (§14, §22): the word "Invasion" and a border, never colour alone. Its box keeps its size
+   (three lines of warning, a row for what is needed) whether or not an invasion is announced. */
 .warn-line {
   margin: 0 0 4px;
+  padding: 2px 6px;
+  border: 2px solid transparent;
+}
+.warn-line.active {
+  border-color: var(--negative);
+}
+.warn-text {
+  margin: 0;
   height: 4.2em;
   overflow: hidden;
   font-weight: bold;
+}
+.alert-word {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--negative);
+}
+.warn-need {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 2px 0 0;
+  /* Two lines of text and a 44 px button, in every state. */
+  height: calc(2.8em + 48px);
+  overflow: hidden;
+}
+.warn-need span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .units li {
   flex-wrap: nowrap;
