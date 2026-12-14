@@ -8,7 +8,6 @@ import {
   createRealm,
   answerCard,
   CARDS,
-  grant,
   optionBlock,
   order,
   orderCost,
@@ -16,12 +15,10 @@ import {
   population,
   queued,
   recruits,
-  refuse,
   RIVAL,
   rivalBlock,
   scoutRival,
   shownChance,
-  storeCaps,
   soldiers,
   train,
   trainBlock,
@@ -37,25 +34,18 @@ import {
 } from './realm.ts';
 
 /**
- * Headless balance runner (§18): plays a run with a named petition policy and
+ * Headless balance runner (§18): plays a run with a named suggestion policy and
  * records the realm at the end of each year, so changes to the numbers in
  * docs/design.md can be compared run against run. Pure, like the rest of core;
  * scripts/sim.mjs prints the table.
  *
- * The player only answers petitions; people pick their own jobs (§4) and build
- * their own Houses, Wheat farms and camps (§6), and no command is given (§9), except by
- * the `defend` policy, which also raises an army and the Wall (§18, §22).
+ * A petition is only a suggestion (§8): the scripted lord builds what is suggested by command, or
+ * leaves it. People pick their own jobs (§4) and build their own Houses, Wheat farms and camps (§6);
+ * `defend` also raises an army and the Wall (§18, §22).
  */
 
-/** How the scripted lord answers every open petition (§8); `defend` also commands (§18). */
-export const POLICIES = [
-  'grant-affordable',
-  'grant-all',
-  'judged',
-  'refuse-all',
-  'defend',
-  'conquer',
-] as const;
+/** How the scripted lord meets every open petition (§8): build it once its cost is in store, or ignore it; `defend` also commands (§18). */
+export const POLICIES = ['build-suggested', 'ignore', 'defend', 'conquer'] as const;
 
 export type Policy = (typeof POLICIES)[number];
 
@@ -77,7 +67,7 @@ export const SIM_LIMITS = {
   defaultYears: 100,
   maxYears: 10_000,
   defaultSeed: 1,
-  defaultPolicy: 'grant-affordable' satisfies Policy,
+  defaultPolicy: 'build-suggested' satisfies Policy,
   /** Years with no new building, Storehouse level or population peak that count as a stall. */
   stallYears: 20,
   /** A realm with no new peak is still growing, not stalled, while its people are this much above where they were stallYears before (a realm climbing back from a loss). */
@@ -182,48 +172,16 @@ function conquer(realm: Realm): Realm {
   return next;
 }
 
-/**
- * Whether `judged` thinks the realm needs what `building`'s petition asks for (§8, §18): food and mood
- * (Mill, Bakery, Tavern) always; ore only while the store is under a tenth of its cap; tools always (the
- * petition itself needs them short); the Storehouse's first levels but not the later ones, which only
- * hold what the realm already has.
- */
-function needed(realm: Realm, building: Construction): boolean {
-  switch (building) {
-    case 'mine':
-      return realm.stores.ore < storeCaps(realm).ore * JUDGED.shortShare;
-    case 'storehouse':
-      return realm.storehouse < JUDGED.storehouseLevels;
-    default:
-      return true;
-  }
-}
-
-/** What `judged` weighs (§8, §18). */
-export const JUDGED = { shortShare: 0.1, storehouseLevels: 2 } as const;
-
-/**
- * The `judged` policy's answers (§8, §18): petitions in order of backers, the most first, so a conflict is
- * won by the bigger side; each is granted when the realm needs it and its cost is in store, and refused
- * when it does not, so a faction's demands do not climb for nothing.
- */
-function judge(realm: Realm): Realm {
+/** Orders every building the people suggest (§8) whose cost is in store, as a command (§9); a suggestion it cannot pay for waits. */
+function buildSuggested(realm: Realm): Realm {
   let next = realm;
-  const asked = [...realm.petitions].sort((a, b) => b.backers - a.backers);
-  for (const { building } of asked) {
-    // A conflict can refuse a petition before its turn (§8).
-    if (!next.petitions.some((p) => p.building === building)) continue;
-    if (!needed(next, building)) next = refuse(next, building);
-    else if (canAfford(next, orderCost(next, building))) next = grant(next, building);
-  }
+  for (const { building } of realm.petitions) next = orderWhenAffordable(next, building);
   return next;
 }
 
 /**
- * Answers every open petition by `policy` (§8): grant-all grants each one that
- * can be granted (its cost is paid when work starts, §6); grant-affordable
- * grants only those whose cost the stores already hold and leaves the rest
- * waiting; refuse-all refuses each one. `defend` grants when affordable and adds its commands.
+ * Meets every open petition by `policy` (§8): every policy but `ignore` builds each suggested building
+ * whose cost the stores already hold and leaves the rest waiting; `ignore` leaves them all. `defend` adds its commands.
  * Every policy also answers each open event card (§12): it pays for the option that is not the default when the stores
  * hold its cost, and otherwise leaves the card to its default.
  */
@@ -233,19 +191,13 @@ export function decide(realm: Realm, policy: Policy): Realm {
     const pay = (1 - CARDS[id].default) as 0 | 1;
     if (optionBlock(next, id, pay) === null) next = answerCard(next, id, pay);
   }
-  if (policy === 'judged' || policy === 'defend' || policy === 'conquer') next = judge(next);
-  else
-    for (const { building } of realm.petitions) {
-      if (policy === 'refuse-all') next = refuse(next, building);
-      else if (policy === 'grant-all' || canAfford(next, orderCost(next, building)))
-        next = grant(next, building);
-    }
+  if (policy !== 'ignore') next = buildSuggested(next);
   if (policy === 'conquer') return conquer(next);
   return policy === 'defend' ? defend(next) : next;
 }
 
 /**
- * Plays `years` years from a fresh realm on `seed`, answering petitions by
+ * Plays `years` years from a fresh realm on `seed`, meeting petitions by
  * `policy` once a second, and returns one row per year, taken at the end of
  * that year. With `untilConquest` the run ends at the year of the first conquest (§23).
  */

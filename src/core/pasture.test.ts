@@ -286,7 +286,7 @@ describe('a realm with Horse pastures (§16 Horse balance)', () => {
     let r = createRealm(seed);
     let most = 0;
     for (let s = 0; s < 100 * YEAR_SECONDS; s++) {
-      let next = decide(r, 'grant-affordable');
+      let next = decide(r, 'build-suggested');
       const have =
         next.buildings.horsePasture +
         next.queue.filter((o) => o.building === 'horsePasture').length;

@@ -14,10 +14,5 @@ describe('the queue as shown (§6, §14)', () => {
       ["Woodcutter's camp", 'command'],
       ['House', 'people'],
     ]);
-    const granted: Realm = {
-      ...ordered,
-      queue: ordered.queue.map((o, i) => (i === 1 ? { ...o, by: 'petition' as const } : o)),
-    };
-    expect(queueView(granted)[1]!.by).toBe('petition');
   });
 });

@@ -465,10 +465,9 @@ describe('the mood line is shown in full (§14)', () => {
   const reasons = [...allMoodReasons()].sort((a, b) => b.length - a.length);
   const [first, second] = reasons;
 
-  it('finds its reasons in the core: the fixed ones, a petition per building and a demand per faction', () => {
+  it('finds its reasons in the core: the fixed ones and a petition per building', () => {
     expect(reasons).toContain('crowded');
     expect(reasons.some((r) => r.endsWith(' petition waiting'))).toBe(true);
-    expect(reasons.some((r) => r.endsWith(' demand more'))).toBe(true);
     expect(new Set(reasons).size).toBe(reasons.length);
   });
 
@@ -505,22 +504,16 @@ describe('the mood line is shown in full (§14)', () => {
   });
 
   it('lists every reason a realm can give, so no inline reason escapes the fit tests', () => {
-    const base = createRealm(1);
     const realm: Realm = {
-      ...base,
+      ...createRealm(1),
       petitions: PETITIONABLE.map((building) => ({ building, backers: 1, timer: 0, waited: 0 })),
-      factions: {
-        farmers: { ...base.factions.farmers, demand: 3 },
-        craftsmen: { ...base.factions.craftsmen, demand: 3 },
-        faithful: { ...base.factions.faithful, demand: 3 },
-      },
     };
     const terms = moodTerms(realm);
     const known = new Set(allMoodReasons());
-    expect(terms.length).toBeGreaterThan(PETITIONABLE.length);
+    expect(terms.length).toBeGreaterThanOrEqual(PETITIONABLE.length);
     for (const term of terms) expect(known.has(term.reason), term.reason).toBe(true);
     // The realms of a long run too: every reason ever shown is a known one.
-    play(20, 'grant-all', (r) => {
+    play(20, 'build-suggested', (r) => {
       for (const term of moodTerms(r)) expect(known.has(term.reason), term.reason).toBe(true);
     });
   });

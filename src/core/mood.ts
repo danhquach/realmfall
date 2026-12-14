@@ -1,4 +1,5 @@
 /** Mood bands and what each does to growth and work (docs/design.md §7). */
+import { chronicle } from './chronicle.ts';
 import { strikeFactor } from './factions.ts';
 import { type Realm } from './model.ts';
 
@@ -39,6 +40,20 @@ export function moodBand(mood: number): MoodBand {
 export function bandLine(was: MoodBand, now: MoodBand): string {
   const verb = MOOD_BANDS.indexOf(now) > MOOD_BANDS.indexOf(was) ? 'falls' : 'rises';
   return `Mood ${verb} to ${BAND_INFO[now].name}.`;
+}
+
+/**
+ * Moves mood by `delta` at once, kept within its range, and writes a change of band to the Chronicle as the
+ * per-step drift does (§7). Returns the realm and the change actually made, which a clamp at 0 or 100 can make
+ * smaller than `delta`.
+ */
+export function shiftMood(realm: Realm, delta: number): { realm: Realm; moved: number } {
+  const mood = Math.min(MOOD.max, Math.max(MOOD.min, realm.mood + delta));
+  let next: Realm = { ...realm, mood };
+  const was = moodBand(realm.mood);
+  const now = moodBand(mood);
+  if (now !== was) next = chronicle(next, 'realm', bandLine(was, now));
+  return { realm: next, moved: mood - realm.mood };
 }
 
 /**

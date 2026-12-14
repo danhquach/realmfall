@@ -156,7 +156,7 @@ describe('the job sort holds its band (§4 Jobs)', () => {
     };
     const turned = { farmer: 0, miller: 0, baker: 0 };
     for (let s = 0; s < 150 * YEAR_SECONDS; s++) {
-      r = advance(decide(r, 'grant-affordable'), 1).realm;
+      r = advance(decide(r, 'build-suggested'), 1).realm;
       const people = r.idle + Object.values(r.jobs).reduce((a, b) => a + b, 0);
       const sig = `${JSON.stringify(r.buildings)}${r.queue.length}:${people}:${Math.floor(r.stores.tools)}:${JSON.stringify(r.timed)}:${r.jobs.builder > 0}`;
       for (const job of ['farmer', 'miller', 'baker'] as const) {
@@ -174,14 +174,17 @@ describe('the job sort holds its band (§4 Jobs)', () => {
     return turned;
   };
 
-  // Seed 3 has the one turn-round left: at second 475 the farmers rise 41 to 44 (people grew), then at 478 the mood falls
-  // from 80.26 to 79.76, a real change of band from Joyful to Content, so the sort drops to the Content speed at once
-  // (a miller and a baker gained, farmers 44 to 42). The mood keeps falling (78.76 at 480) and the band does not return,
-  // so this is a band change, not a flap: the edge-alternation tests above guard against a flap.
-  // Without holding drought, plague and site status the same run also turns on seed 2 (a drought starts at 150) and seed 5
-  // (a site stops and starts at 125-126, the mood at 47, far from an edge).
+  // Three seeds have turn-rounds left, each a real change of band at an edge (not a flap (the edge-alternation tests above
+  // guard against a flap). Seed 3: at second 165 the mood climbs from 50.86 to 51.36, past the held band's rising edge
+  // (1 point over 50), and the sort goes back to the Content speed (a miller gained). Seed 4: at second 1043 the mood falls from 50.19 to 49.69, Content to Unhappy, and the sort
+  // drops to the Unhappy speed at once (farmers 60 to 58). Seed 5: at 1173 the mood falls from 50.33 to 49.86 the same
+  // way (farmers 84 to 82, a miller and a baker gained); at 1175 a finished Tavern lifts it from 49.86 to 59.36, back to
+  // Content, and all three go back at once. Without holding drought, plague and site status the same run also turns on
+  // seed 2 (a drought starts at 150) and seed 5 (a site stops and starts at 125-126, the mood at 47, far from an edge).
   const left: Record<number, Partial<Record<'farmer' | 'miller' | 'baker', number>>> = {
-    3: { farmer: 1 },
+    3: { miller: 1 },
+    4: { farmer: 1 },
+    5: { farmer: 2, miller: 1, baker: 1 },
   };
 
   it.each([1, 2, 3, 4, 5])(

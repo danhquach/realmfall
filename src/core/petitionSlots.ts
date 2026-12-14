@@ -28,8 +28,8 @@ export function emptySlots<T extends string = Construction>(
 
 /**
  * Seats the `open` entries on the cards (§14): petitions, and event cards (§12) as one more group
- * after them. A card keeps its entry until it closes, and a new entry takes the first free card of its group (`groupOf`), so a Grant or Refuse button never
- * swaps entries under the pointer. A closed card in front of an open one keeps its place, empty.
+ * after them. A card keeps its entry until it closes, and a new entry takes the first free card of its group (`groupOf`), so an entry never
+ * swaps under the pointer. A closed card in front of an open one keeps its place, empty.
  *
  * While the player points at or is focused in the list (`settle` false) nothing on show may move:
  * a petition that would show a card in a group in front of a group with cards on show waits, and

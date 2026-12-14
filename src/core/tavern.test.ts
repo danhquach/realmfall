@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONSTRUCTION_INFO,
-  PETITION,
   PETITION_RULES,
   TAVERN,
   YEAR_SECONDS,
@@ -11,7 +10,6 @@ import {
   equip,
   everySecond,
   farmersNeeded,
-  grant,
   decideTaverns,
   grinding,
   loseOne,
@@ -28,7 +26,6 @@ import {
   places,
   population,
   rates,
-  refuse,
   storeCaps,
   tavernShare,
   taverns,
@@ -517,11 +514,14 @@ describe('the Tavern petition (§8)', () => {
     expect(opens(low(village(31, { tavern: 1 }, { flour: 500 })))).toBe(true);
   });
 
-  it('opens when a Tavern stands but is not supplied or has no keeper', () => {
+  it('opens when a Tavern stands but is not supplied', () => {
     expect(opens(low(village(10, { tavern: 1, wheatFarm: 0 }, { flour: 0, grain: 0 })))).toBe(true);
-    expect(
-      opens(low({ ...village(10, { tavern: 1 }, { flour: 50 }), jobs: NOBODY, idle: 10 })),
-    ).toBe(true);
+  });
+
+  it('waits while a Tavern place is empty: another Tavern would not cure an unkept one (§8)', () => {
+    const empty = { ...village(10, { tavern: 1 }, { flour: 50 }), jobs: NOBODY, idle: 10 };
+    expect(opens(low(empty))).toBe(false);
+    expect(opens(low({ ...empty, jobs: { ...NOBODY, keeper: 1 }, idle: 9 }))).toBe(false);
   });
 
   it('counts the seconds mood is under 50, up to a year, and starts over at 50', () => {
@@ -553,7 +553,7 @@ describe('the Tavern petition (§8)', () => {
     expect(view.label).toBe('Tavern');
     expect(view.cost).toEqual({ wood: 70 });
     expect(view.gives).toBe('Mood for up to 30 people while supplied with food (1 keeper place)');
-    expect(view.blocked).toBeNull();
+    expect(view.why).toBe('Mood has sat low for a year and some people have no Tavern.');
     expect(r.chronicle.map((c) => c.text)).toContain(
       'People petition for Tavern: 1 of 10 ask for it.',
     );
@@ -564,15 +564,16 @@ describe('the Tavern petition (§8)', () => {
     expect(moodTerms(r).map((t) => t.reason)).toContain('Tavern petition waiting');
   });
 
-  it('is granted into the queue and refused with the 5-year cool-off', () => {
+  it('is fulfilled by ordering a Tavern, with a Chronicle line', () => {
     const r = petitionsEverySecond(low(village(10, {}, { wood: 500 })));
-    const granted = grant(r, 'tavern');
-    expect(granted.queue.map((o) => [o.building, o.by])).toContainEqual(['tavern', 'petition']);
-    expect(granted.petitions).toEqual([]);
-    const refused = refuse(r, 'tavern');
-    expect(refused.refusedUntil.tavern).toBe(refused.time + PETITION.coolOff);
-    // Within the cool-off nothing opens again, shortage or not.
-    expect(petitionsEverySecond(low(refused)).petitions).toEqual([]);
+    const ordered = order(r, 'tavern');
+    expect(ordered.queue.map((o) => [o.building, o.by])).toContainEqual(['tavern', 'command']);
+    expect(ordered.petitions).toEqual([]);
+    expect(ordered.chronicle.map((c) => c.text)).toContain(
+      'The Tavern petition is fulfilled: it was ordered.',
+    );
+    // Ordering is not a mood event: only the waiting petition's term goes.
+    expect(ordered.mood).toBe(r.mood);
   });
 
   it('opens no second petition while a Tavern is queued', () => {

@@ -1,8 +1,7 @@
 /** Mood's target, its reasons and how it moves each step (docs/design.md §7). */
 import { housingCap } from './buildings.ts';
 import { chronicle } from './chronicle.ts';
-import { demandReason, demandTerms } from './factions.ts';
-import { FACTIONS, type Realm } from './model.ts';
+import { type Realm } from './model.ts';
 import { BAND_INFO, bandLine, MOOD, moodBand } from './mood.ts';
 import {
   aleShare,
@@ -62,14 +61,13 @@ const REASONS = {
   chapels: 'Chapels',
 } as const;
 
-/** Every reason a term can give: the fixed ones, a petition for each petitionable building and each faction's demand. */
+/** Every reason a term can give: the fixed ones, a petition for each petitionable building. */
 export function allMoodReasons(): string[] {
   return [
     ...Object.values(REASONS),
     ...PETITIONABLE.map(petitionReason),
     // At most one petition is open per petitionable building, so counts run 2..N.
     ...Array.from({ length: PETITIONABLE.length - 1 }, (_, i) => petitionsReason(i + 2)),
-    ...FACTIONS.map(demandReason),
   ];
 }
 
@@ -111,7 +109,6 @@ export function moodTerms(realm: Realm): MoodTerm[] {
     { reason: REASONS.ale, value: MOOD_TERMS.ale * aleShare(realm) },
     { reason: REASONS.chapels, value: MOOD_TERMS.chapels * chapelShare(realm) },
     ...petitionTerms(realm),
-    ...demandTerms(realm),
   ];
   return terms.filter((t) => t.value !== 0);
 }

@@ -283,7 +283,7 @@ describe('a realm with Hop farms (§16 Hop balance)', () => {
     let r = createRealm(seed);
     let most = 0;
     for (let s = 0; s < 100 * YEAR_SECONDS; s++) {
-      let next = decide(r, 'grant-affordable');
+      let next = decide(r, 'build-suggested');
       const have =
         next.buildings.hopFarm + next.queue.filter((o) => o.building === 'hopFarm').length;
       if (have < farms && canOrder(next, 'hopFarm') && canAfford(next, orderCost(next, 'hopFarm')))

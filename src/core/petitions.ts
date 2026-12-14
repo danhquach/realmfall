@@ -1,26 +1,7 @@
 /** Petitions: people ask the lord for a building while a shortage holds (docs/design.md §8). */
-import {
-  addSite,
-  atMax,
-  CONSTRUCTION_INFO,
-  needText,
-  nextLabel,
-  orderCost,
-  petitionSlot,
-  QUEUE_MAX,
-  queued,
-  refuseConflicting,
-  unmetNeeds,
-} from './buildings.ts';
+import { atMax, CONSTRUCTION_INFO, nextLabel, orderCost, queued, unmetNeeds } from './buildings.ts';
 import { chronicle } from './chronicle.ts';
-import {
-  conflictsWith,
-  FACTION_INFO,
-  factionOf,
-  factionsEverySecond,
-  strikesEverySecond,
-} from './factions.ts';
-import { isFallen } from './fallen.ts';
+import { FACTION_INFO, factionOf, factionsEverySecond, strikesEverySecond } from './factions.ts';
 import {
   type Construction,
   CONSTRUCTIONS,
@@ -44,12 +25,31 @@ import {
   toolsInUse,
   toolUsers,
 } from './people.ts';
-import { acceptPetition, backerShare, PETITION, refuseCost } from './refusal.ts';
-import { storehouseLevel, storeCaps, withinCaps } from './stores.ts';
+import { storehouseLevel, storeCaps } from './stores.ts';
 import { TOOLS } from './tools.ts';
+
+/** The numbers of docs/design.md §7 and §8. */
+export const PETITION = {
+  /** A petition opens with one backer per this many people, rounded up: ⌈10%⌉ of the population (§8). */
+  openPer: 10,
+  /** Seconds between a backer gained or lost (§8). */
+  backerEvery: 4,
+  /** A waiting petition lowers the mood target by this × the backer share (§7). */
+  waitingDrop: 20,
+  /** The Tavern petition needs mood under this for a whole year (§8). */
+  lowMood: 50,
+} as const;
+
+/** The share of the realm's people who back a petition of `backers`; 0 for an empty realm. */
+export function backerShare(realm: Realm, backers: number): number {
+  const people = population(realm);
+  return people > 0 ? Math.min(1, backers / people) : 0;
+}
 
 /** When a building is petitioned for, and what it gives (§8). */
 interface PetitionRule {
+  /** Why the people want it, for the petition's row (§8, §14). */
+  why: string;
   /** True while the shortage holds (§8); checked once a second. */
   shortage: (realm: Realm) => boolean;
   /** What the building would give, for the petition's card. */
@@ -63,6 +63,7 @@ interface PetitionRule {
  */
 export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
   mill: {
+    why: 'Too few Mills to grind flour for everyone.',
     // Each Mill makes flour for 30 people; people outgrow them as the realm grows (§8).
     shortage: (realm) =>
       population(realm) >= MILL_PETITION.people &&
@@ -71,6 +72,7 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
       `Millers grind flour for ${MILL_COVERS} people's bread (${PLACES.mill} miller places)`,
   },
   bakery: {
+    why: 'Flour is piling up unbaked and no bread is in store.',
     // Flour piles up unbaked while no bread is in store and the Bakeries don't cover everyone: someone must bake it (§8).
     shortage: (realm) =>
       realm.stores.flour >= BAKERY_PETITION.flour &&
@@ -81,16 +83,19 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
       `Bakers turn flour into bread, worth 5 food, for ${BAKERY_COVERS} people (${PLACES.bakery} baker place)`,
   },
   mine: {
+    why: 'The people want ore: it is scarce, or the Mines dig for too few.',
     // The people want ore once they are many or the wood piles up unused; no mine place may sit empty (§8).
     shortage: (realm) =>
       realm.jobs.miner >= places(realm, 'miner') &&
       (((population(realm) >= MINE_PETITION.people || realm.atCap.wood >= YEAR_SECONDS) &&
         realm.stores.ore < MINE_PETITION.oreUnder) ||
         (realm.buildings.mine >= 1 &&
-          population(realm) - mineCovers(realm) * realm.buildings.mine >= MINE_PETITION.uncovered)),
+          population(realm) - MINE_PETITION.covers * realm.buildings.mine >=
+            MINE_PETITION.uncovered)),
     gives: () => `Miners dig ore (${PLACES.mine} miner places)`,
   },
   blacksmith: {
+    why: 'Workers are going without tools and the smiths have none in store.',
     // Workers go without tools while the smiths keep none in store and have no empty place (§8).
     shortage: (realm) =>
       realm.buildings.mine >= 1 &&
@@ -100,6 +105,7 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
     gives: () => `Smiths make tools from ore and wood (${PLACES.blacksmith} smith place)`,
   },
   brewery: {
+    why: 'Hops are piling up unbrewed and no ale is in store.',
     // Hops pile up unbrewed while no ale is in store and the Breweries don't keep every Tavern in ale: someone must brew them.
     // No Brewery place may sit empty (§8), so a realm too small to staff one isn't asked for more.
     shortage: (realm) =>
@@ -111,18 +117,25 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
       `Brewers turn hops into ale, which Taverns serve for more mood, for ${BREWERY_COVERS} Taverns (${PLACES.brewery} brewer place)`,
   },
   tavern: {
-    // Mood has sat under 50 for a year and some people are not served by a supplied Tavern (§8).
-    shortage: (realm) => realm.lowMood >= YEAR_SECONDS && tavernShare(realm) < 1,
+    why: 'Mood has sat low for a year and some people have no Tavern.',
+    // Mood has sat under 50 for a year and some people are not served by a supplied Tavern (§8). No Tavern place may sit
+    // empty (as for the Mine): another copy would not cure a shortage that an unkept one leaves.
+    shortage: (realm) =>
+      realm.jobs.keeper >= places(realm, 'keeper') &&
+      realm.lowMood >= YEAR_SECONDS &&
+      tavernShare(realm) < 1,
     gives: () =>
       `Mood for up to ${TAVERN.serves} people while supplied with food (${PLACES.tavern} keeper place)`,
   },
   chapel: {
+    why: 'Mood has sat low for a year though the Taverns serve everyone.',
     // Mood has sat under 50 for a year even though the Taverns serve everyone, and the Chapels cover fewer than everyone (§8).
     shortage: (realm) =>
       realm.lowMood >= YEAR_SECONDS && tavernShare(realm) >= 1 && chapelShare(realm) < 1,
     gives: () => `Mood for up to ${CHAPEL.covers} people, and a plague halved`,
   },
   storehouse: {
+    why: 'Wood or ore has sat at its cap for a year.',
     // Grain and flour don't count: spare farmers fill them anyway (§8).
     shortage: (realm) => realm.atCap.wood >= YEAR_SECONDS || realm.atCap.ore >= YEAR_SECONDS,
     gives: (realm) => {
@@ -145,12 +158,7 @@ const BREWERY_PETITION = { hops: 30, aleUnder: 1 } as const;
  * The Mine petition's thresholds (§8): population at least `people` (or wood at its cap for a year) and ore under
  * `oreUnder`; or, once a Mine stands, at least `uncovered` people past the `covers` each Mine's miners dig for.
  */
-export const MINE_PETITION = { people: 30, oreUnder: 20, covers: 60, perDemand: 10, uncovered: 10 };
-
-/** How many people one Mine's miners dig for in the Craftsmen's eyes (§8): fewer the more they have been granted, `perDemand` less per level of demand. */
-function mineCovers(realm: Realm): number {
-  return MINE_PETITION.covers - MINE_PETITION.perDemand * realm.factions.craftsmen.demand;
-}
+export const MINE_PETITION = { people: 30, oreUnder: 20, covers: 60, uncovered: 10 };
 
 /** The buildings people can petition for, in building order. */
 export const PETITIONABLE: readonly Construction[] = CONSTRUCTIONS.filter((c) => PETITION_RULES[c]);
@@ -216,8 +224,7 @@ function moveBackers(realm: Realm): Realm {
 
 /**
  * Opens the petitions whose shortage holds (§8): the building's requirement is
- * met, no petition for it is open, it is not queued or being built, it is not
- * in the cool-off after a refusal and it can still be built. It opens with
+ * met, no petition for it is open, it is not queued or being built and it can still be built. It opens with
  * ⌈10%⌉ of the population as backers, at least 1.
  */
 function openPetitions(realm: Realm): Realm {
@@ -226,7 +233,6 @@ function openPetitions(realm: Realm): Realm {
     if (
       open(next, c) ||
       queued(next, c) > 0 ||
-      next.time < next.refusedUntil[c] ||
       atMax(next, c) ||
       unmetNeeds(next, c).length > 0 ||
       !shortage(next, c)
@@ -287,18 +293,6 @@ export function petitionTerms(realm: Realm): { reason: string; value: number }[]
   }));
 }
 
-/** Why the open petition for `c` can't be granted now (§8, §9), or null when it can. */
-function grantBlock(realm: Realm, c: Construction): string | null {
-  if (isFallen(realm)) return 'The realm has fallen';
-  if (queued(realm, c) > 0) return `${CONSTRUCTION_INFO[c].name} is already queued`;
-  if (atMax(realm, c)) return 'Already at its top level';
-  const needs = unmetNeeds(realm, c);
-  if (needs.length > 0) return `Needs: ${needs.map(needText).join(', ')}`;
-  if (realm.queue.length >= QUEUE_MAX) return 'Queue full';
-  if (!withinCaps(realm, orderCost(realm, c))) return 'Costs more than a cap';
-  return null;
-}
-
 /** The name of the faction `c`'s petition belongs to; "" for a building no faction petitions for. */
 function factionName(c: Construction): string {
   const f = factionOf(c);
@@ -323,16 +317,13 @@ export interface PetitionView {
   gives: string;
   /** The faction it belongs to: "Farmers" (§8). */
   faction: string;
-  /** The other open petitions that granting this one refuses, by building name (§8); empty when none conflicts. */
-  blocks: string[];
-  /** Why it can't be granted now; null when it can. */
-  blocked: string | null;
+  /** Why they ask for it (§8). */
+  why: string;
 }
 
 /** The open petitions, highest backers first (§8; the earlier opened first on a tie). */
 export function petitionView(realm: Realm): PetitionView[] {
   const people = population(realm);
-  const asked = realm.petitions.map((p) => p.building);
   return realm.petitions
     .map((p) => {
       // People can leave between two checks; backers are trimmed to them at the next second.
@@ -348,44 +339,8 @@ export function petitionView(realm: Realm): PetitionView[] {
         cost: orderCost(realm, p.building),
         gives: PETITION_RULES[p.building]?.gives(realm) ?? '',
         faction: factionName(p.building),
-        blocks: conflictsWith(asked, p.building).map((o) => CONSTRUCTION_INFO[o].name),
-        blocked: grantBlock(realm, p.building),
+        why: PETITION_RULES[p.building]?.why ?? '',
       };
     })
     .sort((a, b) => b.backers - a.backers);
-}
-
-/**
- * Grants `c`'s open petition (§8): the building joins the queue behind any
- * commands (§6) and mood rises at once by 10 × backer share. Every open petition that
- * conflicts with it is refused (its backers' mood drops, §8). Nothing changes if
- * there is no such petition, the realm has fallen, the queue is full, the cost is over a
- * cap or a requirement is missing.
- */
-export function grant(realm: Realm, c: Construction): Realm {
-  const p = open(realm, c);
-  if (!p || grantBlock(realm, c) !== null) return realm;
-  const { name } = CONSTRUCTION_INFO[c];
-  const { realm: closed, share, lift } = acceptPetition(refuseConflicting(realm, c), p);
-  return addSite(
-    closed,
-    c,
-    1,
-    { by: 'petition', share, lift },
-    (label) => ({ kind: 'petitions', text: `Granted the ${name} petition: ${label} is queued.` }),
-    petitionSlot(closed),
-  );
-}
-
-/**
- * Refuses `c`'s open petition (§8): it closes, mood drops at once by 20 × backer
- * share and it can't return for 5 years. Nothing changes if there is no such
- * petition or the realm has fallen.
- */
-export function refuse(realm: Realm, c: Construction): Realm {
-  const p = open(realm, c);
-  if (!p || isFallen(realm)) return realm;
-  const closed = { ...realm, petitions: realm.petitions.filter((q) => q !== p) };
-  const next = refuseCost(closed, c, backerShare(realm, p.backers), 0);
-  return chronicle(next, 'petitions', `Refused the ${CONSTRUCTION_INFO[c].name} petition.`);
 }

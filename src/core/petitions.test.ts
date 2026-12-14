@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { advance } from './loop.ts';
 import {
   CONSTRUCTIONS,
-  PETITION,
   PETITION_RULES,
   PETITIONABLE,
   QUEUE_MAX,
@@ -12,7 +11,6 @@ import {
   cancelOrder,
   chronicleView,
   createRealm,
-  grant,
   moodLine,
   moodTarget,
   moodTerms,
@@ -20,7 +18,6 @@ import {
   petitionsEverySecond,
   petitionView,
   population,
-  refuse,
   tick,
   type Petition,
   type Realm,
@@ -233,7 +230,6 @@ describe('backers (§8)', () => {
     const next = seconds(before, 4);
     expect(next.petitions).toEqual([]);
     expect(next.mood).toBe(41.5);
-    expect(next.refusedUntil.storehouse).toBe(0);
     expect(lines(next)).toEqual(['The Storehouse petition is withdrawn: no one backs it now.']);
     expect(lines(next, 'realm')).toEqual([]);
   });
@@ -273,14 +269,12 @@ describe('no duplicates (§8)', () => {
     expect(petitionsEverySecond(started).petitions).toEqual([]);
   });
 
-  it('does not open during the 5-year cool-off after a refusal, then may open again', () => {
-    const refused = refuse({ ...capped(), petitions: [asked(3)] }, 'storehouse');
-    expect(refused.refusedUntil.storehouse).toBe(refused.time + PETITION.coolOff);
-    expect(PETITION.coolOff).toBe(40);
-    const during = { ...refused, time: refused.time + 39 };
-    expect(petitionsEverySecond(during).petitions).toEqual([]);
-    const after = { ...refused, time: refused.time + 40 };
-    expect(petitionsEverySecond(after).petitions).toHaveLength(1);
+  it('opens again at once when the order is cancelled and the shortage still holds: no cool-off', () => {
+    const base = { ...capped(), petitions: [asked(3)] };
+    const ordered = order(base, 'storehouse');
+    expect(ordered.petitions).toEqual([]);
+    const cancelled = cancelOrder(ordered, 0);
+    expect(petitionsEverySecond(cancelled).petitions).toHaveLength(1);
   });
 
   it('does not open once the Storehouse is at its top level', () => {
@@ -300,7 +294,6 @@ describe('the petition as shown (§8)', () => {
       asks: '3 of 24 back it',
       share: 3 / 24,
       cost: { wood: 120 },
-      blocked: null,
     });
     expect(v!.gives).toContain('wood to 500');
   });
@@ -338,7 +331,7 @@ describe('the petition as shown (§8)', () => {
 
   it('lists the highest backers first, the earlier opened first on a tie', () => {
     // Only the Storehouse can be petitioned for yet: give the House a rule for this test.
-    PETITION_RULES.house = { shortage: () => false, gives: () => 'housing' };
+    PETITION_RULES.house = { why: 'No room.', shortage: () => false, gives: () => 'housing' };
     try {
       const house = { building: 'house' as const, backers: 5, timer: 0, waited: 0 };
       const names = (petitions: Petition[]) =>
@@ -351,127 +344,74 @@ describe('the petition as shown (§8)', () => {
     }
   });
 
-  it('explains why a grant is impossible', () => {
-    const full = { ...capped({ petitions: [asked(3)] }) };
-    const sites = Array.from({ length: QUEUE_MAX }, () => order(full, 'house').queue[0]!);
-    expect(petitionView({ ...full, queue: sites })[0]!.blocked).toBe('Queue full');
-    // Ordering it would close the petition (§9), so reopen it behind the queued level.
-    const queuedUp = { ...order(full, 'storehouse'), petitions: full.petitions };
-    expect(petitionView(queuedUp)[0]!.blocked).toBe('Storehouse is already queued');
-    expect(petitionView({ ...full, storehouse: 500 })[0]!.blocked).toBe('Already at its top level');
-    const fallen = { ...full, idle: 0 };
-    expect(petitionView(fallen)[0]!.blocked).toBe('The realm has fallen');
-  });
-
-  it('says a cost over a cap blocks the grant', () => {
-    const level = STOREHOUSE[1]!;
-    const was = level.cost;
-    try {
-      level.cost = { wood: WOOD_CAP + 1 };
-      const [v] = petitionView(capped({ petitions: [asked(3)] }));
-      expect(v!.blocked).toBe('Costs more than a cap');
-      expect(grant(capped({ petitions: [asked(3)] }), 'storehouse').queue).toEqual([]);
-    } finally {
-      level.cost = was;
-    }
+  it('says why the people ask, and nothing about answering', () => {
+    const [v] = petitionView(capped({ petitions: [asked(3)] }));
+    expect(v!.why).toBe(PETITION_RULES.storehouse!.why);
+    expect(v!.faction).toBe('Craftsmen');
+    expect(v).not.toHaveProperty('blocked');
+    expect(v).not.toHaveProperty('blocks');
   });
 });
 
-describe('the lord answers (§8)', () => {
-  it('grants: the building is queued behind the commands, mood rises by 10 × backer share', () => {
+describe('the lord answers by ordering the building, or leaves it (§8, §9)', () => {
+  it('ordering it fulfils the petition: it closes, the order is a command, mood does not move', () => {
     const before = capped({ petitions: [asked(6)] });
-    const next = grant(before, 'storehouse');
+    const next = order(before, 'storehouse');
     expect(next.petitions).toEqual([]);
     expect(next.queue).toHaveLength(1);
-    expect(next.queue[0]).toMatchObject({
-      building: 'storehouse',
-      by: 'petition',
-      started: false,
-      share: 0.25,
-      lift: 2.5,
-    });
-    expect(next.mood).toBeCloseTo(52.5);
-    expect(lines(next)).toEqual(['Granted the Storehouse petition: Storehouse level 1 is queued.']);
+    expect(next.queue[0]).toMatchObject({ building: 'storehouse', by: 'command', started: false });
+    expect(next.mood).toBe(before.mood);
+    expect(lines(next)).toEqual(['The Storehouse petition is fulfilled: it was ordered.']);
+    expect(lines(next, 'commands')).toEqual(['Ordered Storehouse level 1.']);
   });
 
-  it('refuses: the petition closes, mood drops by 20 × backer share, the cool-off starts', () => {
-    const next = refuse(capped({ petitions: [asked(6)] }), 'storehouse');
-    expect(next.petitions).toEqual([]);
+  it('leaving it open changes nothing: it waits, and nothing is queued or refused', () => {
+    const before = capped({ petitions: [asked(6)] });
+    const next = seconds(before, 3);
+    expect(next.petitions).toHaveLength(1);
     expect(next.queue).toEqual([]);
-    expect(next.mood).toBeCloseTo(45);
-    expect(next.refusedUntil.storehouse).toBe(next.time + 40);
-    expect(lines(next)).toEqual(['Refused the Storehouse petition.']);
+    expect(lines(next)).toEqual([]);
   });
 
-  it('changes nothing for a building with no open petition', () => {
-    const r = capped();
-    expect(grant(r, 'storehouse')).toBe(r);
-    expect(refuse(r, 'storehouse')).toBe(r);
-    expect(grant(r, 'house')).toBe(r);
-    expect(refuse(r, 'wheatFarm')).toBe(r);
+  it('ordering another building leaves the petition open', () => {
+    const before = capped({ petitions: [asked(6)] });
+    const next = order(before, 'house');
+    expect(next.petitions).toEqual(before.petitions);
+    expect(lines(next)).toEqual([]);
   });
 
-  it('does not grant while the queue is full, the building is queued or the realm has fallen', () => {
+  it('does not close it while the order is blocked: queue full or the realm fallen', () => {
     const base = capped({ petitions: [asked(3)] });
     const sites = Array.from({ length: QUEUE_MAX }, () => order(base, 'house').queue[0]!);
     const full = { ...base, queue: sites };
-    expect(grant(full, 'storehouse')).toBe(full);
-    const queued = order(base, 'storehouse');
-    expect(grant(queued, 'storehouse')).toBe(queued);
+    expect(order(full, 'storehouse')).toBe(full);
     const fallen = { ...base, idle: 0 };
-    expect(grant(fallen, 'storehouse')).toBe(fallen);
-    // A refusal on a fallen realm changes nothing either: it takes no more actions (§4).
-    expect(refuse(fallen, 'storehouse')).toBe(fallen);
+    expect(order(fallen, 'storehouse')).toBe(fallen);
   });
 
-  it('keeps mood within 0 to 100, and a grant lifts only by what fits', () => {
-    const high = grant(capped({ petitions: [asked(24)], mood: 95 }), 'storehouse');
-    expect(high.mood).toBe(100);
-    expect(high.queue[0]!.lift).toBe(5);
-    const low = refuse(capped({ petitions: [asked(24)], mood: 5 }), 'storehouse');
-    expect(low.mood).toBe(0);
-  });
-
-  it('writes a change of band to the Chronicle, as drift does', () => {
-    const r = refuse(capped({ petitions: [asked(24)], mood: 55 }), 'storehouse');
-    expect(lines(r, 'realm')).toEqual(['Mood falls to Unhappy.']);
-    const g = grant(capped({ petitions: [asked(24)], mood: 75 }), 'storehouse');
-    expect(lines(g, 'realm')).toEqual(['Mood rises to Joyful.']);
+  it('keeps mood within 0 to 100: ordering moves nothing', () => {
+    expect(order(capped({ petitions: [asked(24)], mood: 95 }), 'storehouse').mood).toBe(95);
+    expect(order(capped({ petitions: [asked(24)], mood: 5 }), 'storehouse').mood).toBe(5);
   });
 
   it('leaves the realm it was given untouched', () => {
     const before = capped({ petitions: [asked(3)] });
     const copy = structuredClone(before);
-    grant(before, 'storehouse');
-    refuse(before, 'storehouse');
+    order(before, 'storehouse');
     expect(before).toEqual(copy);
+  });
+
+  it('has no Grant or Refuse in the core any more', async () => {
+    const core = (await import('./realm.ts')) as Record<string, unknown>;
+    for (const gone of ['grant', 'refuse', 'conflictsWith', 'moveDemand', 'demandTerms'])
+      expect(core[gone], gone).toBeUndefined();
   });
 });
 
-describe('where a granted petition goes in the queue (§6)', () => {
+describe('where an order for a petitioned building goes in the queue (§6)', () => {
   const rich = (): Realm => ({
     ...capped({ petitions: [asked(3)] }),
-    stores: {
-      grain: 100,
-      flour: 0,
-      bread: 0,
-      wood: WOOD_CAP,
-      ore: 0,
-      stone: 0,
-      hops: 0,
-      ale: 0,
-      apples: 0,
-      horses: 0,
-      tools: 0,
-      gold: 0,
-      spears: 0,
-      bows: 0,
-      crossbows: 0,
-      halberds: 0,
-      swords: 0,
-      shields: 0,
-      armour: 0,
-    },
+    stores: { ...createRealm(1).stores, grain: 100, wood: WOOD_CAP },
   });
   const site = (r: Realm, building: 'house' | 'wheatFarm' | 'camp', by: 'command' | 'people') => ({
     ...order(r, building).queue.at(-1)!,
@@ -479,26 +419,11 @@ describe('where a granted petition goes in the queue (§6)', () => {
   });
   const byOf = (r: Realm) => r.queue.map((o) => `${o.building}:${o.by}`);
 
-  it('goes behind the last command and ahead of the people', () => {
-    const r = rich();
-    const queue = [
-      site(r, 'house', 'people'),
-      site(r, 'wheatFarm', 'command'),
-      site(r, 'camp', 'people'),
-    ];
-    expect(byOf(grant({ ...r, queue }, 'storehouse'))).toEqual([
-      'house:people',
-      'wheatFarm:command',
-      'storehouse:petition',
-      'camp:people',
-    ]);
-  });
-
-  it('goes at the front when only the people have asked', () => {
+  it("goes at the front like any command, ahead of the people's sites", () => {
     const r = rich();
     const queue = [site(r, 'house', 'people'), site(r, 'camp', 'people')];
-    expect(byOf(grant({ ...r, queue }, 'storehouse'))).toEqual([
-      'storehouse:petition',
+    expect(byOf(order({ ...r, queue }, 'storehouse'))).toEqual([
+      'storehouse:command',
       'house:people',
       'camp:people',
     ]);
@@ -507,21 +432,9 @@ describe('where a granted petition goes in the queue (§6)', () => {
   it('never goes in front of a site already started', () => {
     const r = rich();
     const queue = [{ ...site(r, 'house', 'people'), started: true }, site(r, 'camp', 'people')];
-    expect(byOf(grant({ ...r, queue }, 'storehouse'))).toEqual([
+    expect(byOf(order({ ...r, queue }, 'storehouse'))).toEqual([
       'house:people',
-      'storehouse:petition',
-      'camp:people',
-    ]);
-  });
-
-  it('keeps the order granted: a later grant joins behind an earlier one', () => {
-    const r = rich();
-    const earlier = { ...site(r, 'house', 'people'), by: 'petition' as const, share: 0.1, lift: 1 };
-    const queue = [site(r, 'wheatFarm', 'command'), earlier, site(r, 'camp', 'people')];
-    expect(byOf(grant({ ...r, queue }, 'storehouse'))).toEqual([
-      'wheatFarm:command',
-      'house:petition',
-      'storehouse:petition',
+      'storehouse:command',
       'camp:people',
     ]);
   });
@@ -529,7 +442,6 @@ describe('where a granted petition goes in the queue (§6)', () => {
   it("counts the build buttons' orders as commands, and people's sites as the people's", () => {
     const r = order(rich(), 'house');
     expect(r.queue[0]!.by).toBe('command');
-    expect(r.queue[0]).toMatchObject({ share: 0, lift: 0 });
     const people = tick(
       { ...createRealm(1), idle: 20, jobs: NOBODY, stores: { ...createRealm(1).stores, wood: 10 } },
       1,
@@ -539,52 +451,29 @@ describe('where a granted petition goes in the queue (§6)', () => {
   });
 });
 
-describe('cancelling a granted petition (§6)', () => {
-  const granted = () => grant(capped({ petitions: [asked(6)], mood: 50 }), 'storehouse');
+describe('cancelling an order that fulfilled a petition (§6)', () => {
+  const ordered = () => order(capped({ petitions: [asked(6)], mood: 50 }), 'storehouse');
 
-  it('counts as refusing it: the lift is taken back, the drop and cool-off apply', () => {
-    const g = granted();
-    expect(g.mood).toBeCloseTo(52.5);
-    const next = cancelOrder(g, 0);
+  it('costs nothing: no mood change, and the petition is not refused or held off', () => {
+    const next = cancelOrder(ordered(), 0);
     expect(next.queue).toEqual([]);
-    // 52.5 - 2.5 (the grant's lift) - 5 (20 × 0.25).
-    expect(next.mood).toBeCloseTo(45);
-    expect(next.refusedUntil.storehouse).toBe(next.time + 40);
-    expect(lines(next).slice(-1)).toEqual([
-      'The Storehouse petition counts as refused: its site was cancelled.',
-    ]);
+    expect(next.mood).toBe(50);
+    expect(lines(next)).toEqual(['The Storehouse petition is fulfilled: it was ordered.']);
     expect(lines(next, 'commands')).toContain('Cancelled Storehouse level 1.');
   });
 
-  it('applies to a site already started, and gives its goods back', () => {
-    const g = granted();
+  it('gives a started site its goods back', () => {
+    const g = ordered();
     const started = {
       ...g,
       stores: { ...g.stores, wood: WOOD_CAP - 120 },
       queue: g.queue.map((o) => ({ ...o, started: true, done: 5 })),
     };
-    const next = cancelOrder(started, 0);
-    expect(next.stores.wood).toBe(WOOD_CAP);
-    expect(next.refusedUntil.storehouse).toBe(next.time + 40);
+    expect(cancelOrder(started, 0).stores.wood).toBe(WOOD_CAP);
   });
 
-  it('takes back only what the grant lifted when mood was clamped at 100', () => {
-    const g = grant(capped({ petitions: [asked(24)], mood: 95 }), 'storehouse');
-    const next = cancelOrder(g, 0);
-    // 100 - 5 (lifted) - 20 (refusal) = 75.
-    expect(next.mood).toBeCloseTo(75);
-  });
-
-  it('is nothing of the kind for a command or a site the people planned', () => {
-    const r = order({ ...capped(), stores: { ...capped().stores, wood: WOOD_CAP } }, 'storehouse');
-    const next = cancelOrder(r, 0);
-    expect(next.mood).toBe(r.mood);
-    expect(next.refusedUntil.storehouse).toBe(0);
-    expect(lines(next)).toEqual([]);
-  });
-
-  it('does not count when the petition site is finished instead', () => {
-    const g = granted();
+  it('finishing the site instead builds the Storehouse', () => {
+    const g = ordered();
     const done = tick(
       {
         ...g,
@@ -595,7 +484,6 @@ describe('cancelling a granted petition (§6)', () => {
       12,
     );
     expect(done.storehouse).toBe(1);
-    expect(done.refusedUntil.storehouse).toBe(0);
   });
 });
 
@@ -615,7 +503,7 @@ describe('waiting petitions weigh on mood (§7)', () => {
     expect(line).toBe('Mood 46, Unhappy: Storehouse petition waiting, crowded');
   });
 
-  it('pulls mood down over time while it waits, and stops once answered', () => {
+  it('pulls mood down over time while it waits, and stops once ordered', () => {
     const open = capped({ petitions: [asked(24)], mood: 50 });
     const drifting = advance(open, 8).realm;
     expect(drifting.mood).toBeLessThan(50);
@@ -664,31 +552,26 @@ describe('a fallen realm (§4)', () => {
     const fallen = capped({ idle: 0, petitions: [asked(1)] });
     expect(tick(fallen, 10)).toEqual(tick(fallen, 0.25));
     expect(tick(fallen, 10).petitions).toEqual(fallen.petitions);
-    expect(grant(fallen, 'storehouse')).toBe(fallen);
-    expect(refuse(fallen, 'storehouse')).toBe(fallen);
+    expect(order(fallen, 'storehouse')).toBe(fallen);
   });
 });
 
 describe('the Chronicle (§13)', () => {
-  it('writes opened, granted, refused and withdrawn under Petitions', () => {
+  it('writes opened, fulfilled and withdrawn under Petitions', () => {
     let r = petitionsEverySecond(capped());
-    r = grant(r, 'storehouse');
-    r = { ...r, queue: [], petitions: [asked(1)] };
-    r = refuse(r, 'storehouse');
-    r = seconds(
-      {
-        ...r,
-        petitions: [asked(1)],
-        time: r.time + 100,
-        stores: { ...r.stores, wood: 0 },
-        atCap: { ...r.atCap, wood: 0 },
-      },
-      4,
-    );
+    r = order(r, 'storehouse');
+    r = {
+      ...r,
+      queue: [],
+      petitions: [asked(1)],
+      time: r.time + 100,
+      stores: { ...r.stores, wood: 0 },
+      atCap: { ...r.atCap, wood: 0 },
+    };
+    r = seconds(r, 4);
     expect(lines(r)).toEqual([
       'People petition for Storehouse level 1: 3 of 24 ask for it.',
-      'Granted the Storehouse petition: Storehouse level 1 is queued.',
-      'Refused the Storehouse petition.',
+      'The Storehouse petition is fulfilled: it was ordered.',
       'The Storehouse petition is withdrawn: no one backs it now.',
     ]);
   });
@@ -702,7 +585,7 @@ describe('the Chronicle (§13)', () => {
   });
 
   it('keeps every line plain printable ASCII under the save limit', () => {
-    const r = cancelOrder(grant(petitionsEverySecond(capped()), 'storehouse'), 0);
+    const r = cancelOrder(order(petitionsEverySecond(capped()), 'storehouse'), 0);
     for (const c of r.chronicle) expect(c.text).toMatch(/^[\x20-\x7e]{1,200}$/);
   });
 });
