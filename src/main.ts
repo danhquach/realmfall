@@ -1,12 +1,13 @@
-import { parseSpeed } from './core/loop.ts';
 import { type Realm } from './core/realm.ts';
 import { mountChronicle } from './ui/chronicle.ts';
 import { mountLayout } from './ui/layout.ts';
 import { mountNewGame } from './ui/newGame.ts';
 import { mountRealmPanels } from './ui/realmPanels.ts';
+import { mountSpeedControl } from './ui/speedControl.ts';
 import { SAVE_KEY, browserStorage, startAutosave } from './storage/autosave.ts';
 import { startGame } from './storage/game.ts';
 import { loadBoxOrder, saveBoxOrder } from './storage/boxOrder.ts';
+import { loadSpeed, saveSpeed } from './storage/speed.ts';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app missing');
@@ -18,12 +19,14 @@ const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
 // none, or a bad one, a new run starts on a random seed.
 const game = startGame({ store: browserStorage, now: Date.now, newSeed: randomSeed });
 
-// Dev builds only: ?speed=1|5|20 runs game time faster for testing.
-const speed = import.meta.env.DEV
-  ? parseSpeed(new URLSearchParams(location.search).get('speed'))
-  : 1;
+// The player's game speed (§11), a setting of its own that a reload and a new game keep.
+let speed = loadSpeed();
 
 const layout = mountLayout(root);
+mountSpeedControl(layout, speed, (next) => {
+  speed = next;
+  saveSpeed(next);
+});
 
 // The stores bar's box order is a setting of its own: a new game leaves it alone (§14).
 const renderPanels = mountRealmPanels(
@@ -40,19 +43,13 @@ const renderNewGame = mountNewGame(layout, () => {
   render(game.realm);
 });
 
-if (speed > 1) {
-  const note = document.createElement('p');
-  note.textContent = `Dev speed ${speed}×`;
-  layout.status.append(note);
-}
-
 function render(next: Realm): void {
   renderPanels(next);
   renderChronicle(next);
   renderNewGame(next);
 }
 
-// Fixed-step loop: real time (scaled by speed) accumulates and the simulation
+// Fixed-step loop: real time (scaled by the speed; 0 is Pause) accumulates and the simulation
 // consumes it in whole STEP-sized ticks, whatever the frame rate. A background
 // tab gets no frames, so its return is one long gap, replayed as time away.
 let last = performance.now();

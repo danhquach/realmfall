@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWAY_SUMMARY_MIN, MAX_CATCHUP, STEP, advance, catchUp, parseSpeed, play } from './loop.ts';
+import { AWAY_SUMMARY_MIN, MAX_CATCHUP, STEP, advance, catchUp, play } from './loop.ts';
 import {
   CHRONICLE_MAX,
   QUEUE_MAX,
@@ -16,41 +16,7 @@ import {
   type Realm,
 } from './realm.ts';
 import { SAVE_LIMITS, parse, serialize } from './save.ts';
-
-describe('parseSpeed', () => {
-  it.each([
-    ['1', 1],
-    ['5', 5],
-    ['20', 20],
-  ])('accepts %s', (value, speed) => {
-    expect(parseSpeed(value)).toBe(speed);
-  });
-
-  it.each([
-    null,
-    '',
-    '0',
-    '-5',
-    '2',
-    '5.0',
-    ' 5',
-    '5 ',
-    '05',
-    '1e1',
-    '0x14',
-    'Infinity',
-    'NaN',
-    '20\u200b', // zero-width space
-    '\u202e02', // bidi override
-    '５', // fullwidth 5
-    '9'.repeat(100_000),
-    '<img src=x onerror=alert(1)>',
-    '__proto__',
-    'constructor',
-  ])('falls back to 1 for %j', (value) => {
-    expect(parseSpeed(value)).toBe(1);
-  });
-});
+import { SPEEDS } from './speed.ts';
 
 describe('advance', () => {
   it('runs whole steps and carries the remainder', () => {
@@ -402,12 +368,44 @@ describe('play', () => {
     );
   });
 
-  it('times the gap in real seconds, so a short stall at a dev speed is live play', () => {
-    // 5 real seconds at 20× is 100 game seconds, events included.
+  it('scales live time by the speed, a short stall included', () => {
+    // 5 real seconds at 4× is 20 game seconds; the stall is under a minute, so it is live play.
     const start = busy(13);
-    const { realm } = play(start, 0, 5, 20);
-    expect(realm).toEqual(advance(start, 100).realm);
-    expect(realm.chronicle.some((c) => c.kind === 'events')).toBe(true);
+    expect(play(start, 0, 5, 4)).toEqual(advance(start, 20));
+    expect(play(start, 0, 5, 0.5)).toEqual(advance(start, 2.5));
+    const stall = AWAY_SUMMARY_MIN - STEP;
+    expect(play(start, 0, stall, 4)).toEqual(advance(start, stall * 4));
+  });
+
+  it('stops the clock on Pause but keeps the remainder', () => {
+    const start = busy(13);
+    expect(play(start, 0.1, 30, 0)).toEqual({ realm: start, pending: 0.1 });
+  });
+
+  it.each(SPEEDS)('runs every step exactly once at %s×, whatever the frame rate', (speed) => {
+    // Frames of 1/8 s are exact in binary, so the sums have no float drift: 8 real seconds.
+    const start = busy(13);
+    let realm = start;
+    let pending = 0;
+    for (let i = 0; i < 64; i++) ({ realm, pending } = play(realm, pending, 0.125, speed));
+    const whole = advance(start, 8 * speed);
+    expect(realm).toEqual(whole.realm);
+    expect(pending).toBe(whole.pending);
+    expect(realm.time).toBe(start.time + 8 * speed);
+  });
+
+  it('carries the remainder across a change of speed, with no step lost or doubled', () => {
+    const start = busy(13);
+    let realm = start;
+    let pending = 0;
+    let game = 0;
+    for (let i = 0; i < 64; i++) {
+      const speed = SPEEDS[i % SPEEDS.length]!;
+      ({ realm, pending } = play(realm, pending, 0.125, speed));
+      game += 0.125 * speed;
+    }
+    expect(realm).toEqual(advance(start, game).realm);
+    expect(realm.time + pending).toBe(start.time + game);
   });
 
   it('replays a background tab coming back as time away, like offline catch-up', () => {
@@ -419,8 +417,13 @@ describe('play', () => {
       added(start, realm).filter((c) => /^(Festival|Travellers|Merchant)/.test(c.text)),
     ).toEqual([]);
     expect(realm.chronicle.at(-1)!.kind).toBe('away');
-    // At a dev speed the minute is still real time, and the replay is scaled.
-    expect(play(start, 0, 60, 20).realm).toEqual(catchUp(start, 1200));
+  });
+
+  it.each(SPEEDS)('replays time away from the wall clock, never scaled by %s×', (speed) => {
+    // A minute is the shortest absence; Pause and 4× replay it alike.
+    const start = busy(14);
+    expect(play(start, 0, AWAY_SUMMARY_MIN, speed).realm).toEqual(catchUp(start, AWAY_SUMMARY_MIN));
+    expect(play(start, 0, 3600, speed)).toEqual(play(start, 0, 3600, 1));
   });
 
   it.each([NaN, -60, Infinity, -Infinity])('replays nothing for a %s second gap', (real) => {
