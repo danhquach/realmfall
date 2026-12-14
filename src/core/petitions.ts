@@ -1,5 +1,13 @@
 /** Petitions: people ask the lord for a building while a shortage holds (docs/design.md §8). */
-import { atMax, CONSTRUCTION_INFO, nextLabel, orderCost, queued, unmetNeeds } from './buildings.ts';
+import {
+  atMax,
+  CONSTRUCTION_INFO,
+  housingCap,
+  nextLabel,
+  orderCost,
+  queued,
+  unmetNeeds,
+} from './buildings.ts';
 import { chronicle } from './chronicle.ts';
 import { FACTION_INFO, factionOf, factionsEverySecond, strikesEverySecond } from './factions.ts';
 import {
@@ -17,6 +25,7 @@ import {
   CHAPEL,
   chapelShare,
   MILL_COVERS,
+  PEOPLE,
   PLACES,
   places,
   population,
@@ -62,6 +71,28 @@ interface PetitionRule {
  * building adds its rule here.
  */
 export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
+  house: {
+    why: 'Housing is nearly full: there is no room for more people.',
+    // Housing is nearly full (§8): the people ask before the last homes fill, as they once raised Houses themselves.
+    shortage: (realm) => population(realm) >= housingCap(realm) - HOUSE_PETITION.slack,
+    gives: () => `Room for ${PEOPLE.houseHousing} more people`,
+  },
+  wheatFarm: {
+    why: 'Every farm place is filled and the food store is falling.',
+    // Every farm place is filled and grain plus bread plus apples fell over the last second (§8).
+    shortage: (realm) =>
+      realm.jobs.farmer >= places(realm, 'farmer') &&
+      realm.stores.grain + realm.stores.bread + realm.stores.apples < realm.foodBefore,
+    gives: () => `Farmers grow grain (${PLACES.wheatFarm} farmer places)`,
+  },
+  camp: {
+    why: 'Every camp place is filled and wood is running low.',
+    // Every camp place is filled and wood is under 30% of its cap (§8).
+    shortage: (realm) =>
+      realm.jobs.woodcutter >= places(realm, 'woodcutter') &&
+      realm.stores.wood < storeCaps(realm).wood * CAMP_PETITION.woodUnder,
+    gives: () => `Woodcutters cut wood (${PLACES.camp} woodcutter places)`,
+  },
   mill: {
     why: 'Too few Mills to grind flour for everyone.',
     // Each Mill makes flour for 30 people; people outgrow them as the realm grows (§8).
@@ -144,6 +175,12 @@ export const PETITION_RULES: Partial<Record<Construction, PetitionRule>> = {
     },
   },
 };
+
+/** The House petition's threshold (§8): population at least housing minus `slack`. */
+const HOUSE_PETITION = { slack: 2 } as const;
+
+/** The Woodcutter's camp petition's threshold (§8): wood under this share of its cap. */
+const CAMP_PETITION = { woodUnder: 0.3 } as const;
 
 /** The Mill petition's thresholds (§8): population at least `people`, and `uncovered` people not covered by the Mills. */
 const MILL_PETITION = { people: 20, uncovered: 10 } as const;
@@ -264,7 +301,8 @@ export function petitionsEverySecond(realm: Realm, away = false): Realm {
 
 /** The mood reason a waiting petition for `c` gives (§7): "<Building> petition waiting". */
 export function petitionReason(c: Construction): string {
-  return `${CONSTRUCTION_INFO[c].name} petition waiting`;
+  // The camp's short name keeps the mood line's two reasons on its two lines (§14).
+  return `${c === 'camp' ? 'Camp' : CONSTRUCTION_INFO[c].name} petition waiting`;
 }
 
 /**

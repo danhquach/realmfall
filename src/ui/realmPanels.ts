@@ -102,7 +102,6 @@ const petitionKey = (c: Construction): string => `petition:${c}`;
 /** Who asked for a site, as the queue shows it (§14). */
 const ASKED_BY: Record<Requester, string> = {
   command: 'your command',
-  people: 'the people',
 };
 
 /** One Buildings row: the building and its command; buildings (not levels) also pick how many to build at once. */
@@ -272,9 +271,7 @@ export function mountRealmPanels(
   const plagueBlock = el('p', 'plague-line');
   plagueBlock.append(plagueText, plagueHelp);
   const toolsText = el('p', 'people-line');
-  // People build their basic needs themselves (§6); everything else waits for the lord.
-  const ownSites = el('p', 'own-sites');
-  peoplePanel.append(jobList, idleText, plagueBlock, toolsText, ownSites);
+  peoplePanel.append(jobList, idleText, plagueBlock, toolsText);
 
   // One tab per category, in order, each with its own list (§5, §14). The chosen tab lives here, so
   // the redraws keep it.
@@ -705,13 +702,6 @@ export function mountRealmPanels(
       }
     }
     const view = queueView(realm);
-    const theirs = view.filter((o) => o.by === 'people').map((o) => o.label);
-    setText(
-      ownSites,
-      theirs.length > 0
-        ? `People are building on their own: ${theirs.join(', ')}.`
-        : "People build Houses, Wheat farms and Woodcutter's camps on their own when they need them.",
-    );
     setText(
       queueStatus,
       view.length === 0

@@ -52,7 +52,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 32;
+export const SAVE_VERSION = 33;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation

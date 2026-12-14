@@ -39,6 +39,7 @@ import {
   toolsHeld,
   type Realm,
 } from './realm.ts';
+import { withoutBasic } from './basicPetitions.testing.ts';
 import { decide } from './sim.ts';
 import { storeBoxes } from './storeBoxes.ts';
 
@@ -82,15 +83,17 @@ function village(
   fields: Partial<Realm> = {},
   seed = 1,
 ): Realm {
-  return everySecond({
-    ...createRealm(seed),
-    idle: people,
-    jobs: NOBODY,
-    mood: 60,
-    stores: goods({ grain: 100, ...stores }),
-    buildings: built({ house: Math.floor(people / 5), wheatFarm: 8, ...buildings }),
-    ...fields,
-  });
+  return withoutBasic(
+    everySecond({
+      ...createRealm(seed),
+      idle: people,
+      jobs: NOBODY,
+      mood: 60,
+      stores: goods({ grain: 100, ...stores }),
+      buildings: built({ house: Math.floor(people / 5), wheatFarm: 8, ...buildings }),
+      ...fields,
+    }),
+  );
 }
 
 /** `realm` with its jobs set by hand, the rest idle. */

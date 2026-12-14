@@ -135,8 +135,8 @@ export const CONSTRUCTIONS = [...BUILDINGS, 'storehouse', 'wall'] as const;
 
 export type Construction = (typeof CONSTRUCTIONS)[number];
 
-/** Who can ask for a building site (§6); the queue places each kind in its own part. */
-export const REQUESTERS = ['command', 'people'] as const;
+/** Who can ask for a building site (§6): only the lord, by command; nothing joins the queue on its own. */
+export const REQUESTERS = ['command'] as const;
 
 export type Requester = (typeof REQUESTERS)[number];
 
@@ -146,7 +146,7 @@ export type Requester = (typeof REQUESTERS)[number];
  */
 export interface Order {
   building: Construction;
-  /** Who asked for the site (§6): the lord's command or the people themselves. */
+  /** Who asked for the site (§6): the lord's command. */
   by: Requester;
   /** How many it builds: 1 to BUILD_MAX of a building, 1 for a Storehouse level. */
   count: number;

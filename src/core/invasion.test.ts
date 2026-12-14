@@ -940,7 +940,7 @@ describe('away (design §11, §22)', () => {
     expect(fought(arrive(at(8 * 100), 2, away))).toBe(1);
   });
 
-  it('8 h away with no army past year 30: one fight an hour, never fallen, no one and no building lost', () => {
+  it('8 h away with no army past year 30: one fight an hour, never fallen, no one lost and no building burned by an invader', () => {
     const start = late();
     const away = catchUp(start, MAX_CATCHUP);
     expect(isFallen(away)).toBe(false);
@@ -948,8 +948,12 @@ describe('away (design §11, §22)', () => {
     // One per full hour: the eighth hour ends with the cap, so seven or eight.
     expect(fought(away)).toBeGreaterThanOrEqual(7);
     expect(fought(away)).toBeLessThanOrEqual(8);
+    // An invasion burns nothing while away (§11). A fire still can, and no one rebuilds while the lord is away (§6),
+    // so only the fire's buildings may be fewer.
+    expect(armyLines(away, start).some((c) => /burned/.test(c.text))).toBe(false);
+    const fire: (keyof Realm['buildings'])[] = ['house', 'camp', 'tavern', 'fletcher'];
     for (const b of Object.keys(start.buildings) as (keyof Realm['buildings'])[])
-      expect(away.buildings[b]).toBeGreaterThanOrEqual(start.buildings[b]);
+      if (!fire.includes(b)) expect(away.buildings[b]).toBeGreaterThanOrEqual(start.buildings[b]);
     expect(away.time).toBe(start.time + MAX_CATCHUP);
   });
 

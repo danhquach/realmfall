@@ -27,6 +27,7 @@ import {
   unmetNeeds,
   type Realm,
 } from './realm.ts';
+import { withoutBasic } from './basicPetitions.testing.ts';
 
 const NOBODY = {
   farmer: 0,
@@ -68,15 +69,17 @@ function village(
   fields: Partial<Realm> = {},
   seed = 1,
 ): Realm {
-  return everySecond({
-    ...createRealm(seed),
-    idle: people,
-    jobs: NOBODY,
-    mood: 60,
-    stores: goods({ grain: 100, ...stores }),
-    buildings: built({ house: Math.floor(people / 5), wheatFarm: 8, ...buildings }),
-    ...fields,
-  });
+  return withoutBasic(
+    everySecond({
+      ...createRealm(seed),
+      idle: people,
+      jobs: NOBODY,
+      mood: 60,
+      stores: goods({ grain: 100, ...stores }),
+      buildings: built({ house: Math.floor(people / 5), wheatFarm: 8, ...buildings }),
+      ...fields,
+    }),
+  );
 }
 
 /** `realm` with its jobs set by hand, the rest idle. */
@@ -395,9 +398,10 @@ describe('a realm with Bakeries feeds more people per farmer (§3, §4)', () => 
       { cards: [...calm] },
       seed,
     );
-    // No one answers a petition in this run, so a faction left waiting would strike (§8): keep them at work.
+    // No one answers a petition in this run, so a faction left waiting would strike (§8): keep them at work. The House
+    // and camp petitions of this crowded, woodless realm are set aside too: the claim is about food, not mood.
     const at = createRealm(seed).factions;
-    for (let i = 0; i < 240 * 4; i++) r = { ...tick(r, 0.25), factions: at };
+    for (let i = 0; i < 240 * 4; i++) r = withoutBasic({ ...tick(r, 0.25), factions: at });
     return r;
   }
   /** People alive per farmer at work. */

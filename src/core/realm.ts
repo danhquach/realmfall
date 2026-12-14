@@ -24,14 +24,7 @@ export * from './petitions.ts';
 export * from './factions.ts';
 
 import { pick } from './rng.ts';
-import {
-  activeSite,
-  buildRate,
-  construct,
-  housingCap,
-  peopleBuild,
-  siteWaits,
-} from './buildings.ts';
+import { activeSite, buildRate, construct, housingCap, siteWaits } from './buildings.ts';
 import {
   applyEvent,
   type Away,
@@ -188,13 +181,12 @@ export function createRealm(seed: number): Realm {
 
 /**
  * The checks made once a second, in order: stores at their cap are counted and
- * petitions move and open (§8; while `away` only the counts move, §11); people
- * queue their own basic buildings (§6); the first site says if it waits for its cost (§6); people
+ * petitions move and open (§8; while `away` only the counts move, §11); the first site says if it waits for its cost (§6); people
  * re-sort into places, builders only while a site is being worked or can
  * start (§4); the Taverns to supply this second are decided from the stores (§7); and grain plus bread plus apples is noted to tell next second whether food fell.
  */
 export function everySecond(realm: Realm, away = false): Realm {
-  const next = siteWaits(peopleBuild(petitionsEverySecond(realm, away)));
+  const next = siteWaits(petitionsEverySecond(realm, away));
   const sorted = decideTaverns(sortJobs(next, activeSite(next) >= 0));
   return {
     ...sorted,

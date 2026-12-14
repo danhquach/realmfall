@@ -7,6 +7,7 @@ import {
   awayFrom,
   awaySummary,
   createRealm,
+  housingCap,
   order,
   population,
   shortfall,
@@ -177,24 +178,39 @@ describe('catchUp', () => {
     expect(catchUp(start, 3600)).toEqual(awaySummary(away, start, 3600));
   });
 
-  it("keeps building while away: the queue and people's own sites (§6)", () => {
-    // Offline skips bad events, and people plan Houses and Wheat farms from the
-    // population a Plague changes, so an hour away builds its own way rather
-    // than matching live play site for site.
+  it('keeps working the queue while away, and starts nothing of its own (§6, §11)', () => {
+    // Offline skips bad events, so an hour away plays out its own way rather than matching live play.
     const realm = createRealm(77);
     const stores = { ...realm.stores, wood: 150 };
     const start = order(order({ ...realm, stores }, 'house'), 'storehouse');
     const offline = catchUp(start, 3600);
     expect(offline.storehouse).toBe(1);
-    expect(offline.buildings.house).toBeGreaterThan(4);
-    expect(offline.buildings.wheatFarm).toBeGreaterThan(2);
-    expect(offline.queue.filter((o) => o.started).length).toBeLessThanOrEqual(1);
-    expect(offline.chronicle.at(-1)).toMatchObject({ kind: 'away' });
+    expect(offline.buildings.house).toBe(start.buildings.house + 1);
+    expect(offline.buildings.wheatFarm).toBe(start.buildings.wheatFarm);
+    expect(offline.buildings.camp).toBe(start.buildings.camp);
+    expect(offline.queue).toEqual([]);
+    expect(
+      offline.petitions.filter((p) => ['house', 'wheatFarm', 'camp'].includes(p.building)),
+    ).toEqual([]);
+    expect(offline.chronicle.some((c) => c.kind === 'away')).toBe(true);
     expect(parse(serialize(offline))).toEqual(offline);
   });
 
+  it('waits with no Houses, Wheat farms or camps of its own when housing fills while away (§8, §11)', () => {
+    const start = createRealm(77);
+    const away = catchUp({ ...start, stores: { ...start.stores, wood: 150 } }, 8 * 3600);
+    expect(away.buildings.house).toBe(start.buildings.house);
+    expect(away.queue).toEqual([]);
+    // No suggestion opens while away; the first check after return can, and it still builds nothing.
+    expect(away.petitions).toEqual([]);
+    expect(population(away)).toBeGreaterThanOrEqual(housingCap(away) - 2);
+    const back = tick(away, 1);
+    expect(back.petitions.map((p) => p.building)).toContain('house');
+    expect(back.queue).toEqual([]);
+  });
+
   it('builds while away exactly as play under the offline rules would', () => {
-    // The same queue, people's own sites and builder timing as live steps with
+    // The same queue and builder timing as live steps with
     // bad events skipped, the one way time away differs from live play (§11).
     const realm = createRealm(77);
     const start = order(
@@ -203,7 +219,12 @@ describe('catchUp', () => {
     );
     let stepped = start;
     for (let i = 0; i < 3600 / STEP; i++) stepped = tick(stepped, STEP, { since: start.time });
-    expect(catchUp(start, 3600)).toEqual(awaySummary(stepped, start, 3600));
+    // Goal lines are written after the "Away" line when away (§11), so compare without them.
+    const bare = (r: Realm): Realm => ({
+      ...r,
+      chronicle: r.chronicle.filter((c) => !c.text.startsWith('Goal reached')),
+    });
+    expect(bare(catchUp(start, 3600))).toEqual(bare(awaySummary(stepped, start, 3600)));
     expect(stepped.storehouse).toBe(1);
   });
 
