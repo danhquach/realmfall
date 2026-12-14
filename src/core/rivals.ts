@@ -333,7 +333,7 @@ function withRival(realm: Realm, rival: Rival): Realm {
   return { ...realm, rivals: realm.rivals.map((r) => (r.id === rival.id ? rival : r)) };
 }
 
-/** A line, or its short form when the full one is over the Chronicle's text limit. */
+/** A line, or its short form when the full one is over the Log's text limit. */
 function fit(full: string, short: string): string {
   return full.length <= CHRONICLE_TEXT_MAX ? full : short;
 }
@@ -437,7 +437,7 @@ function loot(stores: Record<LootGood, number>, most: number): Partial<Record<Lo
 
 /**
  * Fights rival `id` (§23 Battle): the win chance, the roll from battle number `rivalBattles`, then
- * the losses and the Chronicle line. A win of `kind` plunders or annexes it; a loss costs half the
+ * the losses and the Log line. A win of `kind` plunders or annexes it; a loss costs half the
  * soldiers and makes it stronger and hostile. Attacking a rival at peace turns it hostile.
  */
 function attack(realm: Realm, id: number, kind: 'plunder' | 'conquer'): Realm {

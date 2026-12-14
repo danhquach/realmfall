@@ -32,7 +32,7 @@ describe('empty tiles give their room away (§14)', () => {
 
   it('keeps the collapsed-queue room rule off an empty queue, which has nothing to free', () => {
     expect(css.replace(/\s+/g, ' ')).toContain(
-      '.app:has(.queue-area .panel.collapsed):not(:has(.queue[hidden])):not( :has(.chronicle-area .panel.collapsed) )',
+      '.app:has(.queue-area .panel.collapsed):not(:has(.queue[hidden])):not( :has(.log-area .panel.collapsed) )',
     );
   });
 });

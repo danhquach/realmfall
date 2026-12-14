@@ -193,7 +193,7 @@ describe('a faction ignored too long strikes (§8)', () => {
     expect(advance(striking, 4).realm.stores.grain).toBeLessThan(advance(r, 4).realm.stores.grain);
   });
 
-  it('ends after 2 years: the Farmers go back to work, said in the Chronicle', () => {
+  it('ends after 2 years: the Farmers go back to work, said in the Log', () => {
     let r = factionsEverySecond(waiting(STRIKE.after - 1));
     for (let i = 0; i < STRIKE.lasts - 1; i++) r = factionsEverySecond(r);
     expect(r.factions.farmers.strike).toBe(1);
@@ -285,7 +285,7 @@ describe('away: petitions wait (§8, §11)', () => {
     expect(workSpeed({ ...away, mood: 50 })).toBe(1);
     expect(away.petitions.map((p) => p.building).sort()).toEqual(['mill', 'mine']);
     expect(away.petitions.every((p) => p.waited === 0)).toBe(true);
-    // The end is written to the Chronicle when it happens, 2 years in; over 8 hours the Chronicle's 200-line cap
+    // The end is written to the Log when it happens, 2 years in; over 8 hours the Log's 200-line cap
     // (§12) rolls it off, so it is checked on a short absence.
     const short = advance(before, 60, awayFrom(before)).realm;
     expect(short.factions.farmers.strike).toBe(0);

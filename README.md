@@ -7,7 +7,7 @@ land: your people work, build and ask; you decide.
 
 In development, moving to the new design (`docs/design.md`). The core
 simulation is in (jobs, growth, building, Storehouse levels, starvation,
-mood, events, the Chronicle, save and time away) and the first petition (the
+mood, events, the Log, save and time away) and the first petition (the
 Storehouse); commands, the other petitions and the village view are coming next.
 
 - **Test it:** <https://danhquach.github.io/realmfall/>, redeployed from `main`
@@ -26,7 +26,7 @@ Storehouse); commands, the other petitions and the village view are coming next.
   crowding and the realm's size. It speeds or slows growth and work; an Angry
   realm empties, and a realm with no one left has fallen.
 - **Events.** Harvests, plagues and rich veins come at random.
-- **Chronicle.** A running history of your realm.
+- **Log.** A running history of your realm.
 
 ## License
 

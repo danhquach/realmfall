@@ -147,7 +147,7 @@ describe('the Tavern (§5)', () => {
     expect(order(r, 'tavern').queue[0]).toMatchObject({ building: 'tavern', by: 'command' });
   });
 
-  it('is built like any building and written to the Chronicle', () => {
+  it('is built like any building and written to the Log', () => {
     let r = { ...village(10, {}, { wood: 100 }) };
     r = order(r, 'tavern');
     for (let i = 0; i < 200 && r.buildings.tavern === 0; i++) r = tick(r, 1);
@@ -565,7 +565,7 @@ describe('the Tavern petition (§8)', () => {
     expect(moodTerms(r).map((t) => t.reason)).toContain('Tavern petition waiting');
   });
 
-  it('is fulfilled by ordering a Tavern, with a Chronicle line', () => {
+  it('is fulfilled by ordering a Tavern, with a Log line', () => {
     const r = petitionsEverySecond(low(village(10, {}, { wood: 500 })));
     const ordered = order(r, 'tavern');
     expect(ordered.queue.map((o) => [o.building, o.by])).toContainEqual(['tavern', 'command']);

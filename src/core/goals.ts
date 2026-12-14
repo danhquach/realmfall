@@ -57,12 +57,12 @@ export function nextGoal(realm: Realm): string {
   return open ? `Next: ${open.text} (${open.count} / ${open.target}).` : 'Every goal reached.';
 }
 
-/** The Chronicle line for reaching `goal` (§10). */
+/** The Log line for reaching `goal` (§10). */
 export function goalLine(goal: Goal): string {
   return `Goal reached: ${GOAL_INFO[goal].text}.`;
 }
 
-/** Records each newly reached goal once, with one Chronicle line (kind Realm). */
+/** Records each newly reached goal once, with one Log line (kind Realm). */
 export function reachGoals(realm: Realm): Realm {
   let next = realm;
   for (const goal of GOALS) {

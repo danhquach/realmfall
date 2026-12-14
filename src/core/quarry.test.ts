@@ -132,7 +132,7 @@ describe('the Quarry (§5)', () => {
     expect(order(r, 'quarry').queue[0]).toMatchObject({ building: 'quarry', by: 'command' });
   });
 
-  it('is built like any building, and the Chronicle marks the first one', () => {
+  it('is built like any building, and the Log marks the first one', () => {
     let r = village(10, {}, { wood: 200 });
     r = order(r, 'quarry', 1);
     for (let i = 0; i < 200 && r.buildings.quarry === 0; i++) r = tick(r, 1);

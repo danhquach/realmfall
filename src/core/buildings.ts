@@ -465,7 +465,7 @@ export type Asked = Pick<Order, 'by'>;
 
 /**
  * Adds a site of `count` × `c` to the queue at index `at` (the back by default), cost and
- * work fixed, nothing paid yet (§6). `say` gives its Chronicle kind and line from the site's label.
+ * work fixed, nothing paid yet (§6). `say` gives its Log kind and line from the site's label.
  */
 export function addSite(
   realm: Realm,
@@ -495,11 +495,11 @@ export function addSite(
 
 /**
  * Orders `count` × `c` as one site at the front of the queue, behind a site already started
- * (§6, §9); the order is written to the Chronicle as a command. Its cost is taken when work
+ * (§6, §9); the order is written to the Log as a command. Its cost is taken when work
  * starts. A level is always one. Nothing changes if canOrder() is false.
  *
  * Ordering a building that has an open petition fulfils it (§8, §9): the petition closes and the
- * Chronicle says so. The order is a command like any other and has no mood effect. If the order is
+ * Log says so. The order is a command like any other and has no mood effect. If the order is
  * cancelled the petition opens again with the wait it had (cancelOrder).
  */
 export function order(realm: Realm, c: Construction, count = 1): Realm {
@@ -522,7 +522,7 @@ export function order(realm: Realm, c: Construction, count = 1): Realm {
 }
 
 /**
- * Cancels queue order `index` (§6), written to the Chronicle as a command (§13), and gives back what work on it had taken;
+ * Cancels queue order `index` (§6), written to the Log as a command (§13), and gives back what work on it had taken;
  * any refund past a store's cap is lost. Cancelling a level also cancels every higher
  * level of the same building queued after it. Nothing changes if there is no such order or the realm has fallen.
  */
@@ -647,7 +647,7 @@ function lacking(realm: Realm, cost: Cost): string | null {
 }
 
 /**
- * The first site waits while its cost can't be paid (§6): the Chronicle says
+ * The first site waits while its cost can't be paid (§6): the Log says
  * so once ("The Mill waits for wood: 42 / 60."), checked once a second.
  */
 export function siteWaits(realm: Realm): Realm {
@@ -688,7 +688,7 @@ export function queueView(realm: Realm): OrderView[] {
   }));
 }
 
-/** Takes site `index`'s cost and starts work on it, written to the Chronicle (§6). */
+/** Takes site `index`'s cost and starts work on it, written to the Log (§6). */
 function startSite(realm: Realm, index: number): Realm {
   const label = siteLabel(realm, index);
   const queue = realm.queue.map((o, i) =>
@@ -701,7 +701,7 @@ function startSite(realm: Realm, index: number): Realm {
   );
 }
 
-/** Finishes site `index`: the building takes effect and is written to the Chronicle (§6). */
+/** Finishes site `index`: the building takes effect and is written to the Log (§6). */
 function finishSite(realm: Realm, index: number): Realm {
   const { building: c, count } = realm.queue[index]!;
   const n = built(realm, c) + count;
@@ -755,7 +755,7 @@ export function housingCap(realm: Realm): number {
   return realm.buildings.house * PEOPLE.houseHousing + realm.conquests * PEOPLE.landHousing;
 }
 
-/** The Chronicle line for the first of a building (§13): bread is the best food, a Chapel lifts mood, a Market brings gold and starts the upkeep, a Quarry digs the Wall's stone, an Apple orchard picks a second food, a Hop farm grows hops, a Horse pasture raises horses, a Stable lets the Barracks train cavalry and a Brewery turns hops into ale. */
+/** The Log line for the first of a building (§13): bread is the best food, a Chapel lifts mood, a Market brings gold and starts the upkeep, a Quarry digs the Wall's stone, an Apple orchard picks a second food, a Hop farm grows hops, a Horse pasture raises horses, a Stable lets the Barracks train cavalry and a Brewery turns hops into ale. */
 const FIRST_LINE: Partial<Record<Construction, string>> = {
   bakery: 'The first Bakery opens: bakers turn flour into bread, the best food.',
   chapel: 'The first Chapel opens: the people gather there, and the realm is the happier for it.',

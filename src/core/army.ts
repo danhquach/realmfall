@@ -46,7 +46,7 @@ export function trainBlock(realm: Realm, unit: Unit): string | null {
 /**
  * Orders one `unit` (§21): its weapons leave the store and one person is taken, an idle one first,
  * else from the job that leaves first. It joins the training queue. Nothing changes if
- * trainBlock() gives a reason. Training is not written to the Chronicle (§13).
+ * trainBlock() gives a reason. Training is not written to the Log (§13).
  */
 export function train(realm: Realm, unit: Unit): Realm {
   if (trainBlock(realm, unit) !== null) return realm;
@@ -96,7 +96,7 @@ export function upkeepCharged(realm: Realm): boolean {
   return realm.buildings.market > 0;
 }
 
-/** One soldier of the type that deserts first becomes idle, and the Chronicle says so (§21). */
+/** One soldier of the type that deserts first becomes idle, and the Log says so (§21). */
 function desert(realm: Realm): Realm {
   const unit = leavingUnit(realm.army);
   if (!unit) return realm;

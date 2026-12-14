@@ -60,7 +60,7 @@ export const FIREABLE = [
   'fletcher',
 ] as const satisfies readonly Building[];
 
-/** What a disaster did, as text for the Chronicle and the option, and the realm after it. */
+/** What a disaster did, as text for the Log and the option, and the realm after it. */
 export interface Damage {
   realm: Realm;
   text: string;
@@ -176,7 +176,7 @@ export function plague(realm: Realm, tended: boolean): Damage {
   };
 }
 
-/** Runs the timed effects down by `dt` seconds; one that reaches 0 ends with a Chronicle line, and the sick recover as idle people (§12). */
+/** Runs the timed effects down by `dt` seconds; one that reaches 0 ends with a Log line, and the sick recover as idle people (§12). */
 export function timedStep(realm: Realm, dt: number): Realm {
   if (realm.timed.length === 0) return realm;
   let next: Realm = { ...realm, timed: realm.timed.map((t) => ({ ...t, left: t.left - dt })) };

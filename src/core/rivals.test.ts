@@ -694,7 +694,7 @@ describe('time away (design §11, §23)', () => {
   });
 });
 
-describe('the Chronicle (design §13, §23)', () => {
+describe('the Log (design §13, §23)', () => {
   it('writes every action as an Army line, plain ASCII under the text limit', () => {
     let r = tweak(legion({ stores: { ...legion().stores, gold: 60 } }), 0, {
       ...weak(),

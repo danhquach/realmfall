@@ -17,7 +17,7 @@ const noMathRandom = {
 };
 
 // No HTML sinks anywhere: all text reaches the page through textContent, so
-// rival names, chronicle lines and save data can never inject markup.
+// rival names, log lines and save data can never inject markup.
 const HTML_SINK = 'Render text with textContent / DOM nodes, never as HTML.';
 const noHtmlSinks = {
   'no-restricted-syntax': [

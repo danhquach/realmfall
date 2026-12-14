@@ -235,7 +235,7 @@ export function wallLine(realm: Realm): string {
 
 /**
  * The scout report of invasion `slot` (§22), `left` seconds before it arrives: none in the grace period;
- * otherwise the invaders are fixed now and the Chronicle says so.
+ * otherwise the invaders are fixed now and the Log says so.
  */
 export function scoutReport(realm: Realm, slot: number, left: number = INVASION.warn): Realm {
   if (isFallen(realm) || inGrace(realm)) return realm;
@@ -275,7 +275,7 @@ function withArticle(name: string): string {
 
 /**
  * Fights invasion `slot` of `units` (§22 Battle): D and E, the win chance, the roll from the
- * invasion's own stream, then the losses and the Chronicle line. While `away` (§11) a lost
+ * invasion's own stream, then the losses and the Log line. While `away` (§11) a lost
  * defence costs stores only, with no soldier lost and nothing burnt, and a won one costs nothing.
  */
 export function fight(

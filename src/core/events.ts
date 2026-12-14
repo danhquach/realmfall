@@ -92,7 +92,7 @@ export function applyEvent(realm: Realm, event: RandomEvent, away = false): Real
   }
 }
 
-/** One random event (§12), each possible one equally likely, written to the Chronicle. */
+/** One random event (§12), each possible one equally likely, written to the Log. */
 export function randomEvent(realm: Realm, rng: Rng): Realm {
   return applyEvent(realm, pick(rng, possibleEvents(realm)));
 }

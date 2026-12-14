@@ -229,7 +229,7 @@ describe('why an order is greyed (§9)', () => {
 });
 
 describe('cancelling in a fallen realm (§4)', () => {
-  it('changes nothing: queue, mood and Chronicle stay as they were', () => {
+  it('changes nothing: queue, mood and Log stay as they were', () => {
     const r = order(town({ petitions: [asked(6)] }), 'storehouse');
     const fallen = { ...r, idle: 0 };
     expect(cancelOrder(fallen, 0)).toBe(fallen);

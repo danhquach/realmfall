@@ -835,7 +835,7 @@ describe('burning (design §22)', () => {
   });
 });
 
-describe('the Chronicle lines (design §13, §22)', () => {
+describe('the Log lines (design §13, §22)', () => {
   it('writes the whole line with the real count and mix, as the design shows it', () => {
     const inv = units({ spearman: 9, archer: 3, swordsman: 2 });
     const r = late({ grain: 360, wood: 120 }, {});
@@ -1007,7 +1007,7 @@ describe('the Wall (design §5, §22)', () => {
     expect(canAfford(r, orderCost(r, 'wall'))).toBe(true);
   });
 
-  it('is built level by level by command, and written to the Chronicle', () => {
+  it('is built level by level by command, and written to the Log', () => {
     let r = order(ready(), 'wall');
     expect(r.queue.map((o) => [o.building, o.by])).toEqual([['wall', 'command']]);
     expect(r.chronicle.at(-1)!.text).toBe('Ordered Wall level 1.');

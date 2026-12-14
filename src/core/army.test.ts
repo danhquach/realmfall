@@ -531,7 +531,7 @@ describe('training (design §21)', () => {
     expect(trainingStep(stuck, 100)).toBe(stuck);
   });
 
-  it('keeps the people count and writes nothing to the Chronicle', () => {
+  it('keeps the people count and writes nothing to the Log', () => {
     let r = barracks(5);
     r = train(train(r, 'spearman'), 'archer');
     const before = population(r);
@@ -708,7 +708,7 @@ describe('upkeep and desertion (design §21)', () => {
     expect(short.unpaid).toBe(1);
   });
 
-  it('sends one soldier home every 2 s at 0 gold, becoming idle, written to the Chronicle', () => {
+  it('sends one soldier home every 2 s at 0 gold, becoming idle, written to the Log', () => {
     let r = guards({ spearman: 3 });
     r = upkeep(r, 1);
     expect(soldiers(r)).toBe(3);

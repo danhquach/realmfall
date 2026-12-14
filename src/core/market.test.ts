@@ -112,7 +112,7 @@ describe('the Market in the building table (design §5)', () => {
   };
   const lines = (r: Realm) => r.chronicle.filter((c) => c.kind === 'buildings').map((c) => c.text);
 
-  it('is built like any building, and the first one has its own Chronicle line', () => {
+  it('is built like any building, and the first one has its own Log line', () => {
     const r = buildOne(village(10, {}, { wood: 300 }));
     expect(r.buildings.market).toBe(1);
     expect(lines(r)).toContain(
@@ -290,7 +290,7 @@ describe('the defend policy keeps its soldiers paid (design §18)', () => {
     let deserted = false;
     for (let s = 0; s < 100 * YEAR_SECONDS; s++) {
       r = advance(decide(r, 'defend'), 1).realm;
-      // The Chronicle keeps only the latest lines, so look every second rather than at the end.
+      // The Log keeps only the latest lines, so look every second rather than at the end.
       deserted ||= deserters(r) > 0 || r.unpaid > 0;
     }
     expect(r.buildings.market).toBeGreaterThan(0);

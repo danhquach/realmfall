@@ -73,7 +73,7 @@ describe('the Stable (§5)', () => {
     expect(order(ok, 'stable').queue[0]).toMatchObject({ building: 'stable', by: 'command' });
   });
 
-  it('is built like any building, and the Chronicle marks the first one', () => {
+  it('is built like any building, and the Log marks the first one', () => {
     let r = order(base({ barracks: 1, house: 3 }), 'stable');
     for (let i = 0; i < 300 && r.buildings.stable === 0; i++) r = tick(r, 1);
     expect(r.buildings.stable).toBe(1);

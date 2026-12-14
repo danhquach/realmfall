@@ -128,7 +128,7 @@ describe('the Chapel (§5)', () => {
   const buildings = (r: Realm) =>
     r.chronicle.filter((c) => c.kind === 'buildings').map((c) => c.text);
 
-  it('is built like any building, and the first one has its own Chronicle line', () => {
+  it('is built like any building, and the first one has its own Log line', () => {
     const r = buildOne(village(10, {}, { wood: 200 }));
     expect(r.buildings.chapel).toBe(1);
     expect(buildings(r)).toContain(

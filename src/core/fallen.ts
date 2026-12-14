@@ -14,13 +14,13 @@ export function isFallen(realm: Realm): boolean {
   return population(realm) === 0;
 }
 
-/** The Chronicle line written once when `realm` falls. */
+/** The Log line written once when `realm` falls. */
 export function fallenText(realm: Realm): string {
   return `${realm.name} has fallen: everyone has left.`;
 }
 
 /**
- * True once the fallen line for `realm` is in its Chronicle. A fallen realm's
+ * True once the fallen line for `realm` is in its Log. A fallen realm's
  * year never moves on, so the line is dated to the current year; one from an
  * earlier year (a hand-edited save) doesn't count.
  */

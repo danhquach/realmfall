@@ -83,7 +83,7 @@ const finishAll = (realm: Realm): Realm => {
   return { ...done, stores: realm.stores, jobs: { ...done.jobs, builder: realm.jobs.builder } };
 };
 
-/** The Chronicle's texts, oldest first. */
+/** The Log's texts, oldest first. */
 const lines = (r: Realm) => r.chronicle.map((c) => c.text);
 
 /**
@@ -2403,7 +2403,7 @@ describe('build counts (design §5)', () => {
     expect(canOrder(realm, 'house', 1)).toBe(false);
   });
 
-  it('labels the order "a House" or "3 Houses" in the Chronicle and the queue', () => {
+  it('labels the order "a House" or "3 Houses" in the Log and the queue', () => {
     const one = order(rich(), 'house', 1);
     expect(lines(one).at(-1)).toBe('Ordered a House.');
     const three = order(one, 'house', 3);
@@ -2607,7 +2607,7 @@ describe('building sites (design §6)', () => {
     expect(lines(siteWaits(order(level, 'storehouse'))).at(-1)).toBe(
       'Storehouse level 2 waits for ore: 0 / 40.',
     );
-    // A hand-edited cost reads as a short number, as other Chronicle lines do.
+    // A hand-edited cost reads as a short number, as other Log lines do.
     const huge = { ...order(withWood(10), 'house'), queue: [] as Realm['queue'] };
     const site = { ...order(withWood(10), 'house').queue[0]!, cost: { wood: 1e300 } };
     expect(lines(siteWaits({ ...huge, queue: [site] })).at(-1)).toBe(
@@ -2934,7 +2934,7 @@ describe('events (design §12)', () => {
   });
 });
 
-describe('Chronicle (design §12)', () => {
+describe('Log (design §12)', () => {
   /** A realm in year 3 with wood and ore to spend. */
   const start = (): Realm => {
     const realm = createRealm(11);
@@ -3022,7 +3022,7 @@ describe('Chronicle (design §12)', () => {
     expect(old).toHaveLength(CHRONICLE_MAX);
   });
 
-  it(`trims a longer Chronicle to ${CHRONICLE_MAX} on the next line`, () => {
+  it(`trims a longer Log to ${CHRONICLE_MAX} on the next line`, () => {
     const old = Array.from({ length: 250 }, (_, i) => ({
       year: 1,
       kind: 'events' as const,
@@ -3126,7 +3126,7 @@ describe('chronicleView (design §12)', () => {
     expect(view.map((e) => e.year)).toEqual([4, 3, 2, 2, 1, 1]);
   });
 
-  it('shows nothing with every kind off, and leaves the Chronicle untouched', () => {
+  it('shows nothing with every kind off, and leaves the Log untouched', () => {
     const all = Array.from({ length: 12 }, (_, i) => entry(i));
     const before = structuredClone(all);
     expect(chronicleView(all, new Set())).toEqual([]);

@@ -122,7 +122,7 @@ describe('disasters (design §12)', () => {
       expect(fireToll(wells(3))).toBe(0);
       const burnedWith = (n: number) => 12 - answered(wells(n), 'fire', 1).buildings.house;
       expect([0, 1, 2].map(burnedWith)).toEqual([3, 2, 1]);
-      // Stopped outright: no card opens, one Chronicle line, nothing burns.
+      // Stopped outright: no card opens, one Log line, nothing burns.
       const stopped = openCard(wells(3), 'fire');
       expect(stopped.cards).toEqual([]);
       expect(stopped.buildings.house).toBe(12);
@@ -183,7 +183,7 @@ describe('disasters (design §12)', () => {
       expect(channelled).toBeLessThan(normal);
     });
 
-    it('is halved by a Well, ends after a year with a Chronicle line, and cannot stack', () => {
+    it('is halved by a Well, ends after a year with a Log line, and cannot stack', () => {
       const well = withBuildings(stage(), { well: 1 });
       expect(droughtPercent(answered(well, 'drought', 1))).toBe(30);
       expect(droughtPercent(answered(well, 'drought', 0))).toBe(12);
@@ -344,7 +344,7 @@ describe('disasters (design §12)', () => {
   });
 
   describe('away (§11)', () => {
-    it('answers a disaster with its default at once, in one Chronicle line, opening no card', () => {
+    it('answers a disaster with its default at once, in one Log line, opening no card', () => {
       const r = stage();
       const after = awayDisaster(r, 'fire');
       expect(after.cards).toEqual([]);
@@ -488,7 +488,7 @@ describe('disasters (design §12)', () => {
       expect(Object.getPrototypeOf(loaded!.timed[0]!)).toBe(Object.prototype);
     });
 
-    it('rejects a Chronicle line with hidden characters, as one from a disaster would carry', () => {
+    it('rejects a Log line with hidden characters, as one from a disaster would carry', () => {
       for (const bad of ['\u{202e}', '\u{200b}', '\u{430}']) {
         const s = saved(answered(stage(), 'fire', 1));
         const chronicle = s.realm.chronicle as { text: string }[];

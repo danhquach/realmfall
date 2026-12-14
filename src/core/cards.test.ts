@@ -58,7 +58,7 @@ describe('event cards (design §12)', () => {
     expect(design).toContain('waits **15 years**');
   });
 
-  it('opens a card, written to the Chronicle', () => {
+  it('opens a card, written to the Log', () => {
     const after = openCard(base(), 'travellers');
     expect(after.cards).toEqual([{ id: 'travellers', left: WAIT }]);
     expect(last(after)).toEqual({
@@ -178,7 +178,7 @@ describe('event cards (design §12)', () => {
     expect(answerCard(open, 'festival', 2 as 0)).toBe(open);
   });
 
-  it('writes every answer, by the player or by default, to the Chronicle in plain short ASCII', () => {
+  it('writes every answer, by the player or by default, to the Log in plain short ASCII', () => {
     for (const id of CARD_IDS) {
       // A Mine stands, so a collapse can happen.
       const rich = {
