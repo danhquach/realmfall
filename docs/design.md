@@ -9,8 +9,7 @@ word in §20 *Parked*.
 
 A text-first idle village game. You are the lord of the land. You place
 nothing: you give commands and your people carry them out. They pick their own
-jobs and build their own Houses, Wheat farms and Woodcutter's camps when they need
-them. For anything more they petition you, and every answer has a price.
+jobs. For everything they need built they petition you, and ignoring them has a price.
 
 ### Pillars
 
@@ -35,7 +34,7 @@ them. For anything more they petition you, and every answer has a price.
 people ─► pick jobs ─► grain / flour / bread / apples / wood / ore / stone / hops / ale / horses / tools
    ▲                                   │
    │                                   ▼
-      │               shortage ─► petition (a suggestion) ─► Command it / ignore
+   │               shortage ─► petition (a suggestion) ─► Command it / ignore
    │                                   │
    └──── mood (growth, work speed) ◄───┘   Commands: order anything
 ```
@@ -858,9 +857,8 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    needs, so it's never told by colour alone.
 5. **People:** one row per job, every job always shown, zeros included
    (farmers, millers, bakers, woodcutters, miners, quarrymen, hoppers, brewers, orchardists, herders, smiths, Tavern keepers, builders,
-   fletchers, armourers), then soldiers, recruits and the idle; then the tools line (§5) and what people are building on their own
-   (§6: "People are building on their own: House, Wheat farm."), each on its own
-   row. Those two lines wrap in full at any column width, never cut at the tile's edge or ended
+   fletchers, armourers), then soldiers, recruits and the idle; then the tools line (§5) on its own
+   row. That line wraps in full at any column width, never cut at the tile's edge or ended
    with an ellipsis; the middle column scrolls, so a longer tile only moves Goals down (measured
    in the page at 1440×900, 1000×700 and 2270×1290, mouse and touch: the last line of the tile
    sits inside it, no line is clipped, the page never scrolls).
@@ -956,7 +954,7 @@ Everything above is untested. The balance runner (§18) must check at least:
 
 1. Job sort: whether "food first, × 1.1" keeps a realm fed without idle
    piles, and whether builders starve the woodcutters of people.
-2. Wood: whether basic buildings, suggested buildings and commands together
+2. Wood: whether suggested buildings and commands together
    ever stall the queue on wood for good.
 3. Mood: the term weights, the 0.5 per second drift, and the realm-size term
    (a realm that ignores every suggestion should end fallen or stagnant; one that

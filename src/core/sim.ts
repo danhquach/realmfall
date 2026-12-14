@@ -40,7 +40,7 @@ import {
  * scripts/sim.mjs prints the table.
  *
  * A petition is only a suggestion (§8): the scripted lord builds what is suggested by command, or
- * leaves it. People pick their own jobs (§4) and build their own Houses, Wheat farms and camps (§6);
+ * leaves it. People pick their own jobs (§4); the scripted lord orders the basic buildings too when they are suggested (§6);
  * `defend` also raises an army and the Wall (§18, §22).
  */
 
