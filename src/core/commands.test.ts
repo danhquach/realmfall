@@ -81,18 +81,6 @@ describe('ordering goes to the front (§6, §9)', () => {
     expect(whats(r)).toEqual(['house:command', 'camp:command', 'wheatFarm:command']);
   });
 
-  it("goes ahead of the people's own sites", () => {
-    const base = town({ petitions: [asked(6)] });
-    const people = { ...order(base, 'house').queue[0]!, by: 'people' as const };
-    const next = order({ ...base, queue: [people] }, 'storehouse');
-    expect(whats(next)).toEqual(['storehouse:command', 'house:people']);
-    expect(whats(order(next, 'wheatFarm'))).toEqual([
-      'wheatFarm:command',
-      'storehouse:command',
-      'house:people',
-    ]);
-  });
-
   it('puts a Storehouse level behind a lower level still queued', () => {
     const rich = town({
       storehouse: 3,

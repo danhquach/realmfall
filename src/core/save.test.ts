@@ -62,8 +62,7 @@ function played(): Realm {
   // Storehouse 3 reaches the Storehouse goals.
   realm = { ...realm, storehouse: 3 };
   realm = advance(realm, 600).realm;
-  // People have built their own Houses, Wheat farms and camps by now (§6); pin a
-  // smaller village so places stay known: 2 Wheat farms hold 6 farmers, 1 camp 2.
+  // Pin a smaller village so places stay known: 2 Wheat farms hold 6 farmers, 1 camp 2.
   realm = {
     ...realm,
     buildings: {
@@ -205,7 +204,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(32);
+    expect(SAVE_VERSION).toBe(33);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -1419,10 +1418,12 @@ describe('a loaded realm runs', () => {
       shields: 0,
       armour: 0,
     };
+    // No site is worked, so no builders are taken on: only hunger moves idle.
     const { idle } = tickLoaded({
       stores: fed,
       idle: SAVE_LIMITS.count,
       hunger: SAVE_LIMITS.backlog,
+      queue: [],
     });
     expect(-idle).toBeLessThanOrEqual(SAVE_LIMITS.backlog / 4 + 1);
   });
@@ -1538,7 +1539,7 @@ describe('petitions in a save (§8)', () => {
     ['an entry that is null', [null]],
     ['an entry that is an array', [[]]],
     ['two petitions for one building', [open, open]],
-    ['a building that has no petition yet', [{ ...open, building: 'house' }]],
+    ['a building that has no petition', [{ ...open, building: 'market' }]],
     ['an unknown building', [{ ...open, building: 'castle' }]],
     ['__proto__ for a building', [{ ...open, building: '__proto__' }]],
     ['toString for a building', [{ ...open, building: 'toString' }]],
@@ -1562,6 +1563,14 @@ describe('petitions in a save (§8)', () => {
   ])('rejects petitions that are %s', (_, petitions) => {
     expect(parse(withFields({ petitions }))).toBeNull();
   });
+
+  it.each(['house', 'wheatFarm', 'camp'])(
+    'keeps a petition for the basic %s through a load',
+    (building) => {
+      const open = { building, backers: 3, timer: 2, waited: 0 };
+      expect(parse(withFields({ petitions: [open] }))!.petitions).toEqual([open]);
+    },
+  );
 
   it('accepts every backer in the realm, and more, which the next second trims', () => {
     // People can leave between two once-a-second checks, so a save can hold more backers than people.
@@ -1666,15 +1675,13 @@ describe('petitions in a save (§8)', () => {
     ['__proto__ as requester', { by: '__proto__' }],
     ['a number as requester', { by: 1 }],
     ['null as requester', { by: null }],
+    ['the old people requester', { by: 'people' }],
   ])('rejects a site with %s', (_, fields) => {
     expect(parse(siteWith(fields))).toBeNull();
   });
 
-  it.each([
-    ['a command', 'command'],
-    ['a site the people planned', 'people'],
-  ])('accepts %s as the requester', (_, by) => {
-    expect(parse(siteWith({ by }))).not.toBeNull();
+  it('accepts a command as the requester', () => {
+    expect(parse(siteWith({ by: 'command' }))).not.toBeNull();
   });
 
   it("keeps an ordered petition's site through a load", () => {
@@ -1932,16 +1939,11 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 32: a save from before petitions became suggestions starts a new game', () => {
-    expect(SAVE_VERSION).toBe(32);
+  it('is version 33: a save from before people stopped building on their own starts a new game', () => {
+    expect(SAVE_VERSION).toBe(33);
     const old = saved(garrisoned());
-    old.version = 31;
+    old.version = 32;
     expect(parse(JSON.stringify(old))).toBeNull();
-    // The same realm in the old shape (a granted-petition site, demands, cool-offs) is refused under the old version too.
-    const shaped = saved(garrisoned());
-    Object.assign(shaped.realm, { refusedUntil: { house: 0 } });
-    shaped.version = 31;
-    expect(parse(JSON.stringify(shaped))).toBeNull();
   });
 
   it.each(['army', 'training', 'unpaid'])('rejects a save with no %s', (key) => {
@@ -3658,6 +3660,9 @@ describe('the Apple orchard and apples in a save (design §3, §5)', () => {
   it('keeps the apples a hostile save holds to the cap once it plays', () => {
     const over = parse(corrupt(['stores', 'apples'], 1e9));
     expect(over).not.toBeNull();
-    expect(tick(over!, 1).stores.apples).toBe(storeCaps(over!).apples);
+    // The people eat a few apples in the second, so the store sits just under its cap, never over.
+    const { apples } = tick(over!, 1).stores;
+    expect(apples).toBeLessThanOrEqual(storeCaps(over!).apples);
+    expect(apples).toBeGreaterThan(storeCaps(over!).apples - 10);
   });
 });

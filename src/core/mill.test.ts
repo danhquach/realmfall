@@ -29,6 +29,7 @@ import {
   tick,
   type Realm,
 } from './realm.ts';
+import { askedFor, withoutBasic } from './basicPetitions.testing.ts';
 
 const NOBODY = {
   farmer: 0,
@@ -107,20 +108,22 @@ function built(fields: Partial<Realm['buildings']> = {}): Realm['buildings'] {
  */
 function village(people: number, mills: number, fields: Partial<Realm> = {}, bakeries = 0): Realm {
   const base = createRealm(1);
-  return everySecond({
-    ...base,
-    idle: people,
-    jobs: NOBODY,
-    mood: 60,
-    stores: goods({ grain: 100 }),
-    buildings: built({
-      house: Math.floor(people / 5),
-      wheatFarm: 8,
-      mill: mills,
-      bakery: bakeries,
+  return withoutBasic(
+    everySecond({
+      ...base,
+      idle: people,
+      jobs: NOBODY,
+      mood: 60,
+      stores: goods({ grain: 100 }),
+      buildings: built({
+        house: Math.floor(people / 5),
+        wheatFarm: 8,
+        mill: mills,
+        bakery: bakeries,
+      }),
+      ...fields,
     }),
-    ...fields,
-  });
+  );
 }
 
 /** `realm` with its jobs set by hand, the rest idle. */
@@ -176,11 +179,13 @@ describe('the Mill petition (§8)', () => {
   it('opens through the once-a-second check and says what it gives', () => {
     const r = petitionsEverySecond(village(20, 0));
     // The second just checked banks 1 s toward the next backer.
-    expect(r.petitions).toEqual([{ building: 'mill', backers: 2, timer: 1, waited: 1 }]);
+    expect(r.petitions.filter((p) => p.building === 'mill')).toEqual([
+      { building: 'mill', backers: 2, timer: 1, waited: 1 },
+    ]);
     expect(r.chronicle.map((c) => c.text)).toContain(
       'People petition for Mill: 2 of 20 ask for it.',
     );
-    expect(petitionView(r)[0]!.gives).toBe(
+    expect(petitionView(r).find((v) => v.building === 'mill')!.gives).toBe(
       "Millers grind flour for 30 people's bread (2 miller places)",
     );
   });
@@ -188,21 +193,21 @@ describe('the Mill petition (§8)', () => {
   it('can come back when people outgrow the Mills', () => {
     let r = petitionsEverySecond(village(20, 0));
     r = order(r, 'mill');
-    expect(r.petitions).toEqual([]);
+    expect(askedFor(r)).toEqual([]);
     expect(r.queue.map((o) => [o.building, o.by])).toContainEqual(['mill', 'command']);
     // The Mill is built: 20 people are covered, no petition opens.
     r = { ...r, queue: [], buildings: { ...r.buildings, mill: 1 }, time: 100 };
-    expect(petitionsEverySecond(r).petitions).toEqual([]);
+    expect(askedFor(petitionsEverySecond(r))).toEqual([]);
     // People outgrow it.
     r = { ...r, idle: r.idle + 20 };
-    expect(petitionsEverySecond(r).petitions.map((p) => p.building)).toContain('mill');
+    expect(askedFor(petitionsEverySecond(r))).toContain('mill');
   });
 
   it('falls away again once Mills cover the people', () => {
     let r = petitionsEverySecond(village(20, 0));
     r = { ...r, buildings: { ...r.buildings, mill: 1 } };
     for (let i = 0; i < 8; i++) r = petitionsEverySecond({ ...r, time: r.time + 1 });
-    expect(r.petitions).toEqual([]);
+    expect(askedFor(r)).toEqual([]);
   });
 });
 
@@ -545,10 +550,10 @@ describe('what millers make (§3)', () => {
   it('lets the Bakery petition open once surplus grain has made 30 flour, and costs no growth before', () => {
     let r = staffed(village(40, 1, { stores: goods({ grain: 200 }) }), { miller: 1 });
     r = { ...r, jobs: { ...r.jobs, farmer: 8 }, idle: 40 - 9 };
-    expect(petitionsEverySecond(r).petitions.map((p) => p.building)).not.toContain('bakery');
+    expect(askedFor(petitionsEverySecond(r))).not.toContain('bakery');
     for (let i = 0; i < 40; i++) r = tick(r, 1);
     expect(r.stores.flour).toBeCloseTo(FLOUR_STOCK);
-    expect(petitionsEverySecond(r).petitions.map((p) => p.building)).toContain('bakery');
+    expect(askedFor(petitionsEverySecond(r))).toContain('bakery');
     // The same village short of grain never makes the flour: it grinds nothing, and loses no food to it.
     let poor = staffed(village(40, 1, { stores: goods({ grain: 100 }) }), { miller: 1 });
     poor = { ...poor, jobs: { ...poor.jobs, farmer: 8 }, idle: 40 - 9 };

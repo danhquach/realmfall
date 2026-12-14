@@ -938,10 +938,9 @@ h3 {
 .panel .people-line {
   margin-top: 8px;
 }
-/* The two lines under the hint wrap in full, whatever the column width: the column scrolls, so no
+/* The line under the hint wraps in full, whatever the column width: the column scrolls, so no
    line is ever cut at the tile's edge or ended with an ellipsis. */
-.panel .people-line,
-.panel .own-sites {
+.panel .people-line {
   overflow-wrap: anywhere;
 }
 

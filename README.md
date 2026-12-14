@@ -19,8 +19,8 @@ Storehouse); commands, the other petitions and the village view are coming next.
   first, then build while a site waits, then cut wood. Everyone eats flour
   first, then grain.
 - **Build.** Houses raise the population cap, Wheat farms and Woodcutter's camps add
-  worker places; Storehouse levels raise every store's cap. People start their
-  own Houses, Wheat farms and camps when they need them. A site takes its cost when
+  worker places; Storehouse levels raise every store's cap. Only the lord builds: nothing joins
+  the build queue unless he orders it, and the people suggest a House, Wheat farm or camp when they need one. A site takes its cost when
   work starts and waits while the stores are short.
 - **Mood.** One realm-wide mood follows how people live: flour, hunger,
   crowding and the realm's size. It speeds or slows growth and work; an Angry

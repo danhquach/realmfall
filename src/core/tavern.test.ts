@@ -33,6 +33,7 @@ import {
   toolsLine,
   type Realm,
 } from './realm.ts';
+import { askedFor, withoutBasic } from './basicPetitions.testing.ts';
 import { advance } from './loop.ts';
 
 const NOBODY = {
@@ -64,58 +65,60 @@ function village(
   fields: Partial<Realm> = {},
 ): Realm {
   const base = createRealm(1);
-  return everySecond({
-    ...base,
-    idle: people,
-    jobs: NOBODY,
-    mood: 60,
-    stores: {
-      grain: 100,
-      flour: 0,
-      bread: 0,
-      wood: 0,
-      ore: 0,
-      stone: 0,
-      hops: 0,
-      ale: 0,
-      apples: 0,
-      horses: 0,
-      tools: 0,
-      gold: 0,
-      spears: 0,
-      bows: 0,
-      crossbows: 0,
-      halberds: 0,
-      swords: 0,
-      shields: 0,
-      armour: 0,
-      ...stores,
-    },
-    buildings: {
-      house: Math.floor(people / 5),
-      wheatFarm: 8,
-      camp: 0,
-      mill: 0,
-      bakery: 0,
-      mine: 0,
-      blacksmith: 0,
-      quarry: 0,
-      hopFarm: 0,
-      horsePasture: 0,
-      stable: 0,
-      orchard: 0,
-      brewery: 0,
-      tavern: 0,
-      chapel: 0,
-      market: 0,
-      well: 0,
-      barracks: 0,
-      fletcher: 0,
-      armory: 0,
-      ...built,
-    },
-    ...fields,
-  });
+  return withoutBasic(
+    everySecond({
+      ...base,
+      idle: people,
+      jobs: NOBODY,
+      mood: 60,
+      stores: {
+        grain: 100,
+        flour: 0,
+        bread: 0,
+        wood: 0,
+        ore: 0,
+        stone: 0,
+        hops: 0,
+        ale: 0,
+        apples: 0,
+        horses: 0,
+        tools: 0,
+        gold: 0,
+        spears: 0,
+        bows: 0,
+        crossbows: 0,
+        halberds: 0,
+        swords: 0,
+        shields: 0,
+        armour: 0,
+        ...stores,
+      },
+      buildings: {
+        house: Math.floor(people / 5),
+        wheatFarm: 8,
+        camp: 0,
+        mill: 0,
+        bakery: 0,
+        mine: 0,
+        blacksmith: 0,
+        quarry: 0,
+        hopFarm: 0,
+        horsePasture: 0,
+        stable: 0,
+        orchard: 0,
+        brewery: 0,
+        tavern: 0,
+        chapel: 0,
+        market: 0,
+        well: 0,
+        barracks: 0,
+        fletcher: 0,
+        armory: 0,
+        ...built,
+      },
+      ...fields,
+    }),
+  );
 }
 
 /** The value of the "Taverns" mood term, or 0 when it is not among the terms. */
@@ -497,9 +500,7 @@ describe('the Tavern petition (§8)', () => {
 
   it('opens when mood has been under 50 for a whole year and the Taverns serve fewer than everyone', () => {
     expect(opens(low(village(10)))).toBe(true);
-    expect(petitionsEverySecond(low(village(10))).petitions).toMatchObject([
-      { building: 'tavern' },
-    ]);
+    expect(askedFor(petitionsEverySecond(low(village(10))))).toEqual(['tavern']);
   });
 
   it('needs the whole year: one second short does not open it', () => {
@@ -568,7 +569,7 @@ describe('the Tavern petition (§8)', () => {
     const r = petitionsEverySecond(low(village(10, {}, { wood: 500 })));
     const ordered = order(r, 'tavern');
     expect(ordered.queue.map((o) => [o.building, o.by])).toContainEqual(['tavern', 'command']);
-    expect(ordered.petitions).toEqual([]);
+    expect(askedFor(ordered)).toEqual([]);
     expect(ordered.chronicle.map((c) => c.text)).toContain(
       'The Tavern petition is fulfilled: it was ordered.',
     );
@@ -578,7 +579,7 @@ describe('the Tavern petition (§8)', () => {
 
   it('opens no second petition while a Tavern is queued', () => {
     const queued = order(low(village(10, {}, { wood: 500 })), 'tavern');
-    expect(petitionsEverySecond(queued).petitions).toEqual([]);
+    expect(askedFor(petitionsEverySecond(queued))).toEqual([]);
   });
 
   it('is withdrawn once the shortage ends, with no mood change', () => {
@@ -600,15 +601,15 @@ describe('time away (§11)', () => {
     for (let i = 0; i < 20; i++)
       away = petitionsEverySecond({ ...away, time: away.time + 1 }, true);
     expect(away.lowMood).toBe(3);
-    expect(away.petitions).toEqual([]);
+    expect(askedFor(away)).toEqual([]);
   });
 
   it('opens no Tavern petition while away, even with the count full', () => {
     const r: Realm = { ...village(10), mood: 40, lowMood: YEAR_SECONDS };
-    expect(tick(r, 5, awayFrom(r)).petitions).toEqual([]);
-    expect(advance(r, 120, awayFrom(r)).realm.petitions).toEqual([]);
+    expect(askedFor(tick(r, 5, awayFrom(r)))).toEqual([]);
+    expect(askedFor(advance(r, 120, awayFrom(r)).realm)).toEqual([]);
     // Back in play the count is as it was and the petition opens at the next check.
-    expect(petitionsEverySecond(advance(r, 120, awayFrom(r)).realm).petitions).toHaveLength(1);
+    expect(askedFor(petitionsEverySecond(advance(r, 120, awayFrom(r)).realm))).toEqual(['tavern']);
   });
 
   it('holds mood while away, so a Tavern changes nothing then', () => {

@@ -39,7 +39,6 @@ import {
   canStart,
   activeSite,
   everySecond,
-  peopleBuild,
   siteWaits,
   createRealm,
   eating,
@@ -511,9 +510,10 @@ describe('tick purity and time', () => {
   });
 
   it('1 000 ticks of 0.25 s equal 250 s of game time', () => {
-    // A full house (15 of 15) rules out growth, so rates stay fixed and one big step must match.
+    // Room and food for everyone, so no petition opens and mood holds: one big step must match the small ones.
     const full = {
       ...createRealm(1),
+      buildings: { ...createRealm(1).buildings, house: 6, wheatFarm: 3 },
       jobs: {
         farmer: 9,
         miller: 0,
@@ -2474,93 +2474,70 @@ describe('build counts (design §5)', () => {
   });
 });
 
-describe('people build basic needs (design §6)', () => {
+describe('basic buildings are suggestions, never built on their own (design §6, §8)', () => {
   const at = (fields: Partial<Realm>): Realm => ({ ...createRealm(1), ...fields });
-  const kinds = (r: Realm) => r.queue.map((o) => o.building);
+  const asked = (r: Realm) => everySecond(r).petitions.map((p) => p.building);
   const wood = (n: number) => ({ ...createRealm(1).stores, wood: n });
-  const levelSite = {
-    building: 'storehouse' as const,
-    count: 1,
-    cost: { wood: 1 },
-    work: 30,
-    done: 0,
-    started: false,
-    waiting: false,
-    by: 'command' as const,
-  };
 
-  it('start nothing in the opening realm', () => {
+  it('lets the lord order a House, a Wheat farm and a camp from the first second', () => {
     const realm = createRealm(1);
-    expect(peopleBuild(realm)).toBe(realm);
+    for (const c of ['house', 'wheatFarm', 'camp'] as const)
+      expect(orderBlock(realm, c)).toBeNull();
+    expect(order(order(order(realm, 'house'), 'wheatFarm'), 'camp').queue).toHaveLength(3);
   });
 
-  it('start a House once population is at housing − 2', () => {
-    const realm = at({ idle: 5 }); // 13 of 15
-    expect(kinds(peopleBuild(realm))).toEqual(['house']);
-    expect(lines(peopleBuild(realm))).toEqual(['People plan a House.']);
-    expect(peopleBuild(at({ idle: 4 })).queue).toEqual([]); // 12 of 15
+  it('opens nothing in the opening realm', () => {
+    expect(asked(createRealm(1))).toEqual([]);
   });
 
-  it('start a Wheat farm when every farm place is filled and grain plus flour fell', () => {
-    expect(kinds(peopleBuild(at({ foodBefore: 101 })))).toEqual(['wheatFarm']);
-    expect(peopleBuild(at({ foodBefore: 100 })).queue).toEqual([]);
-    const spare = at({ foodBefore: 101, jobs: { ...createRealm(1).jobs, farmer: 5 } });
-    expect(peopleBuild(spare).queue).toEqual([]);
+  it('suggests a House once population is at housing − 2, and queues nothing', () => {
+    const next = everySecond(at({ idle: 5 })); // 13 of 15
+    expect(next.petitions.map((p) => p.building)).toEqual(['house']);
+    expect(next.queue).toEqual([]);
+    expect(lines(next)).toEqual(['People petition for House: 2 of 13 ask for it.']);
+    expect(asked(at({ idle: 4 }))).toEqual([]); // 12 of 15
   });
 
-  it('start a camp when every camp place is filled and wood is under 30% of its cap', () => {
-    expect(kinds(peopleBuild(at({ stores: wood(59) })))).toEqual(['camp']);
-    expect(lines(peopleBuild(at({ stores: wood(59) })))).toEqual([
-      "People plan a Woodcutter's camp.",
-    ]);
-    expect(peopleBuild(at({ stores: wood(60) })).queue).toEqual([]);
-    const spare = at({ stores: wood(0), jobs: { ...createRealm(1).jobs, woodcutter: 1 } });
-    expect(peopleBuild(spare).queue).toEqual([]);
+  it('suggests a Wheat farm when every farm place is filled and the food fell', () => {
+    expect(asked(at({ foodBefore: 101 }))).toEqual(['wheatFarm']);
+    expect(asked(at({ foodBefore: 100 }))).toEqual([]);
+    expect(asked(at({ foodBefore: 101, jobs: { ...createRealm(1).jobs, farmer: 5 } }))).toEqual([]);
   });
 
-  it('queue Wheat farm, House, camp in that order, one of each, while the queue has room', () => {
+  it('suggests a camp when every camp place is filled and wood is under 30% of its cap', () => {
+    expect(asked(at({ stores: wood(59) }))).toEqual(['camp']);
+    expect(asked(at({ stores: wood(60) }))).toEqual([]);
+    expect(asked(at({ stores: wood(0), jobs: { ...createRealm(1).jobs, woodcutter: 1 } }))).toEqual(
+      [],
+    );
+  });
+
+  it('opens each suggestion once, never while that building is queued, and never joins the queue', () => {
     const all = at({ idle: 5, foodBefore: 1000, stores: wood(0) });
-    const once = peopleBuild(all);
-    expect(kinds(once)).toEqual(['wheatFarm', 'house', 'camp']);
-    expect(once.queue.every((o) => !o.started && o.count === 1)).toBe(true);
-    expect(peopleBuild(once)).toBe(once);
-    const full = { ...all, queue: Array(QUEUE_MAX).fill(levelSite) };
-    expect(peopleBuild(full)).toBe(full);
-    const two = { ...all, queue: Array(QUEUE_MAX - 2).fill(levelSite) };
-    expect(kinds(peopleBuild(two)).slice(-2)).toEqual(['wheatFarm', 'house']);
+    const once = everySecond(all);
+    expect(once.petitions.map((p) => p.building).sort()).toEqual(['camp', 'house', 'wheatFarm']);
+    expect(once.queue).toEqual([]);
+    expect(everySecond(once).petitions).toHaveLength(3);
+    expect(asked(order(all, 'house'))).not.toContain('house');
+  });
+
+  it('builds nothing on its own, however long the realm waits', () => {
+    const realm = tick({ ...createRealm(1), stores: wood(150) }, 600);
+    expect(realm.queue).toEqual([]);
+    expect(realm.buildings).toEqual(createRealm(1).buildings);
+    expect(lines(realm).some((l) => /^(People plan|Work starts|Built)/.test(l))).toBe(false);
   });
 
   it('costs the same for every House, however many stand', () => {
     const many = at({
       idle: 5,
-      buildings: {
-        house: 40,
-        wheatFarm: 2,
-        camp: 1,
-        mill: 0,
-        bakery: 0,
-        mine: 0,
-        blacksmith: 0,
-        quarry: 0,
-        hopFarm: 0,
-        horsePasture: 0,
-        stable: 0,
-        orchard: 0,
-        brewery: 0,
-        tavern: 0,
-        chapel: 0,
-        market: 0,
-        well: 0,
-        barracks: 0,
-        fletcher: 0,
-        armory: 0,
-      },
+      buildings: { ...createRealm(1).buildings, house: 40 },
     });
     expect(orderCost(many, 'house')).toEqual({ wood: 25 });
     expect(orderWork(many, 'house')).toBe(20);
   });
 
-  it('grows the village: people plan, start and finish Houses, one site worked at a time', () => {
+  it('grows the village: the lord builds what is suggested, one site worked at a time', () => {
     let realm = createRealm(1);
     let worked = 0;
     for (let i = 0; i < 4 * 300; i++) {
@@ -2572,7 +2549,8 @@ describe('people build basic needs (design §6)', () => {
     expect(realm.buildings.house).toBeGreaterThan(3);
     expect(population(realm)).toBeGreaterThan(15);
     expect(worked).toBe(1);
-    for (const line of ['People plan a House.', 'Work starts on a House.', 'Built a House.'])
+    expect(lines(realm).some((l) => /^People petition for House: /.test(l))).toBe(true);
+    for (const line of ['Ordered a House.', 'Work starts on a House.', 'Built a House.'])
       expect(lines(realm)).toContain(line);
   });
 });
@@ -2606,14 +2584,12 @@ describe('building sites (design §6)', () => {
   it('waits while its cost is short, says so once, and draws no builders', () => {
     const poor = order(withWood(10), 'house');
     const once = everySecond(poor);
-    expect(lines(once)).toEqual([
-      'Ordered a House.',
-      "People plan a Woodcutter's camp.",
-      'The House waits for wood: 10 / 25.',
-    ]);
+    const sites = (r: Realm) =>
+      r.chronicle.filter((c) => c.kind !== 'petitions').map((c) => c.text);
+    expect(sites(once)).toEqual(['Ordered a House.', 'The House waits for wood: 10 / 25.']);
     expect(once.queue[0]!.waiting).toBe(true);
     expect(once.jobs.builder).toBe(0);
-    expect(lines(everySecond(once))).toEqual(lines(once));
+    expect(sites(everySecond(once))).toEqual(sites(once));
     // Once the wood is in, builders come and work starts.
     const paid = everySecond({ ...once, stores: { ...once.stores, wood: 25 } });
     expect(paid.jobs.builder).toBe(3);
@@ -2698,22 +2674,23 @@ describe('building sites (design §6)', () => {
     expect(lines(cancelOrder(started, 0)).at(-1)).toBe('Cancelled a House.');
   });
 
-  it('writes sites planned, started, waiting, finished and cancelled as Buildings lines, and orders and cancels as Commands', () => {
+  it('writes sites started, waiting and finished as Buildings lines, and orders and cancels as Commands', () => {
     let realm = everySecond(order(withWood(10), 'house'));
     realm = construct({ ...realm, stores: { ...realm.stores, wood: 100 } }, 25);
-    realm = cancelOrder(realm, 0);
-    expect(lines(realm)).toEqual([
+    realm = cancelOrder(order({ ...realm, queue: [] }, 'camp'), 0);
+    const log = realm.chronicle.filter((c) => c.kind === 'buildings' || c.kind === 'commands');
+    expect(log.map((c) => c.text)).toEqual([
       'Ordered a House.',
-      "People plan a Woodcutter's camp.",
       'The House waits for wood: 10 / 25.',
       'Work starts on a House.',
       'Built a House.',
-      "Work starts on a Woodcutter's camp.",
+      "Ordered a Woodcutter's camp.",
       "Cancelled a Woodcutter's camp.",
     ]);
-    expect(new Set(realm.chronicle.map((c) => c.kind))).toEqual(new Set(['buildings', 'commands']));
+    expect(new Set(log.map((c) => c.kind))).toEqual(new Set(['buildings', 'commands']));
     expect(realm.chronicle.filter((c) => c.kind === 'commands').map((c) => c.text)).toEqual([
       'Ordered a House.',
+      "Ordered a Woodcutter's camp.",
       "Cancelled a Woodcutter's camp.",
     ]);
   });
@@ -2745,7 +2722,11 @@ describe('years (design §11)', () => {
   });
 
   it('advances every year passed in one large dt', () => {
-    const realm = tick(createRealm(1), 8 * 25 + 3);
+    const fed = {
+      ...createRealm(1),
+      buildings: { ...createRealm(1).buildings, house: 12, wheatFarm: 6 },
+    };
+    const realm = tick(fed, 8 * 25 + 3);
     expect(realm.year).toBe(26);
     expect(tick(realm, 5).year).toBe(27);
   });

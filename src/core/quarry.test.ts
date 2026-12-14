@@ -25,6 +25,7 @@ import {
   YEAR_SECONDS,
   type Realm,
 } from './realm.ts';
+import { withoutBasic } from './basicPetitions.testing.ts';
 import { decide } from './sim.ts';
 
 const NOBODY = {
@@ -66,15 +67,17 @@ function village(
   stores: Partial<Realm['stores']> = {},
   fields: Partial<Realm> = {},
 ): Realm {
-  return everySecond({
-    ...createRealm(1),
-    idle: people,
-    jobs: NOBODY,
-    mood: 60,
-    stores: goods(stores),
-    buildings: built({ house: Math.floor(people / 5), wheatFarm: 8, ...buildings }),
-    ...fields,
-  });
+  return withoutBasic(
+    everySecond({
+      ...createRealm(1),
+      idle: people,
+      jobs: NOBODY,
+      mood: 60,
+      stores: goods(stores),
+      buildings: built({ house: Math.floor(people / 5), wheatFarm: 8, ...buildings }),
+      ...fields,
+    }),
+  );
 }
 
 /** `realm` with its jobs set by hand, the rest idle. */
@@ -224,7 +227,8 @@ describe('digging stone (§3 Quarrying)', () => {
     const cap = storeCaps(r).stone;
     let reached = false;
     for (let i = 0; i < 400; i++) {
-      r = tick(r, 1);
+      // The House and camp petitions of this crowded realm are set aside: they would starve the quarry of its people.
+      r = withoutBasic(tick(r, 1));
       expect(r.stores.stone).toBeGreaterThanOrEqual(0);
       expect(r.stores.stone).toBeLessThanOrEqual(cap + 1e-9);
       if (r.stores.stone >= cap - 1e-9) reached = true;

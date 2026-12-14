@@ -174,17 +174,15 @@ describe('the job sort holds its band (§4 Jobs)', () => {
     return turned;
   };
 
-  // Three seeds have turn-rounds left, each a real change of band at an edge (not a flap (the edge-alternation tests above
-  // guard against a flap). Seed 3: at second 165 the mood climbs from 50.86 to 51.36, past the held band's rising edge
-  // (1 point over 50), and the sort goes back to the Content speed (a miller gained). Seed 4: at second 1043 the mood falls from 50.19 to 49.69, Content to Unhappy, and the sort
-  // drops to the Unhappy speed at once (farmers 60 to 58). Seed 5: at 1173 the mood falls from 50.33 to 49.86 the same
-  // way (farmers 84 to 82, a miller and a baker gained); at 1175 a finished Tavern lifts it from 49.86 to 59.36, back to
-  // Content, and all three go back at once. Without holding drought, plague and site status the same run also turns on
-  // seed 2 (a drought starts at 150) and seed 5 (a site stops and starts at 125-126, the mood at 47, far from an edge).
+  // One seed has turn-rounds left, each a real change of band at an edge (not a flap: the edge-alternation tests above
+  // guard against a flap). Seed 2: at second 103 the mood climbs from 50.50 to 51.00, past the held band's rising edge
+  // (1 point over 50), and the sort goes back to the Content speed (a miller gained); at second 410 the mood falls from
+  // 80.13 to 79.63, Joyful to Content, and the sort drops to the Content speed at once (a farmer gained back). The
+  // lord now orders every House, Wheat farm and camp (§6), so the runs differ from when people built them, and the real
+  // band changes of the other seeds fall on other seconds with a building or a worker change beside them, which the
+  // measure holds constant. Without holding drought, plague and site status the same run also turns on more seeds.
   const left: Record<number, Partial<Record<'farmer' | 'miller' | 'baker', number>>> = {
-    3: { miller: 1 },
-    4: { farmer: 1 },
-    5: { farmer: 2, miller: 1, baker: 1 },
+    2: { farmer: 1, miller: 1 },
   };
 
   it.each([1, 2, 3, 4, 5])(

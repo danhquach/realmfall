@@ -223,14 +223,14 @@ describe('disasters (design §12)', () => {
     });
 
     it('takes the sick off the jobs, so less work gets done, and puts them back when it ends', () => {
-      // 8 people, no one idle: the sick come off the woodcutters, who go before the farmers (§4).
+      // 8 people, no one idle: the sick come off the jobs, and with no site to work the food needs fewer farmers (§4).
       const busy = { ...base(), idle: 0 };
       const healthy = tick(busy, 1);
       const sick = tick(answerCard(openCard(busy, 'plague'), 'plague', 0), 1);
       const workers = (r: Realm) => Object.values(r.jobs).reduce((a, b) => a + b, 0);
       expect(workers(sick) + sick.idle + sickCount(sick)).toBe(population(sick));
       expect(workers(sick)).toBeLessThan(workers(healthy));
-      expect(rates(sick).wood).toBeLessThan(rates(healthy).wood);
+      expect(rates(sick).grain).toBeLessThan(rates(healthy).grain);
       // The sick still eat: everyone is still in the population.
       expect(population(sick)).toBe(population(healthy));
       const well = run(sick, 3 * YEAR_SECONDS + 1);

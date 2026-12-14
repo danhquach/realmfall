@@ -28,6 +28,7 @@ import {
   tick,
   type Realm,
 } from './realm.ts';
+import { askedFor, withoutBasic } from './basicPetitions.testing.ts';
 import { advance } from './loop.ts';
 import { decide } from './sim.ts';
 
@@ -60,20 +61,22 @@ function village(
   fields: Partial<Realm> = {},
 ): Realm {
   const base = createRealm(1);
-  return everySecond({
-    ...base,
-    idle: people,
-    jobs: NOBODY,
-    mood: 60,
-    stores: { ...base.stores, grain: 100, wood: 0, ...stores },
-    buildings: {
-      ...Object.fromEntries(Object.keys(base.buildings).map((k) => [k, 0])),
-      house: Math.floor(people / 5),
-      wheatFarm: 8,
-      ...built,
-    } as Realm['buildings'],
-    ...fields,
-  });
+  return withoutBasic(
+    everySecond({
+      ...base,
+      idle: people,
+      jobs: NOBODY,
+      mood: 60,
+      stores: { ...base.stores, grain: 100, wood: 0, ...stores },
+      buildings: {
+        ...Object.fromEntries(Object.keys(base.buildings).map((k) => [k, 0])),
+        house: Math.floor(people / 5),
+        wheatFarm: 8,
+        ...built,
+      } as Realm['buildings'],
+      ...fields,
+    }),
+  );
 }
 
 /** The realm with mood under 50 for a whole year (§8). */
@@ -208,7 +211,7 @@ describe('the Chapel petition (§8)', () => {
 
   it('opens when mood has been under 50 for a whole year, the Taverns serve everyone and the Chapels cover fewer', () => {
     expect(opens(served())).toBe(true);
-    expect(petitionsEverySecond(served()).petitions.map((p) => p.building)).toEqual(['chapel']);
+    expect(askedFor(petitionsEverySecond(served()))).toEqual(['chapel']);
   });
 
   it('needs the whole year: one second short does not open it', () => {
@@ -222,7 +225,7 @@ describe('the Chapel petition (§8)', () => {
   it('leaves the Tavern first: nothing opens while the Taverns serve fewer than everyone', () => {
     const none = low(village(15));
     expect(opens(none)).toBe(false);
-    expect(petitionsEverySecond(none).petitions.map((p) => p.building)).toEqual(['tavern']);
+    expect(askedFor(petitionsEverySecond(none))).toEqual(['tavern']);
     // A Tavern with no keeper serves no one either.
     expect(opens({ ...served(), jobs: NOBODY, idle: 15 })).toBe(false);
   });
@@ -264,7 +267,7 @@ describe('the Chapel petition (§8)', () => {
     const r = petitionsEverySecond({ ...served(), stores: { ...served().stores, wood: 500 } });
     const ordered = order(r, 'chapel');
     expect(ordered.queue.map((o) => [o.building, o.by])).toContainEqual(['chapel', 'command']);
-    expect(ordered.petitions).toEqual([]);
+    expect(askedFor(ordered)).toEqual([]);
     expect(ordered.chronicle.map((c) => c.text)).toContain(
       'The Chapel petition is fulfilled: it was ordered.',
     );
@@ -272,15 +275,15 @@ describe('the Chapel petition (§8)', () => {
 
   it('opens no second petition while a Chapel is queued', () => {
     const queued = order({ ...served(), stores: { ...served().stores, wood: 500 } }, 'chapel');
-    expect(petitionsEverySecond(queued).petitions.map((p) => p.building)).not.toContain('chapel');
+    expect(askedFor(petitionsEverySecond(queued))).not.toContain('chapel');
   });
 
   it('closes when the shortage ends: mood back at 50 withdraws it, with no mood change', () => {
     let r = petitionsEverySecond(served());
-    expect(r.petitions.map((p) => p.building)).toEqual(['chapel']);
+    expect(askedFor(r)).toEqual(['chapel']);
     r = { ...r, mood: 70 };
     for (let i = 0; i < 8; i++) r = petitionsEverySecond({ ...r, time: r.time + 1 });
-    expect(r.petitions).toEqual([]);
+    expect(askedFor(r)).toEqual([]);
     expect(r.lowMood).toBe(0);
     expect(r.mood).toBe(70);
     expect(r.chronicle.map((c) => c.text)).toContain(
@@ -310,9 +313,9 @@ describe('the Chapel petition (§8)', () => {
 
   it('opens no Chapel petition while away: mood is held, the count waits (§11)', () => {
     const r = served();
-    expect(petitionsEverySecond(r, true).petitions).toEqual([]);
+    expect(askedFor(petitionsEverySecond(r, true))).toEqual([]);
     expect(petitionsEverySecond(r, true).lowMood).toBe(r.lowMood);
-    expect(petitionsEverySecond(r).petitions.map((p) => p.building)).toEqual(['chapel']);
+    expect(askedFor(petitionsEverySecond(r))).toEqual(['chapel']);
   });
 });
 
@@ -394,7 +397,11 @@ describe('balance: mood with Chapels and without (§7, §8, §18)', () => {
       { mood: 50 },
     );
     const covered = { ...base, buildings: { ...base.buildings, chapel: 3 } };
-    const settle = (r: Realm) => advance(r, 30 * YEAR_SECONDS).realm.mood;
+    // The House and camp petitions of a crowded, woodless realm are set aside: they would drag both runs alike.
+    const settle = (r: Realm) => {
+      for (let s = 0; s < 30 * YEAR_SECONDS; s++) r = withoutBasic(advance(r, 1).realm);
+      return r.mood;
+    };
     const gap = settle(covered) - settle(base);
     expect(gap).toBeGreaterThanOrEqual(9.9);
     expect(population(covered)).toBe(120);

@@ -170,9 +170,9 @@ describe('the defend and conquer policies use cavalry (§18)', () => {
   }
 
   it.each([1, 2, 3, 4, 5])(
-    'raises a Horse pasture and a Stable and trains cavalry by year 60 on seed %i (defend)',
+    'raises a Horse pasture and a Stable and trains cavalry by year 75 on seed %i (defend)',
     (seed) => {
-      const r = play(seed, 60, 'defend');
+      const r = play(seed, 75, 'defend');
       expect(r.buildings.horsePasture).toBeGreaterThanOrEqual(1);
       expect(r.buildings.stable).toBeGreaterThanOrEqual(1);
       expect(
@@ -182,9 +182,9 @@ describe('the defend and conquer policies use cavalry (§18)', () => {
   );
 
   it.each([1, 2, 3, 4, 5])(
-    'raises a Horse pasture and a Stable and trains cavalry by year 60 on seed %i (conquer)',
+    'raises a Horse pasture and a Stable and trains cavalry by year 75 on seed %i (conquer)',
     (seed) => {
-      const r = play(seed, 60, 'conquer');
+      const r = play(seed, 75, 'conquer');
       expect(r.buildings.horsePasture).toBeGreaterThanOrEqual(1);
       expect(r.buildings.stable).toBeGreaterThanOrEqual(1);
       expect(

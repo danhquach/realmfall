@@ -27,15 +27,7 @@ import {
 } from './people.ts';
 import { equippedFor, strength } from './tools.ts';
 import { WALL, wallPercent } from './wall.ts';
-import {
-  addStore,
-  canAfford,
-  pay,
-  storeCaps,
-  STOREHOUSE_MAX,
-  storehouseLevel,
-  withinCaps,
-} from './stores.ts';
+import { addStore, canAfford, pay, STOREHOUSE_MAX, storehouseLevel, withinCaps } from './stores.ts';
 
 /** A requirement (§5): a whole population, or a finished building at a level. */
 export type Need = { people: number } | { building: Construction; level: number };
@@ -468,7 +460,7 @@ export function commandSlot(realm: Realm, c: Construction): number {
   return Math.max(started, lower) + 1;
 }
 
-/** Who asked for a site (§6). */
+/** Who asked for a site (§6): always the lord's command. */
 export type Asked = Pick<Order, 'by'>;
 
 /**
@@ -527,52 +519,6 @@ export function order(realm: Realm, c: Construction, count = 1): Realm {
     'petitions',
     `The ${CONSTRUCTION_INFO[c].name} petition is fulfilled: it was ordered.`,
   );
-}
-
-/** The basic buildings people start on their own (§6), in the order they are checked. */
-export const BASIC = ['wheatFarm', 'house', 'camp'] as const satisfies readonly Construction[];
-
-/** People start a camp while wood is under this share of its cap (§6). */
-export const WOOD_SHORT = 0.3;
-
-/** People start a House while population is at least housing minus this (§6). */
-export const HOUSING_SLACK = 2;
-
-/** Why people would start each basic building now (§6), ignoring the queue. */
-function basicNeeded(realm: Realm, c: (typeof BASIC)[number]): boolean {
-  switch (c) {
-    case 'wheatFarm': {
-      const food = realm.stores.grain + realm.stores.bread + realm.stores.apples;
-      return realm.jobs.farmer >= places(realm, 'farmer') && food < realm.foodBefore;
-    }
-    case 'house':
-      return population(realm) >= housingCap(realm) - HOUSING_SLACK;
-    case 'camp':
-      return (
-        realm.jobs.woodcutter >= places(realm, 'woodcutter') &&
-        realm.stores.wood < storeCaps(realm).wood * WOOD_SHORT
-      );
-  }
-}
-
-/**
- * People start their own basic buildings (§6), checked once a second: a Wheat farm
- * when every farm place is filled and grain plus bread plus apples fell over the last
- * second, a House when population ≥ housing − 2, a Woodcutter's camp when
- * every camp place is filled and wood is under 30% of its cap. In that order,
- * at most one site of each in the queue, and only while the queue has room;
- * each joins the back of the queue.
- */
-export function peopleBuild(realm: Realm): Realm {
-  let next = realm;
-  for (const c of BASIC) {
-    if (next.queue.length >= QUEUE_MAX || queued(next, c) > 0 || !basicNeeded(next, c)) continue;
-    next = addSite(next, c, 1, { by: 'people' }, (label) => ({
-      kind: 'buildings',
-      text: `People plan ${label}.`,
-    }));
-  }
-  return next;
 }
 
 /**

@@ -76,6 +76,9 @@ describe('factions (design §8)', () => {
         f,
       ).toBe(true);
     expect(PETITIONABLE.map((c) => factionOf(c))).toEqual([
+      'craftsmen',
+      'farmers',
+      'craftsmen',
       'farmers',
       'farmers',
       'craftsmen',
@@ -88,7 +91,7 @@ describe('factions (design §8)', () => {
   });
 
   it('names no faction for a building no one petitions for', () => {
-    expect(factionOf('house')).toBeUndefined();
+    expect(factionOf('market')).toBeUndefined();
     expect(factionOf('wall')).toBeUndefined();
     expect(Object.keys(PETITION_RULES).every((c) => factionOf(c as Construction))).toBe(true);
   });

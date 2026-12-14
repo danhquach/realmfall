@@ -43,7 +43,7 @@ const NOBODY = {
 const WOOD_CAP = STOREHOUSE[0]!.caps.wood;
 const storeCapsOf = (r: Realm) => STOREHOUSE[r.storehouse]!.caps;
 
-/** A full queue of sites no store can pay for, so people plan nothing and no wood is spent. */
+/** A full queue of sites no store can pay for, so no wood is spent. */
 const stuck = (r: Realm): Realm['queue'] =>
   Array.from({ length: QUEUE_MAX }, () => ({
     ...order(r, 'house').queue[0]!,
@@ -51,12 +51,13 @@ const stuck = (r: Realm): Realm['queue'] =>
   }));
 
 /**
- * 24 people, so ⌈10%⌉ is 3 backers; mood 50 leaves room to move either way. A Mill
- * stands, so the 6 people it leaves uncovered (24 − 18) don't open a Mill petition.
+ * 24 people, so ⌈10%⌉ is 3 backers; mood 50 leaves room to move either way. Six Houses
+ * hold them all, with a crowd left over. A Mill stands, so the 6 people it leaves uncovered (24 − 18) don't open a Mill petition.
  */
 const town = (fields: Partial<Realm> = {}): Realm => ({
   ...createRealm(1),
-  buildings: { ...createRealm(1).buildings, mill: 1 },
+  // Room for everyone, so the House petition stays shut (§8).
+  buildings: { ...createRealm(1).buildings, mill: 1, house: 6 },
   // Ore in store, so a full wood store opens no Mine petition (§8).
   stores: { ...createRealm(1).stores, ore: 50 },
   idle: 24,
@@ -145,7 +146,7 @@ describe('when a petition opens (§8)', () => {
   });
 
   it('opens through tick() once wood has sat at its cap for a year', () => {
-    // A full queue of unaffordable sites keeps people from planning, so no wood is spent.
+    // A full queue of unaffordable sites keeps wood from being spent. Other suggestions may open meanwhile: only the Storehouse's is checked.
     const steady = town({
       buildings: {
         house: 10,
@@ -172,15 +173,18 @@ describe('when a petition opens (§8)', () => {
     });
     let r = { ...steady, stores: { ...steady.stores, wood: WOOD_CAP }, queue: stuck(steady) };
     r = { ...r, time: 100, year: 13 };
+    const storehouse = (x: Realm) => x.petitions.filter((p) => p.building === 'storehouse');
     r = tick(r, YEAR_SECONDS - 1);
-    expect(r.petitions).toEqual([]);
+    expect(storehouse(r)).toEqual([]);
     r = tick(r, 2);
-    expect(r.petitions).toHaveLength(1);
-    expect(r.petitions[0]).toMatchObject({ building: 'storehouse' });
+    expect(storehouse(r)).toHaveLength(1);
   });
 
-  it('has a rule for every building that can be petitioned for: the Mill, Bakery, Mine, Blacksmith, Brewery, Tavern, Chapel and Storehouse today', () => {
+  it('has a rule for every building that can be petitioned for: the House, Wheat farm, camp, Mill, Bakery, Mine, Blacksmith, Brewery, Tavern, Chapel and Storehouse today', () => {
     expect(PETITIONABLE).toEqual([
+      'house',
+      'wheatFarm',
+      'camp',
       'mill',
       'bakery',
       'mine',
@@ -191,6 +195,9 @@ describe('when a petition opens (§8)', () => {
       'storehouse',
     ]);
     expect(Object.keys(PETITION_RULES)).toEqual([
+      'house',
+      'wheatFarm',
+      'camp',
       'mill',
       'bakery',
       'mine',
@@ -426,41 +433,38 @@ describe('where an order for a petitioned building goes in the queue (§6)', () 
     ...capped({ petitions: [asked(3)] }),
     stores: { ...createRealm(1).stores, grain: 100, wood: WOOD_CAP },
   });
-  const site = (r: Realm, building: 'house' | 'wheatFarm' | 'camp', by: 'command' | 'people') => ({
-    ...order(r, building).queue.at(-1)!,
-    by,
-  });
+  const site = (r: Realm, building: 'house' | 'wheatFarm' | 'camp') =>
+    order(r, building).queue.at(-1)!;
   const byOf = (r: Realm) => r.queue.map((o) => `${o.building}:${o.by}`);
 
-  it("goes at the front like any command, ahead of the people's sites", () => {
+  it('goes at the front like any command, ahead of the sites already queued', () => {
     const r = rich();
-    const queue = [site(r, 'house', 'people'), site(r, 'camp', 'people')];
+    const queue = [site(r, 'house'), site(r, 'camp')];
     expect(byOf(order({ ...r, queue }, 'storehouse'))).toEqual([
       'storehouse:command',
-      'house:people',
-      'camp:people',
+      'house:command',
+      'camp:command',
     ]);
   });
 
   it('never goes in front of a site already started', () => {
     const r = rich();
-    const queue = [{ ...site(r, 'house', 'people'), started: true }, site(r, 'camp', 'people')];
+    const queue = [{ ...site(r, 'house'), started: true }, site(r, 'camp')];
     expect(byOf(order({ ...r, queue }, 'storehouse'))).toEqual([
-      'house:people',
+      'house:command',
       'storehouse:command',
-      'camp:people',
+      'camp:command',
     ]);
   });
 
-  it("counts the build buttons' orders as commands, and people's sites as the people's", () => {
+  it("counts the build buttons' orders as commands, and nothing else joins the queue", () => {
     const r = order(rich(), 'house');
     expect(r.queue[0]!.by).toBe('command');
-    const people = tick(
+    const idle = tick(
       { ...createRealm(1), idle: 20, jobs: NOBODY, stores: { ...createRealm(1).stores, wood: 10 } },
       1,
     );
-    expect(people.queue.length).toBeGreaterThan(0);
-    expect(people.queue.every((o) => o.by === 'people')).toBe(true);
+    expect(idle.queue).toEqual([]);
   });
 });
 
@@ -511,7 +515,11 @@ describe('waiting petitions weigh on mood (§7)', () => {
   });
 
   it('shows among the two biggest reasons in the stores bar', () => {
-    const line = moodLine(town({ petitions: [asked(24)], mood: 46 }));
+    // Four Houses hold 20 of the 24 people: crowded, and no check has run to open a House petition.
+    const crowded = town().buildings;
+    const line = moodLine(
+      town({ buildings: { ...crowded, house: 4 }, petitions: [asked(24)], mood: 46 }),
+    );
     expect(line).toContain('Storehouse petition waiting');
     expect(line).toBe('Mood 46, Unhappy: Storehouse petition waiting, crowded');
   });
