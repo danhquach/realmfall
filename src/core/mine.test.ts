@@ -253,7 +253,7 @@ describe('the Mine and the Blacksmith (§5)', () => {
     expect(canOrder(mined, 'storehouse')).toBe(true);
   });
 
-  it('a Storehouse petition for level 2 does not open without a Mine, and a granted one needs it too', () => {
+  it('a Storehouse petition for level 2 does not open without a Mine, and an ordered one needs it too', () => {
     const base = createRealm(1);
     const capped: Realm = {
       ...base,

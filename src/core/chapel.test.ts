@@ -111,7 +111,7 @@ describe('the Chapel (§5)', () => {
     expect(orderWork(r, 'chapel')).toBe(60);
   });
 
-  it('is a command or a granted petition, not something people plan for themselves (§6)', () => {
+  it('is a command, which a petition only suggests, not something people plan for themselves (§6)', () => {
     const r = village(20, {}, { wood: 500 });
     expect(r.queue.map((o) => o.building)).not.toContain('chapel');
     expect(order(r, 'chapel').queue[0]).toMatchObject({ building: 'chapel', by: 'command' });

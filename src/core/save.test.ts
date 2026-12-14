@@ -969,7 +969,7 @@ describe('millers and Mills in a save (§4, §5)', () => {
     expect(parse(JSON.stringify({ ...v17, version: SAVE_VERSION }))).toBeNull();
   });
 
-  it('refuses a queued site or a cool-off under the old "farm" id', () => {
+  it('refuses a queued site under the old "farm" id', () => {
     const save = saved();
     const site = {
       building: 'farm',
@@ -1598,6 +1598,27 @@ describe('petitions in a save (§8)', () => {
     expect(loaded.queue[0]).not.toHaveProperty('share');
     expect(loaded.queue[0]).not.toHaveProperty('lift');
     expect(loaded.factions.farmers).toEqual({ strike: 0 });
+  });
+
+  it('keeps the wait an order carries from its fulfilled petition, and rejects a hostile one', () => {
+    const ok = saved(petitioned());
+    (ok.realm.queue as Record<string, unknown>[])[0]!.waited = 100;
+    expect(parse(JSON.stringify(ok))!.queue[0]!.waited).toBe(100);
+    for (const bad of [
+      0,
+      -1,
+      1.5,
+      '5',
+      null,
+      1e300,
+      20 * YEAR_SECONDS,
+      JSON.parse('{"__proto__":{"x":1}}'),
+    ]) {
+      const s = saved(petitioned());
+      (s.realm.queue as Record<string, unknown>[])[0]!.waited = bad;
+      expect(parse(JSON.stringify(s)), String(bad)).toBeNull();
+    }
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
   });
 
   const counted = (key: string, value: unknown) => {
@@ -2352,7 +2373,7 @@ describe('the Bakery and bread in a save (design §3, §5, §8)', () => {
     expect(createRealm(1).buildings.bakery).toBe(0);
   });
 
-  it('needs every new key: the bread store, the baker job, the Bakery and its cool-off and cap counts', () => {
+  it('needs every new key: the bread store, the baker job, the Bakery and its cap count', () => {
     expect(parse(without(['stores', 'bread']))).toBeNull();
     expect(parse(without(['jobs', 'baker']))).toBeNull();
     expect(parse(without(['buildings', 'bakery']))).toBeNull();
@@ -2448,7 +2469,7 @@ describe('the Chapel and the faithful in a save (design §5, §8)', () => {
     expect(createRealm(1).factions.faithful).toEqual({ strike: 0 });
   });
 
-  it('needs every new key: the Chapel count, its cool-off and the faithful faction', () => {
+  it('needs every new key: the Chapel count and the faithful faction', () => {
     expect(parse(without(['buildings', 'chapel']))).toBeNull();
     expect(parse(without(['factions', 'faithful']))).toBeNull();
   });
@@ -2543,7 +2564,7 @@ describe('the Market in a save (design §3, §5)', () => {
     expect(createRealm(1).buildings.market).toBe(0);
   });
 
-  it('needs every new key: the Market count and its cool-off', () => {
+  it('needs every new key: the Market count', () => {
     expect(parse(without(['buildings', 'market']))).toBeNull();
   });
 
@@ -2842,7 +2863,7 @@ describe('the Quarry and stone in a save (design §3, §5)', () => {
     expect(createRealm(1).buildings.quarry).toBe(0);
   });
 
-  it('needs every new key: the stone store, the quarryman job, the Quarry, its cool-off and its cap count', () => {
+  it('needs every new key: the stone store, the quarryman job, the Quarry and its cap count', () => {
     expect(parse(without(['stores', 'stone']))).toBeNull();
     expect(parse(without(['jobs', 'quarryman']))).toBeNull();
     expect(parse(without(['buildings', 'quarry']))).toBeNull();
@@ -2987,7 +3008,7 @@ describe('the Hop farm and hops in a save (design §3, §5)', () => {
     expect(createRealm(1).buildings.hopFarm).toBe(0);
   });
 
-  it('needs every new key: the hops store, the hopper job, the Hop farm, its cool-off and its cap count', () => {
+  it('needs every new key: the hops store, the hopper job, the Hop farm and its cap count', () => {
     expect(parse(without(['stores', 'hops']))).toBeNull();
     expect(parse(without(['jobs', 'hopper']))).toBeNull();
     expect(parse(without(['buildings', 'hopFarm']))).toBeNull();
@@ -3132,7 +3153,7 @@ describe('the Horse pasture and horses in a save (design §3, §5)', () => {
     expect(createRealm(1).buildings.horsePasture).toBe(0);
   });
 
-  it('needs every new key: the horses store, the herder job, the Horse pasture, its cool-off and its cap count', () => {
+  it('needs every new key: the horses store, the herder job, the Horse pasture and its cap count', () => {
     expect(parse(without(['stores', 'horses']))).toBeNull();
     expect(parse(without(['jobs', 'herder']))).toBeNull();
     expect(parse(without(['buildings', 'horsePasture']))).toBeNull();
@@ -3265,7 +3286,7 @@ describe('the Stable in a save (design §5, §21)', () => {
     expect(createRealm(1).buildings.stable).toBe(0);
   });
 
-  it('needs the Stable key in the buildings and its cool-off', () => {
+  it('needs the Stable key in the buildings', () => {
     expect(parse(without(['buildings', 'stable']))).toBeNull();
   });
 
@@ -3363,7 +3384,7 @@ describe('the Brewery and ale in a save (design §3, §5, §7)', () => {
     expect(createRealm(1).tavernSupply.ale).toBe(0);
   });
 
-  it('needs every new key: the ale store, the brewer job, the Brewery, its cool-off, its cap count and the ale supply', () => {
+  it('needs every new key: the ale store, the brewer job, the Brewery, its cap count and the ale supply', () => {
     expect(parse(without(['stores', 'ale']))).toBeNull();
     expect(parse(without(['jobs', 'brewer']))).toBeNull();
     expect(parse(without(['buildings', 'brewery']))).toBeNull();
@@ -3521,7 +3542,7 @@ describe('the Apple orchard and apples in a save (design §3, §5)', () => {
     expect(createRealm(1).buildings.orchard).toBe(0);
   });
 
-  it('needs every new key: the apples store, the orchardist job, the orchard, its cool-off and its cap count', () => {
+  it('needs every new key: the apples store, the orchardist job, the orchard and its cap count', () => {
     expect(parse(without(['stores', 'apples']))).toBeNull();
     expect(parse(without(['jobs', 'orchardist']))).toBeNull();
     expect(parse(without(['buildings', 'orchard']))).toBeNull();

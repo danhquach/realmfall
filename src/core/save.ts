@@ -187,6 +187,8 @@ function order(v: unknown): Order {
   const waiting = bool(own(o, 'waiting'));
   // A site not started has taken nothing and has no work done; only a site not started waits (§6).
   if ((!started && done !== 0) || (started && waiting)) fail();
+  // The wait of the petition the order fulfilled (§8), if it had waited; under a strike's start (§8).
+  const waited = own(o, 'waited');
   return {
     building,
     by: oneOf(own(o, 'by'), REQUESTERS),
@@ -196,6 +198,7 @@ function order(v: unknown): Order {
     done,
     started,
     waiting,
+    ...(waited === undefined ? {} : { waited: int(waited, 1, STRIKE.after - 1) }),
   };
 }
 

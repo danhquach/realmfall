@@ -647,7 +647,7 @@ describe('a realm with Apple orchards feeds more people per farmer (§3, §4)', 
     },
   );
 
-  /** 100 years of `grant-affordable`, with `orchards` Apple orchards ordered as soon as they can be paid for; the mean over the years of people per farmer. */
+  /** 100 years of `build-suggested`, with `orchards` Apple orchards ordered as soon as they can be paid for; the mean over the years of people per farmer. */
   function play(seed: number, orchards: number) {
     let r = createRealm(seed);
     let sum = 0;

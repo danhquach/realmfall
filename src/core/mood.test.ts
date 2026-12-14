@@ -162,7 +162,7 @@ describe('mood target (design §7)', () => {
 
   it('takes 1 per 10 people past the first 30, at most 30', () => {
     expect(moodTarget(village(39, 100))).toBe(50);
-    // A realm that never grants flour or Taverns sinks to Unhappy from 40 people.
+    // A realm that never builds Mills, Bakeries or Taverns sinks to Unhappy from 40 people.
     expect(moodTarget(village(40, 100))).toBe(49);
     expect(moodBand(moodTarget(village(40, 100)))).toBe('unhappy');
     expect(moodTarget(village(330, 100))).toBe(20);

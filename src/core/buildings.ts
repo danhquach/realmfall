@@ -507,7 +507,8 @@ export function addSite(
  * starts. A level is always one. Nothing changes if canOrder() is false.
  *
  * Ordering a building that has an open petition fulfils it (§8, §9): the petition closes and the
- * Chronicle says so. The order is a command like any other and has no mood effect.
+ * Chronicle says so. The order is a command like any other and has no mood effect. If the order is
+ * cancelled the petition opens again with the wait it had (cancelOrder).
  */
 export function order(realm: Realm, c: Construction, count = 1): Realm {
   if (!canOrder(realm, c, count)) return realm;
@@ -515,9 +516,14 @@ export function order(realm: Realm, c: Construction, count = 1): Realm {
   const at = commandSlot(realm, c);
   const say = (label: string) => ({ kind: 'commands' as const, text: `Ordered ${label}.` });
   const next = addSite(realm, c, n, { by: 'command' }, say, at);
-  if (!next.petitions.some((p) => p.building === c)) return next;
+  const open = next.petitions.find((p) => p.building === c);
+  if (!open) return next;
+  // The wait toward a strike goes with the order, so ordering and cancelling does not dodge it (§8).
+  const queue = next.queue.map((o, i) =>
+    i === at && open.waited > 0 ? { ...o, waited: open.waited } : o,
+  );
   return chronicle(
-    { ...next, petitions: next.petitions.filter((p) => p.building !== c) },
+    { ...next, queue, petitions: next.petitions.filter((p) => p.building !== c) },
     'petitions',
     `The ${CONSTRUCTION_INFO[c].name} petition is fulfilled: it was ordered.`,
   );
@@ -591,6 +597,18 @@ export function cancelOrder(realm: Realm, index: number): Realm {
     if (o.started) for (const k of RESOURCES) stores[k] = addStore(next, k, o.cost[k] ?? 0);
     const label = orderLabel(c, n, o.count);
     next = chronicle({ ...next, stores }, 'commands', `Cancelled ${label}.`);
+    // A fulfilled petition that had waited opens again with that wait, so cancelling does not reset its strike clock (§8).
+    if (o.waited && !next.petitions.some((p) => p.building === c)) {
+      const petitions = [
+        ...next.petitions,
+        { building: c, backers: 1, timer: 0, waited: o.waited },
+      ];
+      next = chronicle(
+        { ...next, petitions },
+        'petitions',
+        `The ${CONSTRUCTION_INFO[c].name} petition is open again: the order was cancelled.`,
+      );
+    }
   });
   return next;
 }

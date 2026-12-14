@@ -142,7 +142,7 @@ describe('the job sort holds its band (§4 Jobs)', () => {
     expect(population(r)).toBeGreaterThanOrEqual(36);
   });
 
-  // The grant-affordable run: how many times a job's count turns round within 5 s while no building, queue, population
+  // The build-suggested run: how many times a job's count turns round within 5 s while no building, queue, population
   // or whole tool in store changes (the ticket's measure). Two more inputs are held constant because each really moves the
   // crews: a drought or plague starting or ending (it changes farm output) and a building site starting or stopping being
   // worked (builders are taken from the people before the spare farmers). The sort's own band is NOT held: a changed

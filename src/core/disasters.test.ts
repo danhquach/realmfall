@@ -512,7 +512,7 @@ describe('disasters (design §12)', () => {
   });
 
   describe('balance (§12, §16)', () => {
-    it('a realm that grants what it can never stalls over 100 years on seeds 1 to 5, disasters included', () => {
+    it('a realm that builds what is suggested when it can never stalls over 100 years on seeds 1 to 5, disasters included', () => {
       for (const seed of [1, 2, 3, 4, 5]) {
         expect(stallYear(simulate(100, seed, 'build-suggested'))).toBeNull();
       }

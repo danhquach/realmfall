@@ -3338,7 +3338,7 @@ describe('Goals (design §10)', () => {
     expect({ ...fresh, chronicle: [], goals: [] }).toEqual({ ...had, chronicle: [], goals: [] });
   });
 
-  it('unlocks nothing: no order, grant or petition reads the goals', () => {
+  it('unlocks nothing: no order or petition reads the goals', () => {
     const none = everything();
     const all = { ...none, goals: [...GOALS] };
     for (const c of CONSTRUCTIONS) {

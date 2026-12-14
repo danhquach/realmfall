@@ -277,6 +277,19 @@ describe('no duplicates (§8)', () => {
     expect(petitionsEverySecond(cancelled).petitions).toHaveLength(1);
   });
 
+  it('gives the wait back when the order is cancelled, so ordering and cancelling does not dodge a strike', () => {
+    const base = { ...capped(), petitions: [{ ...asked(3), waited: 100 }] };
+    const ordered = order(base, 'storehouse');
+    expect(ordered.petitions).toEqual([]);
+    expect(ordered.queue[0]!.waited).toBe(100);
+    const cancelled = cancelOrder(ordered, 0);
+    expect(cancelled.petitions).toMatchObject([{ building: 'storehouse', waited: 100 }]);
+    expect(cancelled.chronicle.at(-1)!.text).toContain('open again');
+    // An order that was not waited on carries no wait, and cancelling it opens nothing.
+    const fresh = cancelOrder(order({ ...capped(), petitions: [asked(3)] }, 'storehouse'), 0);
+    expect(fresh.petitions).toEqual([]);
+  });
+
   it('does not open once the Storehouse is at its top level', () => {
     expect(petitionsEverySecond({ ...capped(), storehouse: 500 }).petitions).toEqual([]);
   });

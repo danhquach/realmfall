@@ -281,7 +281,7 @@ describe('the horses box (§14)', () => {
 });
 
 describe('a realm with Horse pastures (§16 Horse balance)', () => {
-  /** 100 years of `grant-affordable`, with two Horse pastures ordered as soon as they can be paid for. */
+  /** 100 years of `build-suggested`, with two Horse pastures ordered as soon as they can be paid for. */
   function play(seed: number, farms: number) {
     let r = createRealm(seed);
     let most = 0;

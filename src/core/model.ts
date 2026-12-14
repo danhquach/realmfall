@@ -156,6 +156,8 @@ export interface Order {
   started: boolean;
   /** True once the Chronicle has said it waits for its cost, so it says so once (§6). */
   waiting: boolean;
+  /** Seconds the petition this order fulfilled had waited toward a strike (§8), given back if the order is cancelled. */
+  waited?: number;
   /** Build work needed, in builder-seconds. */
   work: number;
   /** Build work done so far. */
@@ -369,7 +371,7 @@ export interface Realm {
   tavernSupply: { flour: number; grain: number; ale: number };
   /** Whole seconds mood has been under 50, up to a year, 0 at 50 or more; it waits while away (§8, §11). */
   lowMood: number;
-  /** Each faction's demand and strike (§8). */
+  /** Each faction's strike (§8). */
   factions: Record<Faction, FactionState>;
   /** Goals already reached, in the order reached (§10). */
   goals: Goal[];
