@@ -82,7 +82,8 @@ export function mountNewGame(layout: Layout, start: () => void): (realm: Realm) 
   const locked = [layout.petitions, layout.buildings, layout.queue, layout.goals].map((area) =>
     area.querySelector<HTMLElement>('.tile-body')!,
   );
-  // The Log's open event cards lock too: a fallen realm has no one to answer (§4).
+  // The Log's open event cards lock too: a fallen realm has no one to answer (§4). Needs mountLog to
+  // run first (main.ts), like the tiles above; the non-null lookup fails loudly at mount if not.
   locked.push(layout.log.querySelector<HTMLElement>('.log-cards')!);
   let wasFallen: boolean | null = null;
 
