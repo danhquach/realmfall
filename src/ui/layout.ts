@@ -5,6 +5,8 @@ export interface Layout {
   status: HTMLElement;
   /** The stores bar's buttons at its right end. */
   tools: HTMLElement;
+  /** The speed control's box (§14): in the stores bar's last row, and under the tab bar on a phone. */
+  speed: HTMLElement;
   /** Notices under the stores bar; empty most of the time. */
   notices: HTMLElement;
   /** Your decisions, first: the Petitions tile, which also holds the event cards (§12). */
@@ -53,6 +55,8 @@ export function mountLayout(root: HTMLElement): Layout {
   const status = el('div', 'status-info');
   const tools = el('div', 'status-tools');
   header.append(status, tools);
+  const speed = el('div', 'speed-bar');
+  header.append(speed);
   const notices = el('div', 'notices');
 
   const tabBar = el('nav', 'tabs');
@@ -89,13 +93,28 @@ export function mountLayout(root: HTMLElement): Layout {
   const chronicle = el('div', 'chronicle-area');
   root.append(header, notices, tabBar, actions, village, chronicle);
 
+  // The speed control is the stores bar's last row, except on a phone (§14), where the bar is a fixed
+  // grid with no room for it: there it sits under the tab bar, in a grid row of its own.
+  const phone = matchMedia('(max-width: 699px)');
+  function placeSpeed(): void {
+    const focused = speed.contains(document.activeElement)
+      ? (document.activeElement as HTMLElement)
+      : null;
+    if (phone.matches) tabBar.after(speed);
+    else header.append(speed);
+    focused?.focus();
+  }
+  placeSpeed();
+
   function show(tab: Tab): void {
     root.dataset.tab = tab;
     for (const b of tabButtons) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
   }
   show('build');
-  // Narrowing the window to the phone layout shows the tab holding focus, so it isn't hidden.
-  matchMedia('(max-width: 699px)').addEventListener('change', (e) => {
+  // Crossing the phone breakpoint moves the speed control; narrowing to the phone layout also shows
+  // the tab holding focus, so it isn't hidden.
+  phone.addEventListener('change', (e) => {
+    placeSpeed();
     if (!e.matches) return;
     const focused = document.activeElement;
     if (village.contains(focused)) show('realm');
@@ -126,6 +145,7 @@ export function mountLayout(root: HTMLElement): Layout {
   return {
     status,
     tools,
+    speed,
     notices,
     petitions,
     buildings,

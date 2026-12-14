@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../core/loop.ts';
 import {
+  CARD_IDS,
+  answerCard,
+  cardAvailable,
+  cardOpen,
   createRealm,
   fallenText,
   isFallen,
+  openCard,
   order,
   population,
   RESOURCES,
@@ -342,5 +347,42 @@ describe('a fallen realm', () => {
     game.newGame();
     expect(isFallen(game.realm)).toBe(false);
     expect(loadSave(store)!.realm).toEqual(createRealm(1001));
+  });
+});
+
+describe('paused (§11 Game speed)', () => {
+  it('stops the simulation but takes orders, saving each at once', () => {
+    const { store } = memoryStorage();
+    const game = startGame(deps(store));
+    const before = game.realm;
+    game.frame(5, 0);
+    expect(game.realm.time).toBe(before.time);
+    game.act((r) => order(r, 'house'));
+    expect(game.realm.queue.length).toBe(1);
+    expect(loadSave(store)!.realm.queue.length).toBe(1);
+    game.frame(5, 0);
+    expect(game.realm.time).toBe(before.time);
+    // Resuming plays on from where it stood, with the order still queued.
+    game.frame(5, 1);
+    expect(game.realm.time).toBe(before.time + 5);
+    expect(game.realm.queue.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('takes an answer to an event card, and its clock stands still', () => {
+    const game = startGame(deps(memoryStorage().store));
+    const id = CARD_IDS.find((c) => cardAvailable(game.realm, c))!;
+    game.act((r) => openCard(r, id));
+    expect(cardOpen(game.realm, id)).toBe(true);
+    const left = game.realm.cards[0]!.left;
+    game.frame(30, 0);
+    expect(game.realm.cards[0]!.left).toBe(left);
+    game.act((r) => answerCard(r, id, 0));
+    expect(cardOpen(game.realm, id)).toBe(false);
+  });
+
+  it('still replays time away from the wall clock', () => {
+    const { realm, save } = playedSave();
+    const game = startGame(deps(memoryStorage({ [SAVE_KEY]: save }).store, NOW + 600_000));
+    expect(game.realm.time).toBe(realm.time + 600);
   });
 });

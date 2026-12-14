@@ -14,24 +14,12 @@ import {
 /** Fixed simulation step in game seconds. */
 export const STEP = 0.25;
 
-/** Game-speed multipliers the dev-only `?speed=` URL param may select. */
-export const SPEEDS = [1, 5, 20] as const;
-export type Speed = (typeof SPEEDS)[number];
-
 /**
  * The most game time one `advance` call will simulate, and so the cap on
  * offline progress (§14). A tab left in the background can come back with
  * hours pending; past this the surplus is dropped rather than freezing the page.
  */
 export const MAX_CATCHUP = 8 * 60 * 60;
-
-/**
- * Reads a `?speed=` value. Only the exact strings "1", "5" and "20" are
- * accepted; anything else (missing, padded, "5.0", "1e1", huge) gives 1.
- */
-export function parseSpeed(value: string | null): Speed {
-  return SPEEDS.find((s) => String(s) === value) ?? 1;
-}
 
 /**
  * Runs as many fixed steps as fit in `pending` game seconds and returns the new
@@ -100,10 +88,12 @@ function summarise(realm: Realm, next: Realm): Realm {
 }
 
 /**
- * One frame of the live loop, `real` seconds after the last, run at `speed`.
- * A real gap of a minute or more is a background tab coming back, replayed as
- * time away like offline catch-up (§11); anything shorter runs as live play,
- * so a short stall at a dev speed is never mistaken for an absence.
+ * One frame of the live loop, `real` seconds after the last, run at `speed` (§11 Game speed).
+ * Live play adds `real × speed` game seconds to `pending`, which the fixed steps then
+ * consume, so no step is skipped or run twice whatever the speed or the frame rate. A real
+ * gap of a minute or more is a background tab coming back, replayed as time away like
+ * offline catch-up (§11): wall-clock time, never scaled by the speed (Pause included).
+ * Anything shorter runs as live play, so a short stall at 4× is never mistaken for an absence.
  */
 export function play(
   realm: Realm,
@@ -114,8 +104,8 @@ export function play(
   // A fallen realm stands still (§4): no time, no "Away" line.
   if (isFallen(realm)) return { realm: markFallen(realm), pending: 0 };
   // A non-finite gap replays nothing, as in catchUp().
-  const elapsed = Number.isFinite(real) ? real * speed : 0;
-  if (!(real >= AWAY_SUMMARY_MIN) || elapsed === 0) return advance(realm, pending + elapsed);
-  const away = advance(realm, pending + elapsed, awayFrom(realm));
+  const seen = Number.isFinite(real) ? real : 0;
+  if (!(seen >= AWAY_SUMMARY_MIN)) return advance(realm, pending + seen * speed);
+  const away = advance(realm, pending + seen, awayFrom(realm));
   return { realm: lateReport(summarise(realm, away.realm)), pending: away.pending };
 }
