@@ -109,7 +109,7 @@ describe('the Bakery (§5)', () => {
     expect(canOrder(village(10, { mill: 1 }), 'bakery')).toBe(true);
   });
 
-  it('is built like any building, and the Chronicle marks the first one', () => {
+  it('is built like any building, and the Log marks the first one', () => {
     let r = village(10, { mill: 1 }, { wood: 200 });
     r = order(r, 'bakery', 1);
     expect(r.queue[0]).toMatchObject({ building: 'bakery', by: 'command' });

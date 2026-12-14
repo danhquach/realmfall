@@ -1,4 +1,4 @@
-/** The Chronicle: one line per meaningful change (docs/design.md §12). */
+/** The Log: one line per meaningful change (docs/design.md §12). */
 import {
   type ChronicleEntry,
   type ChronicleKind,
@@ -10,14 +10,14 @@ import {
 import { population, soldiers } from './people.ts';
 import { UNIT_INFO, type Units } from './units.ts';
 
-/** The Chronicle keeps only this many of its latest lines (§12). */
+/** The Log keeps only this many of its latest lines (§12). */
 export const CHRONICLE_MAX = 200;
 
 /** The most characters a line may have: the save refuses a longer one, so lines are kept under it. */
 export const CHRONICLE_TEXT_MAX = 200;
 
 /**
- * Adds a `kind` Chronicle line dated to the current year, dropping the oldest past
+ * Adds a `kind` Log line dated to the current year, dropping the oldest past
  * CHRONICLE_MAX (§12).
  */
 export function chronicle(realm: Realm, kind: ChronicleKind, text: string): Realm {
@@ -25,7 +25,7 @@ export function chronicle(realm: Realm, kind: ChronicleKind, text: string): Real
   return { ...realm, chronicle: entries.slice(-CHRONICLE_MAX) };
 }
 
-/** A whole number for a Chronicle line, in exponent form once huge so the line stays short. */
+/** A whole number for a Log line, in exponent form once huge so the line stays short. */
 export function amount(n: number): string {
   const whole = Math.round(n);
   return Math.abs(whole) < 1e6 ? String(whole) : whole.toExponential(2);
@@ -50,7 +50,7 @@ export function fell(n: number): string {
 }
 
 /**
- * Adds the Chronicle summary of `seconds` simulated away from the game (§11,
+ * Adds the Log summary of `seconds` simulated away from the game (§11,
  * §14): how stores and people changed from `before` to `realm`, and the good
  * events written meanwhile. Plain ASCII and under the save's line limit, so
  * the save always accepts it.
@@ -80,7 +80,7 @@ export function awaySummary(realm: Realm, before: Realm, seconds: number): Realm
   );
 }
 
-/** The lines of the `shown` kinds, newest first. Hidden lines stay in the Chronicle (§12). */
+/** The lines of the `shown` kinds, newest first. Hidden lines stay in the Log (§12). */
 export function chronicleView(
   chronicle: readonly ChronicleEntry[],
   shown: ReadonlySet<ChronicleKind>,

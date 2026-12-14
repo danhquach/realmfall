@@ -10,7 +10,7 @@ export const TILE_IDS = [
   'goals',
   'army',
   'queue',
-  'chronicle',
+  'log',
 ] as const;
 
 export type TileId = (typeof TILE_IDS)[number];
@@ -31,7 +31,7 @@ export function defaultTileState(): TileState {
     goals: true,
     army: false,
     queue: false,
-    chronicle: false,
+    log: false,
   };
 }
 

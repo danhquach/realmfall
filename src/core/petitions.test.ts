@@ -83,7 +83,7 @@ const asked = (backers: number, timer = 0): Petition => ({
   waited: 0,
 });
 
-/** The Chronicle's lines of one kind, oldest first. */
+/** The Log's lines of one kind, oldest first. */
 const lines = (r: Realm, kind: 'petitions' | 'commands' | 'buildings' | 'realm' = 'petitions') =>
   r.chronicle.filter((c) => c.kind === kind).map((c) => c.text);
 
@@ -232,7 +232,7 @@ describe('backers (§8)', () => {
     expect(r.petitions).toEqual([{ ...asked(1), waited: 8 }]);
   });
 
-  it('is withdrawn at 0 backers, with no mood change, and written to the Chronicle', () => {
+  it('is withdrawn at 0 backers, with no mood change, and written to the Log', () => {
     const before = town({ petitions: [asked(1)], mood: 41.5 });
     const next = seconds(before, 4);
     expect(next.petitions).toEqual([]);
@@ -577,7 +577,7 @@ describe('a fallen realm (§4)', () => {
   });
 });
 
-describe('the Chronicle (§13)', () => {
+describe('the Log (§13)', () => {
   it('writes opened, fulfilled and withdrawn under Petitions', () => {
     let r = petitionsEverySecond(capped());
     r = order(r, 'storehouse');

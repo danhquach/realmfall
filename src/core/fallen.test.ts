@@ -156,7 +156,7 @@ describe('markFallen', () => {
   });
 
   it.each(['Realm', 'fallen', '__proto__', 'constructor'])(
-    'rejects a save with Chronicle kind %j',
+    'rejects a save with Log kind %j',
     (kind) => {
       const save = JSON.parse(serialize(markFallen(empty())));
       save.realm.chronicle[0].kind = kind;
@@ -170,7 +170,7 @@ describe('markFallen', () => {
     expect(parse(JSON.stringify(save))!.chronicle[0]!.text).toBe('<img src=x onerror=alert(1)>');
   });
 
-  it('writes the line into a full Chronicle, dropping the oldest', () => {
+  it('writes the line into a full Log, dropping the oldest', () => {
     const full = Array.from({ length: CHRONICLE_MAX }, (_, i) => ({
       year: 1,
       kind: 'events' as const,

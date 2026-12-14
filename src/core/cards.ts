@@ -47,7 +47,7 @@ export interface CardEffect {
 export interface CardOption {
   /** The button's name. */
   label: string;
-  /** What was done, for the Chronicle: "took the travellers in". */
+  /** What was done, for the Log: "took the travellers in". */
   did: string;
   /** Goods taken when it is chosen; empty for the default. */
   cost: Cost;
@@ -71,7 +71,7 @@ export interface CardDef {
   default: 0 | 1;
   /** True for a disaster (§12): it still happens while away, answered by its default at once. */
   disaster?: true;
-  /** A preparation that stops the event outright: the sentence for the Chronicle, or null when it is not stopped. */
+  /** A preparation that stops the event outright: the sentence for the Log, or null when it is not stopped. */
   stopped?: (realm: Realm) => string | null;
 }
 
@@ -266,7 +266,7 @@ export function cardAvailable(realm: Realm, id: CardId): boolean {
   return realm.cards.length < CARD.maxOpen && !cardOpen(realm, id) && CARDS[id].when(realm);
 }
 
-/** Opens card `id` if it can open, writing it to the Chronicle (§12); otherwise returns the realm unchanged. A disaster a preparation stops outright is written and not opened (§12). */
+/** Opens card `id` if it can open, writing it to the Log (§12); otherwise returns the realm unchanged. A disaster a preparation stops outright is written and not opened (§12). */
 export function openCard(realm: Realm, id: CardId): Realm {
   if (!cardAvailable(realm, id)) return realm;
   const def = CARDS[id];
@@ -340,7 +340,7 @@ function applyEffect(realm: Realm, effect: CardEffect): Realm {
 }
 
 /**
- * Closes card `id` and does option `i`, writing the Chronicle line; `why` is added before the option's name and
+ * Closes card `id` and does option `i`, writing the Log line; `why` is added before the option's name and
  * `intro` (the card's text, for a disaster that never opened) before `why`. The hook acts first, on the realm as it
  * stands, so the line says what it did.
  */
@@ -371,7 +371,7 @@ export function answerCard(realm: Realm, id: CardId, i: 0 | 1): Realm {
 }
 
 /**
- * Open card `id` takes its default at once, at no cost (§12). The Chronicle line says no one answered: after the
+ * Open card `id` takes its default at once, at no cost (§12). The Log line says no one answered: after the
  * full wait, or, when `away`, because the player was away (§11).
  */
 export function answerByDefault(realm: Realm, id: CardId, away = false): Realm {
@@ -383,7 +383,7 @@ export function answerByDefault(realm: Realm, id: CardId, away = false): Realm {
 }
 
 /**
- * A disaster that happens while away (§11, §12): no card opens, its default happens at once, and the Chronicle
+ * A disaster that happens while away (§11, §12): no card opens, its default happens at once, and the Log
  * has one line for it. A preparation that stops it outright is written instead. Unchanged when it can't happen.
  */
 export function awayDisaster(realm: Realm, id: CardId): Realm {

@@ -23,7 +23,7 @@ jobs. For everything they need built they petition you, and ignoring them has a 
 4. **Time away is gentle.** While you're away the village keeps working and
    what needs your answer waits; only disasters still strike, at their default
    answer and never the last person (§11, §12).
-5. **The story writes itself.** The Chronicle turns the simulation into a
+5. **The story writes itself.** The Log turns the simulation into a
    history of your realm (§13).
 6. **Text first, picture second.** The pixel village is a picture of the
    realm, not a control; every decision is made in the panels (§14).
@@ -186,15 +186,15 @@ A realm with no one left has fallen, and the run is over.
 - **The realm stands still:** from the moment it falls, time stops for it:
   no growth, events, petitions or time away. It takes no more player actions
   and nothing can bring it back.
-- **Chronicle:** one line, "Hearthmoor has fallen: everyone has left." (kind
+- **Log:** one line, "Hearthmoor has fallen: everyone has left." (kind
   Realm, §13), written once. Reloads, offline catch-up and a background tab
   coming back never write it again, and a realm that had already fallen gets
   no "Away" line. A realm can't fall while away: no one leaves from hunger or mood while you're away, and a disaster never takes the last person, away or not (§11, §12).
 - **Notice:** from the first frame the realm is fallen (also right after a
   load or offline catch-up), a notice under the stores bar says "Hearthmoor
   has fallen." with a **Start a new realm** button (§11). Petitions,
-  Buildings, the build queue and Goals are locked and dimmed (their text turns to the muted colour; never an opacity, which would take it under 4.5:1, §14); People and the
-  Chronicle stay readable.
+  Buildings, the build queue and Goals are locked and dimmed (their text turns to the muted colour; never an opacity, which would take it under 4.5:1, §14); the Log's open event cards lock with them; People and the
+  Log's lines stay readable.
 
 ## 5. Buildings
 
@@ -323,12 +323,12 @@ when the level is built.
   per second. A House (20) takes 20 s with one builder and about 7 s with
   three.
 - **Work in seconds.** A building's cost line turns its work into time (§14): "20 work, about 1 s with 78 builders". The time is the work divided by the build rate of the crew that would do it (the crew the job sort gives the builders while a site is worked, §4: every builder place that the people left after food can fill, whatever they do now) with the tool, hunger and mood factors above, rounded up (at least 1 s; over a minute in minutes); with no crew it says "no builders to do it". It is for that building alone, not counting the sites ahead of it in the queue.
-- **The cost is taken when work starts**, not when the site is queued. If the first site's cost can't be paid yet, it waits and the Chronicle says so once ("The Mill waits for wood: 42 / 60."). While it waits, the next site in the queue whose cost is in store is worked instead; still one site at a time. A site that
+- **The cost is taken when work starts**, not when the site is queued. If the first site's cost can't be paid yet, it waits and the Log says so once ("The Mill waits for wood: 42 / 60."). While it waits, the next site in the queue whose cost is in store is worked instead; still one site at a time. A site that
   has started is finished before a new command can go in front of it.
 - **Done:** the building takes effect and the next site starts.
 - **Cancel:** any site can be cancelled. Goods already taken come back, up to
   the cap (§3). Cancelling has no mood effect, even for a building a petition suggested: the petition stays fulfilled, and a new one opens if the shortage still holds (§8).
-- Sites started, finished and waiting for their cost are written to the Chronicle as Buildings; orders and cancels as Commands (§9, §13).
+- Sites started, finished and waiting for their cost are written to the Log as Buildings; orders and cancels as Commands (§9, §13).
 
 ### Nothing builds on its own
 
@@ -390,7 +390,7 @@ below 0. Ale is decided in the same check, after the food: each supplied Tavern 
 | Angry | under 25 | none | × 0.7 | One person leaves every 8 s (idle first, then as in starvation) |
 
 Work speed multiplies every job's output and builder work, farming included. A strike (§8) multiplies it again by 1 minus the weight of each faction on strike.
-A change of band is written to the Chronicle ("Mood falls to Unhappy."). The first person to leave in each spell of Angry is written too ("People are leaving: the realm is Angry, 1 every 8 s."); the later departures of the spell are not, so they don't drown the Chronicle. The spell is read from the Chronicle itself (no line after the latest "Mood falls to Angry."), so nothing more is saved.
+A change of band is written to the Log ("Mood falls to Unhappy."). The first person to leave in each spell of Angry is written too ("People are leaving: the realm is Angry, 1 every 8 s."); the later departures of the spell are not, so they don't drown the Log. The spell is read from the Log itself (no line after the latest "Mood falls to Angry."), so nothing more is saved.
 
 The realm-size term is what makes the answers matter: a realm that never
 builds bread (a Mill, then a Bakery) or Taverns sinks to Unhappy from 40 people and stops growing around 290, when Angry starts emptying it. A realm with both stays Content at any size, even when crowded (target 50 at worst), and is Joyful while it is uncrowded, under about 100 people and has no petition waiting.
@@ -460,7 +460,7 @@ The weight is the share of all the realm's work that faction does; woodcutting a
 
 The Wheat farm is the farmers' (they work the farms); the House and the Woodcutter's camp are the craftsmen's (they raise homes and need wood for their trades). A faction is only a label and a weight: it says who asks and how much work stops if it strikes. It keeps no demand level and no memory of past answers.
 
-**Strikes.** A petition left open and unanswered for 20 years (160 s) sends its faction on strike for 2 years (16 s): the faction's weight of all work stops, so every job's speed is multiplied by 1 minus the weight (Farmers on strike 0.5, Craftsmen 0.7, Faithful 0.9, all three 0.1), and the Chronicle says so ("The Farmers stop working: their petition has waited too long.", then "The Farmers go back to work."). The wait of a petition starts over when the strike begins, so a petition left open for 20 more years strikes again once the strike has ended. Ordering the building closes its petition (*The lord's answer*) and so ends its wait. The wait counts only while you play (§11); a strike already under way runs down away too, so it ends after its 2 years.
+**Strikes.** A petition left open and unanswered for 20 years (160 s) sends its faction on strike for 2 years (16 s): the faction's weight of all work stops, so every job's speed is multiplied by 1 minus the weight (Farmers on strike 0.5, Craftsmen 0.7, Faithful 0.9, all three 0.1), and the Log says so ("The Farmers stop working: their petition has waited too long.", then "The Farmers go back to work."). The wait of a petition starts over when the strike begins, so a petition left open for 20 more years strikes again once the strike has ended. Ordering the building closes its petition (*The lord's answer*) and so ends its wait. The wait counts only while you play (§11); a strike already under way runs down away too, so it ends after its 2 years.
 
 ### No duplicates
 
@@ -485,10 +485,10 @@ A petition has no buttons. The lord has two answers:
 
 | Answer | What happens |
 |---|---|
-| **Build it** | Order the building by command (§9). The petition closes as **fulfilled**, with no mood change, and the Chronicle says so ("The Mill petition is fulfilled: it was ordered."). The order is a command like any other: it goes to the front of the queue (§6), is paid when work starts and can be cancelled with no mood penalty (§6). The wait the petition had toward a strike goes with the order: cancel it and the petition opens again with that wait, so ordering and cancelling does not dodge a strike. |
+| **Build it** | Order the building by command (§9). The petition closes as **fulfilled**, with no mood change, and the Log says so ("The Mill petition is fulfilled: it was ordered."). The order is a command like any other: it goes to the front of the queue (§6), is paid when work starts and can be cancelled with no mood penalty (§6). The wait the petition had toward a strike goes with the order: cancel it and the petition opens again with that wait, so ordering and cancelling does not dodge a strike. |
 | **Leave it** | The petition stays open. While it waits, it lowers the mood target by 20 × backer share (§7), and backers grow while the shortage lasts. When the shortage ends, backers fall away and the petition is withdrawn as above, with no mood change. After 20 years its faction strikes (*Factions*). |
 
-Petitions opened, fulfilled and withdrawn are written to the Chronicle (and a strike, and its end, as before).
+Petitions opened, fulfilled and withdrawn are written to the Log (and a strike, and its end, as before).
 
 ### Balance: leaving the people unanswered is not safe
 
@@ -511,14 +511,14 @@ a petition suggesting it.
   started, §6). A Storehouse level goes behind any lower level of it still
   queued, since a level can't be built before the one below it.
 - An order has no mood effect. Ordering a building that has an open petition
-  fulfils it (§8): the petition closes and the Chronicle writes the order as a
+  fulfils it (§8): the petition closes and the Log writes the order as a
   Commands line and a Petitions line that says the petition was fulfilled by it.
 - A fallen realm can't be commanded (§4).
 - An order of several of a petitioned building (3 Houses with a House petition open) fulfils the petition once.
 - The queue limit (5) holds for commands too; at the limit, ordering is
   greyed with the reason.
 - A queued or unfinished order can be cancelled; any goods already taken come back, up to the cap.
-- Orders and cancels are written to the Chronicle.
+- Orders and cancels are written to the Log.
 
 The Buildings tile (§14) gives every building its order controls and cost. One that can't be
 ordered is greyed with the reason ("Needs: a Mine", "Queue full", "Costs more than a cap").
@@ -543,7 +543,7 @@ reaching one gives no reward.
   50"), and "Next:" for the first one not reached. Once all are reached:
   "Every goal reached."
 - A reached goal shows ✓ and stays reached, even if its count later drops. It
-  writes one Chronicle line (kind Realm): "Goal reached: A Mill stands."
+  writes one Log line (kind Realm): "Goal reached: A Mill stands."
 - "Next:" goes by the list's order: a later goal reached early doesn't skip an
   earlier one still open. Mood counts as its whole number up to 80 ("Mood
   Joyful (80 or more): 64 / 80"); workers with tools count as in §5 *Tools*.
@@ -583,8 +583,8 @@ The economy idles, decisions wait. While you're away the village grows and only 
     wait with their backers and none resolves itself; a petition's
     wait toward a strike stops where it was, so no strike starts; a strike already under way keeps running
     down (§8), so it ends after its 2 years as in play and being away never
-    leaves the realm slowed; the Chronicle says "The Farmers go back to work." when it
-    ends, though a long absence's many lines can roll it off the Chronicle's
+    leaves the realm slowed; the Log says "The Farmers go back to work." when it
+    ends, though a long absence's many lines can roll it off the Log's
     latest 200 (§12);
   - hunger departures: no one leaves from hunger and the realm can't fall,
     though a shortfall still slows work and stops growth;
@@ -596,7 +596,7 @@ The economy idles, decisions wait. While you're away the village grows and only 
 - **Events** (Bountiful harvest, Rich vein and the disasters of §12) still
   happen, at most one per hour away: the first event
   slot after each full hour, which picks among those that can happen. A disaster is not a card then: it
-  takes its default answer at once, whatever the cards open, and one Chronicle line says so. It can destroy
+  takes its default answer at once, whatever the cards open, and one Log line says so. It can destroy
   a building or hurt the grain, and a plague or drought runs its course, but it never takes the last
   person, so a realm is never fallen after 8 hours away (§12).
 - **Invasions** (§22) are fought automatically, also at most one per hour away: the first
@@ -605,7 +605,7 @@ The economy idles, decisions wait. While you're away the village grows and only 
   soldier falls and no building burns, and a won one costs nothing. So being away never shrinks
   the population, and a realm with no army still isn't fallen after 8 hours.
 - Goals reached while away are written after the "Away" line.
-- The "Away" Chronicle line sums up the absence: time away, the change in
+- The "Away" Log line sums up the absence: time away, the change in
   grain, flour, bread, apples, wood, ore, stone and tools, and in people (with "(+3 soldiers)" after them when soldiers were trained
   meanwhile), the buildings finished and the events (invasions have their own lines, gold and weapons are left out, to keep the line short).
 
@@ -632,7 +632,7 @@ decision worse? If yes, it waits for the player, except disasters (§12), which 
 
 ## 12. Events
 
-One random event every 25 s of play, written to the Chronicle. Some happen at once; the rest are
+One random event every 25 s of play, written to the Log. Some happen at once; the rest are
 **event cards** that ask the lord to choose, and five of those are **disasters** (below). Each event that
 can happen is equally likely. None touches gold or rivals.
 
@@ -659,14 +659,14 @@ goes unanswered.
 
 The disasters are cards too, in the same list: Fire, Flood, Drought, Plague and Mine collapse (table below).
 
-A loss takes what the store holds and no more (so Shore it up's 15 ore is a loss up to what the store holds, not a requirement); a gain stops at the store's cap (§3); the Chronicle line
+A loss takes what the store holds and no more (so Shore it up's 15 ore is a loss up to what the store holds, not a requirement); a gain stops at the store's cap (§3); the Log line
 gives the card's amounts. A person who
 leaves is chosen as in §4 (hunger, mood and the plague all send the same people away first).
 
 - **Open cards.** At most **2 cards are open at once**, and a card is never open twice. A roll that picks
   a card while two are open, or that card is already open, is not made: only the events that can happen
   count (Bountiful harvest and Rich vein, which need no choice, can always be picked when they can happen).
-  Opening a card writes its title and text to the Chronicle.
+  Opening a card writes its title and text to the Log.
 - **Answering.** The player chooses an option on the card (§14); its cost is taken and its effect
   happens at once. An option whose cost the stores don't hold can't be chosen, and its button says what is
   missing. An option that brings people needs that much free housing, and says so.
@@ -674,7 +674,7 @@ leaves is chosen as in §4 (hunger, mood and the plague all send the same people
   by itself, with no cost (`answerByDefault`). Years are counted only in play: **while away (§11) a card's clock
   stops**, so being away never answers a card, by default or otherwise, and no card opens, except that a disaster
   happens and takes its default at once (*Away* below).
-- **Chronicle.** Every answer is one Events line, by the player or by the default: "Travellers at the
+- **Log.** Every answer is one Events line, by the player or by the default: "Travellers at the
   gate: took the travellers in (-30 grain, +3 people)." or, by default, "Festival: no answer in 15 years, so
   the default stands: held no feast (mood -2)."
 - **Save.** The open cards are saved with the years left on each (§11); a save is checked like the rest:
@@ -705,7 +705,7 @@ make it smaller.
   drought runs at once.
 - **Plague.** The sick are taken from the civilians as a person leaving would be (§4), but they stay in the
   population: they eat, need housing and count for mood, and they do no work (§4). They return as idle
-  civilians when the plague ends, with a Chronicle line "The plague ends: 2 recover." Anyone who leaves
+  civilians when the plague ends, with a Log line "The plague ends: 2 recover." Anyone who leaves
   while some are sick is taken from the sick first. At most one plague runs at once.
 - **Mine collapse.** A Mine left to fall is destroyed.
 - **Destroyed buildings** are removed and can be built again (§5) by the lord's command (§9); a House burned while away stays burned until he orders another.
@@ -713,7 +713,7 @@ make it smaller.
   not sent when they are the last. A disaster can never end the realm on its own (§4).
 - **Away.** Disasters still happen while away (§11): the hourly event slot picks among Bountiful harvest,
   Rich vein and every disaster that can happen, and a disaster needs no free card. It takes its default
-  answer at once, with one Chronicle line: "Fire: Fire breaks out in the village. Away, so the
+  answer at once, with one Log line: "Fire: Fire breaks out in the village. Away, so the
   default stands: let it burn (-3 Houses)." A disaster a preparation stops is written as that one line instead.
   Being away can cost buildings, grain or a person, but never the last one, so the realm is never fallen after
   8 hours (balance check, §18).
@@ -721,18 +721,18 @@ make it smaller.
   seconds left (no more than a year, or 6 years) and an amount: the percent farms lose (1 to 60) or the
   people sick (1 up). A save is checked like the rest: a kind from the list, no kind twice, a time left above 0
   and within its limit, a whole amount within its bound.
-- **Chronicle.** Every disaster is one Events line when it opens (or when a preparation stops it) and one
+- **Log.** Every disaster is one Events line when it opens (or when a preparation stops it) and one
   when it is answered, by the player or by default, with the amounts: "Fire: fought the fire (-30 wood, -1
   House)." The end of a drought or a plague is a line too.
 
-## 13. Chronicle
+## 13. Log
 
 Every meaningful change is written as one line, tagged with the year. It's the
 game's main feedback channel and its story. It keeps the newest 200 lines.
 
-Training soldiers is not written (one line per recruit would drown the Chronicle). Each line has one kind, and the panel has a toggle per kind (all on by
-default). Filtering only changes the view: hidden lines stay in the Chronicle
-and count toward its cap.
+Training soldiers is not written (one line per recruit would drown the Log). Each line has one kind, and the Log has a toggle per kind, and one more for the open event cards (§12), **Event cards**: Event cards, Petitions, Commands, Buildings, Events, Army, Away and Realm, all on by
+default. Toggling only changes the view: hidden lines stay in the Log
+and count toward its cap, and a hidden card stays open and keeps counting down. The toggles are a setting of their own, not part of the save: they survive a reload and a new game, and the save version leaves them alone. They are saved under their own key as one JSON object of booleans; on reading, whatever is stored is untrusted and only the eight names above are read, each only when it is a boolean (anything else, unknown or prototype keys, other types, arrays, bad JSON or an oversized value, leaves a toggle on), tested with hostile payloads (`src/storage/logFilters.ts`).
 
 | Kind | Lines |
 |---|---|
@@ -744,13 +744,9 @@ and count toward its cap.
 | Away | The time-away summary (§11) |
 | Realm | Mood band changes, goals reached, the realm's fall |
 
-**The log pane.** The Chronicle is its own pane of fixed size, newest line at
-the top; its lines scroll inside it, so a new line never moves the rest of the
-screen. The heading and kind toggles stay above the lines. While the player
-reads older lines, new ones arrive without moving the view, and an "N new"
-button above the lines goes back to the newest. Screen readers hear new lines
-summed up at most every 5 seconds ("Chronicle: 6 new lines. Latest: …"), not
-one by one at high speed.
+**The Log tile.** The Log is one tile of fixed size that holds everything that happened and every event card waiting for an answer; it replaces the old Chronicle pane and the event cards that sat in the Petitions tile. At the top are the **open event cards** (§12, at most 2), one line each with their answer buttons and countdown ("Refugees · 3 years left"; the entries work as in §14: the line expands, the icon buttons answer), until they are answered; under them the lines, newest first. The cards and the lines scroll together inside the tile, so a new line never moves the rest of the screen. The heading stays above them, with a **"Show: 8 of 8"** button that folds the eight toggles away (a real button: `aria-expanded`, `aria-controls`, keyboard; closed on every load, its open state not saved) so the cards and lines keep the room; it counts the toggles that are on, so a hidden kind is never a surprise. On a narrow column the cards' answer buttons wrap under the title instead of being cut off (44 px high with touch). While the player reads further down, new lines and cards arrive without moving the view, and an "N new" button in the heading goes back to the top. While the Event cards toggle hides open cards the heading still says so ("2 cards waiting", "1 card waiting"), so a card is never missed; a collapsed Log says it too ("Log · 2 cards waiting"), and the phone's Log tab shows the count (§14). Screen readers hear new lines
+summed up at most every 5 seconds ("Log: 6 new lines. Latest: …"; one line alone is "Log: <line>"), not
+one by one at high speed. A fallen realm (§4) locks the cards; the lines stay readable.
 
 ## 14. Screen
 
@@ -763,34 +759,34 @@ The screen reads like a dashboard: each part is a tile with a fixed size and
 place, and only lists scroll inside their tile. The aim is easy reading, so
 every tile keeps one thing per row rather than packing more in.
 
-There are three areas under the stores bar: **Your decisions** (Petitions, which also holds the event cards, and
+There are three areas under the stores bar: **Your decisions** (Petitions and
 Buildings); **the village** (Rivals, People, Goals, the Army and the build queue); and the
-**Chronicle**.
+**Log**.
 
 - **Wide (1000 px and up, 700 px tall and up):** a dashboard, at most 1600 px
   wide and centred.
   Your decisions fill the left column, Petitions over Buildings; Rivals, People and Goals fill the middle, Rivals on top so a tribute is never out of sight, one column that scrolls as one;
   the build queue runs under both, its five slots in
-  one row; the Army sits at the top of the right column, over the Chronicle, which takes the rest.
-  Keyboard and reading order go area by area: Petitions (and events), Buildings, Rivals, People, Goals, the Army, the queue, the
-  Chronicle.
+  one row; the Army sits at the top of the right column, over the Log, which takes the rest. The Log is the one tile for the lines and the event cards, so the Petitions tile no longer reserves room for event cards: it is shorter (10.4em, from 12.6em) and Buildings, which fills the column, takes the freed height. (RF-464: the grid areas are unchanged, `'decide village army' / 'decide village log' / 'queue queue log'`; only the Petitions tile's height and the Log's name changed.)
+  Keyboard and reading order go area by area: Petitions, Buildings, Rivals, People, Goals, the Army, the queue, the
+  Log.
 - **Medium (700 to 999 px, or wider but under 700 px tall):** Your decisions on the left; the village over
-  the Chronicle on the right, half the height each. The village scrolls as
+  the Log on the right, half the height each. The village scrolls as
   one.
 - **Phone (under 700 px):** a tab bar under the stores bar (**Build**,
-  **Realm**, **Chronicle**; Build first) picks the area shown with the full
-  height. The Petitions tile (with the event cards in it, every entry one line, its full text one press away) is in the Build tab; the tab shows how many petitions and event cards wait ("Build 3"), from any
+  **Realm**, **Log**; Build first) picks the area shown with the full
+  height. The Petitions tile (every entry one line, its full text one press away) is in the Build tab, and the tab shows how many petitions wait ("Build 3"), from any tab. The Log tab holds the event cards and the lines, and shows how many event cards wait ("Log 2"), from any
   tab.
 - **Density:** tight spacing; Goals start collapsed (below), so the next goal is always in view. Buttons are at least 44 px on
   touch screens.
 
-**Collapsible tiles.** Every tile (Petitions and events, Buildings, Rivals, People, Goals, the Army, the build queue and the Chronicle) can collapse to its heading row and expand again. The stores bar and the notices are not tiles.
+**Collapsible tiles.** Every tile (Petitions, Buildings, Rivals, People, Goals, the Army, the build queue and the Log) can collapse to its heading row and expand again. The stores bar and the notices are not tiles.
 
-- **Toggle.** The heading holds a real button (`aria-expanded`, `aria-controls` naming the tile's body; mouse, touch, Enter and Space work) with its tile's name and a mark: "−" open, "+" collapsed. A collapsed tile is its heading row alone: the body is hidden (out of the tab order and the reading order), as are the tile's status note and the Chronicle's "N new" button. The tile's own controls are not reachable while it is collapsed. On a touch screen the toggle has a 44 px target (the heading's 24 px, 12 px above it and 8 px below it), from an invisible area around it that is never over the tile's body, so a control there keeps its taps, and that stays inside its own tile: a touch tile has 12 px of padding above its heading instead of 8, so a column that clips or scrolls cannot cut the target and it never reaches a neighbouring tile. Measured with touch at 1440×900, 1000×700, 390×844 and 320×568, open and collapsed, every one of the eight toggles is exactly 44 px high, and a tap on the first control of every body, and at every offset under the toggle, reaches the control. The toggle shows the standard focus ring (§14 Density: 2 px outline) when reached by keyboard. A fallen realm (§4) locks the bodies of the Petitions, Buildings, queue and Goals tiles, not their headings: those toggles still work, so a fallen realm's tiles still collapse and expand.
-- **What still shows.** A collapsed heading keeps what needs attention, so nothing urgent hides: Petitions and events says how many entries wait ("Petitions and events · 3 open", petitions and event cards together; nothing added with none); the Army says when an announced invasion arrives ("Army · invasion in 24 s", the seconds of the warning line of §22; nothing added with none); People says how many are sick while a plague runs ("People · plague, 113 sick"; nothing added with none); Goals shows its "Next:" line ("Goals · Next: 20 people", cut short with the whole text as a tooltip). A note too long for the heading's row wraps to a second heading line rather than being cut, except Goals' line, which is cut. The phone's Build tab still shows its petition count.
+- **Toggle.** The heading holds a real button (`aria-expanded`, `aria-controls` naming the tile's body; mouse, touch, Enter and Space work) with its tile's name and a mark: "−" open, "+" collapsed. A collapsed tile is its heading row alone: the body is hidden (out of the tab order and the reading order), as are the tile's status note and the Log's "N new" button. The tile's own controls are not reachable while it is collapsed. On a touch screen the toggle has a 44 px target (the heading's 24 px, 12 px above it and 8 px below it), from an invisible area around it that is never over the tile's body, so a control there keeps its taps, and that stays inside its own tile: a touch tile has 12 px of padding above its heading instead of 8, so a column that clips or scrolls cannot cut the target and it never reaches a neighbouring tile. Measured with touch at 1440×900, 1000×700, 390×844 and 320×568, open and collapsed, every one of the eight toggles is exactly 44 px high, and a tap on the first control of every body, and at every offset under the toggle, reaches the control. The toggle shows the standard focus ring (§14 Density: 2 px outline) when reached by keyboard. A fallen realm (§4) locks the bodies of the Petitions, Buildings, queue and Goals tiles and the Log's open event cards, not their headings: those toggles still work, so a fallen realm's tiles still collapse and expand.
+- **What still shows.** A collapsed heading keeps what needs attention, so nothing urgent hides: Petitions says how many petitions wait ("Petitions · 3 open"; nothing added with none); the Log says how many event cards wait ("Log · 2 cards waiting"; nothing added with none, and counted whether or not the Event cards toggle hides them); the Army says when an announced invasion arrives ("Army · invasion in 24 s", the seconds of the warning line of §22; nothing added with none); People says how many are sick while a plague runs ("People · plague, 113 sick"; nothing added with none); Goals shows its "Next:" line ("Goals · Next: 20 people", cut short with the whole text as a tooltip). A note too long for the heading's row wraps to a second heading line rather than being cut, except Goals' line, which is cut. The phone's Build tab still shows its petition count, and its Log tab the count of event cards.
 - **Goals.** The old fold button ("All goals") is gone: the Goals tile's toggle is the fold. Collapsed, the tile is its heading with the "Next:" line; open, it shows the "Next:" line, the note and every goal. Goals start collapsed; every other tile starts open.
-- **Empty tiles shrink.** A tile with nothing to show takes only its content's height, and its room goes to the tiles beside it. An empty build queue is its heading and one line ("Empty. Up to 5 sites."); its five slots come back, in one row, with the first queued site. The Army tile's warning line (§14 item 8) takes room only while an invasion is announced, and its training list only while a recruit is in it (at its fixed height then, so more recruits move nothing). With no invasion and nobody training the Army tile is its heading, the soldier line, the Wall line and the six unit rows, and the Chronicle takes what is left of its column. Measured in the page with a new realm: at 1440×900 the queue goes from 136 px to 50 px (54 px with touch), the Army tile from 767 px to 436 px (440 px with touch), Buildings from 349 px to 435 px, and nothing scrolls sideways or down the page at 1440×900, 1000×700, 390×844 and 320×568. A unit row whose column is too narrow for its name and its Train button side by side (the 1000 to 1139 px dashboard, about 236 px) wraps the button under the name, keeping its two lines and full text, so the Army area no longer runs 51 px sideways there. The slots coming back and the invasion line appearing (the Army tile grows by 181 px and its area scrolls if the window is short) were measured the same way.
-- **Space goes to the neighbours.** On the dashboard a collapsed Buildings tile gives its height to Petitions, and a collapsed Petitions tile to Buildings (which fills the column); a collapsed Army tile shrinks its row and the Chronicle takes the room; a collapsed build queue tile gives its room to Buildings, the Army row and the middle column, and the Chronicle keeps exactly the size it had (it shrinks neither on a mouse nor on touch; it does not grow); a collapsed Chronicle gives its column to the Army and the rest of the height. Rivals, People and Goals are one scrolling column, so a collapsed one pulls the others up. On the medium layout the Chronicle takes the whole right column when every village tile is collapsed, and the village takes it when the Chronicle is. On a phone a collapsed tile shrinks in its tab and the tiles below it move up (the Chronicle tab, with one tile, shows only its heading). Collapsing never makes the page scroll, or scroll sideways, at any width. Measured in the page at 1440×900, 1000×700, 390×844 and 320×568, on a mouse and with touch, collapsing each tile in turn: a collapsed tile is 42 px high with a mouse and 46 px with touch (its heading row; 66 px and 70 px where its attention note wraps to a second heading line), the neighbours named above grow into the room (at 1440×900 with a mouse, collapsing Petitions takes Buildings from 349 to 556 px, Buildings gives Petitions 299 px, the Army gives the Chronicle 700 px and a collapsed Chronicle gives the Army 606 px; with touch, 335 to 542 px, 292 px and 700 px), a collapsed queue leaves the Chronicle at 309 px (mouse) or 323 px (touch) while Buildings grows to 443 px, the page never scrolls and nothing runs sideways. With every tile open and a mouse, each tile is exactly the height it was before collapsing existed, at every size measured except 320 px wide, where the Petitions and queue tiles are 6 px shorter because their heading no longer wraps to a second line. With touch every tile is 4 px taller than before (the extra padding above the heading; a collapsed tile is 46 px), and where a tile fills the room left in its column (Buildings on the dashboard) it is 8 px shorter at 1440×900 and 1000×700 instead, because the tiles around it each took 4 px.
+- **Empty tiles shrink.** A tile with nothing to show takes only its content's height, and its room goes to the tiles beside it. An empty build queue is its heading and one line ("Empty. Up to 5 sites."); its five slots come back, in one row, with the first queued site. The Army tile's warning line (§14 item 8) takes room only while an invasion is announced, and its training list only while a recruit is in it (at its fixed height then, so more recruits move nothing). With no invasion and nobody training the Army tile is its heading, the soldier line, the Wall line and the six unit rows, and the Log takes what is left of its column. Measured in the page with a new realm: at 1440×900 the queue goes from 136 px to 50 px (54 px with touch), the Army tile from 767 px to 436 px (440 px with touch), Buildings from 349 px to 435 px, and nothing scrolls sideways or down the page at 1440×900, 1000×700, 390×844 and 320×568. A unit row whose column is too narrow for its name and its Train button side by side (the 1000 to 1139 px dashboard, about 236 px) wraps the button under the name, keeping its two lines and full text, so the Army area no longer runs 51 px sideways there. The slots coming back and the invasion line appearing (the Army tile grows by 181 px and its area scrolls if the window is short) were measured the same way.
+- **Space goes to the neighbours.** (RF-464: the event cards left the Petitions tile for the Log, so on every layout the Petitions tile is shorter and the Buildings tile takes the height: on the dashboard Buildings fills the column under it, and on the medium and phone layouts it follows it in the same scrolling area. The Log keeps the grid area the old pane had at every layout, the right column under the Army on the dashboard, the lower half of the right column on the medium layout, and the Log tab on a phone.) On the dashboard a collapsed Buildings tile gives its height to Petitions, and a collapsed Petitions tile to Buildings (which fills the column); a collapsed Army tile shrinks its row and the Log takes the room; a collapsed build queue tile gives its room to Buildings, the Army row and the middle column, and the Log keeps exactly the size it had (it shrinks neither on a mouse nor on touch; it does not grow); a collapsed Log gives its column to the Army and the rest of the height. Rivals, People and Goals are one scrolling column, so a collapsed one pulls the others up. On the medium layout the Log takes the whole right column when every village tile is collapsed, and the village takes it when the Log is. On a phone a collapsed tile shrinks in its tab and the tiles below it move up (the Log tab, with one tile, shows only its heading). Collapsing never makes the page scroll, or scroll sideways, at any width. Measured in the page at 1440×900, 1000×700, 390×844 and 320×568, on a mouse and with touch, collapsing each tile in turn: a collapsed tile is 42 px high with a mouse and 46 px with touch (its heading row; 66 px and 70 px where its attention note wraps to a second heading line), the neighbours named above grow into the room (at 1440×900 with a mouse, collapsing Petitions takes Buildings from 349 to 556 px, Buildings gives Petitions 299 px, the Army gives the Log 700 px and a collapsed Log gives the Army 606 px; with touch, 335 to 542 px, 292 px and 700 px), a collapsed queue leaves the Log at 309 px (mouse) or 323 px (touch) while Buildings grows to 443 px, the page never scrolls and nothing runs sideways. With every tile open and a mouse, each tile is exactly the height it was before collapsing existed, at every size measured except 320 px wide, where the Petitions and queue tiles are 6 px shorter because their heading no longer wraps to a second line. With touch every tile is 4 px taller than before (the extra padding above the heading; a collapsed tile is 46 px), and where a tile fills the room left in its column (Buildings on the dashboard) it is 8 px shorter at 1440×900 and 1000×700 instead, because the tiles around it each took 4 px.
 - **Saved.** Which tiles are collapsed is a UI preference saved in the browser's localStorage under its own key (`realmfall.tiles`, an object of tile id to true when collapsed), apart from the game save, so it is not in the save and the save version does not change; a new game keeps it. It is restored on load. What is read back is untrusted and checked against the list of tile ids: a key that is not a tile id (including `__proto__` and `constructor`), a value that is not a boolean, text that is not a JSON object, or text over 2048 characters is ignored and the tile keeps its default. The check is `parseTileState()` in `src/ui/tilePrefs.ts` and the storage is `src/storage/prefs.ts`, which later preferences reuse (each its own key and its own check). A press flips what this tab shows for its tile and reads the saved state again for the other tiles, so a change another tab made to them is kept (and what is read again is checked the same way, so only tile ids with booleans are written back). Preferences never reach a URL, a log line, the page title or the network.
 
 1. **Stores bar:** the realm's name and year, then **the realm cluster** (the people and the mood in one frame) and **a box for every good**,
@@ -832,12 +828,11 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    **Layout.** The boxes wrap in rows after the name and year: wide windows (1140 px and up) take two rows for line 1 and one more for line 2 (a new realm, with line 2 gone, is two rows and 135 px; with line 2 shown, three rows and 195 px: 22% of 900 px tall); a window from 700 to 1139 px has smaller boxes and the same split (1000 px: 100 px for a new realm, 147 px with line 2 shown, 21% of 700 px tall; 800 px: 147 px, 194 px with one weapon, and 241 px with every good and the Soldiers box shown, 40% of 600 px). A new realm's bar is never taller than it was before the two lines; with line 2 shown it is at most one box row taller (47 px, or 61 px from 1140 px up), measured in the page at every pixel from 700 to 1440 px against the bar before the realm cluster (the same height at every width: no pixel is taller or shorter). The realm cluster is a fixed 52 characters wide plus its padding at every width from 700 px up (433 px at 1440 px, 366 px at 1000 px: about as wide as four boxes), and from 700 to 719 px each box gives up 4 px of padding so the bar keeps its rows. It is as tall as a good's box (three lines). On a phone (under 700 px) the boxes are smaller (10 px text) and the bar is a grid of three columns and exactly three rows, the second (the cluster's) taller (123 px in all: 22% of a 568 px screen, under 25% on any screen 500 px tall or more). It has no scroller of its own. Row 1 holds the name and year (over two columns, so no good fills the cell beside it) and **New game**; the realm cluster is the first full-width row, row 2, from edge to edge, four lines tall (44 px): the people's name and amount beside the mood's number and band, the free homes under the people, and the mood's band and reasons on two lines across the whole width, never cut; the goods follow, three to a row, so the cluster is always above them. Goods not shown yet take no room on a phone (`display: none`; on a wide screen they stay as invisible slots at the end of line 1). The boxes keep the player's order and never move on their own, marked or not (a steady screen); only the player moves them. The two lines share the grid; line 2's first shown box is pinned to column 1, so line 2 starts a new grid row after line 1. Line 2 is cut off like the rest, so on a closed phone bar its boxes are counted by the "+N more" button, with their marks, and show in the open bar. A shown good (or the Soldiers box) that doesn't fit is counted by a **"+N more" button** under the year (a real button: keyboard reachable, `aria-expanded`, its label "Show N more goods"). When a hidden good is marked the button names the worst mark with the box's own cue word ("+8 · 1 Out", worst first: Out, Low, Full), and its label names them all ("Show 8 more goods: 1 out, 2 full"), so a mark is never out of sight. Its text and `aria-expanded` change on the press itself. Pressing it opens the bar to its full height, every shown box in view in the same order, and the button reads "Show less"; pressing it again closes the bar. It is hidden while nothing is cut off and the bar is closed. Its tap area reaches over the name and year above it and the realm cluster below it: 44 px tall on a touch screen, 28 px with a mouse, and its focus ring is not clipped. The closed bar stays at three rows (123 px, 22% of a 568 px screen); an open one is taller (every good and the Soldiers box shown: 368 px, 65% of a 568 px screen), and pushes the tile below it down rather than covering it. With the core goods shown, three of the seven boxes fit in the closed bar on a 568 px-tall phone; the full list is in the same order at any width.
 2. **Notices:** the New game question and the fallen realm (§4). They float
    over the screen just under the stores bar, so they never push it down.
-3. **Petitions and events:** what the people suggest and what needs the lord's answer, one list in one tile. Every entry is **one line high** when collapsed, at every width (320 px included). Entries are grouped: first one per open petition, grouped by
-   its building's category (§5), in the order Civil, Industrial, and within a group in the order they opened (see *A steady screen*); then the **event cards** (§12), at most 2, in the order they opened.
-   - **A petition's line** is the building, its faction, its backers and why they ask: "Tavern · Farmers · 11 of 134 back it · Mood has sat low for a year and some people have no Tavern." (§8). A petition is a suggestion, so the line has no button and no Grant or Refuse. Its category shows in the expanded details. **An event's line** is its title and the years it has left: "Refugees · 3 years left". A line too long for its row is cut short with its whole text as a tooltip, so the building, faction and backers (first on the line) always show. The line length was not re-measured in a browser for RF-461.
-   - **Icon buttons** at the end of an event's line act without expanding: an event has one icon button per option, marked 1 and 2; a petition has none. A touch screen has no tooltip, so the expanded entry writes each option out with its number ("1. Take them in: -30 grain, +3 people"), the same number as its icon, and a screen reader hears the full text of each icon. An icon is never the only cue: each keeps its full text as a tooltip and as its `aria-label`, led by the event's title ("Travellers at the gate: Take them in: -30 grain, +3 people"; the default's ends "(default)"). A disaster's option says what it would do to the realm as it stands now ("Let it burn: -3 Houses (default)"). An option that can't be done is greyed, and its tooltip and label say why ("Travellers at the gate: Take them in: -30 grain, +3 people, but needs 30 grain"). Pressing an icon answers the event at once. A petition is answered from the Buildings tile (§9): ordering its building closes it.
-   - **Click to expand.** The line is a button (`aria-expanded`; mouse, touch, Enter and Space work). Expanded, the entry shows the details under its line: for a petition its faction, category, backers and urgency, why they ask, its cost and what it gives; for an event its text and each option written out. Pressing the line again collapses it. Which entries are expanded is kept by petition or event while it stays open, across ticks, is UI-only and is not saved; an entry that closes is forgotten.
-   Petitions and cards open only while the player is playing (§11), so the tile is often empty: "Nothing open." The tile keeps its fixed height and its entries scroll inside it when more are open than fit.
+3. **Petitions:** what the people suggest, one list in one tile. Every entry is **one line high** when collapsed, at every width (320 px included). Entries are grouped: one per open petition, grouped by
+   its building's category (§5), in the order Civil, Industrial, and within a group in the order they opened (see *A steady screen*). The event cards (§12) are not here: they are at the top of the Log (item 10).
+   - **A petition's line** is the building, its faction, its backers and why they ask: "Tavern · Farmers · 11 of 134 back it · Mood has sat low for a year and some people have no Tavern." (§8). A petition is a suggestion, so the line has no button and no Grant or Refuse. Its category shows in the expanded details. A line too long for its row is cut short with its whole text as a tooltip, so the building, faction and backers (first on the line) always show.    - **An event card's line** (in the Log, item 10) is its title and the years it has left: "Refugees · 3 years left". Its **icon buttons** at the end of the line act without expanding: an event has one icon button per option, marked 1 and 2; a petition has none. A touch screen has no tooltip, so the expanded entry writes each option out with its number ("1. Take them in: -30 grain, +3 people"), the same number as its icon, and a screen reader hears the full text of each icon. An icon is never the only cue: each keeps its full text as a tooltip and as its `aria-label`, led by the event's title ("Travellers at the gate: Take them in: -30 grain, +3 people"; the default's ends "(default)"). A disaster's option says what it would do to the realm as it stands now ("Let it burn: -3 Houses (default)"). An option that can't be done is greyed, and its tooltip and label say why ("Travellers at the gate: Take them in: -30 grain, +3 people, but needs 30 grain"). Pressing an icon answers the event at once. A petition is answered from the Buildings tile (§9): ordering its building closes it.
+   - **Click to expand.** The line is a button (`aria-expanded`; mouse, touch, Enter and Space work), for a petition and for an event card alike. Expanded, the entry shows the details under its line: for a petition its faction, category, backers and urgency, why they ask, its cost and what it gives; for an event its text and each option written out. Pressing the line again collapses it. Which entries are expanded is kept by petition or event while it stays open, across ticks, is UI-only and is not saved; an entry that closes is forgotten.
+   Petitions open only while the player is playing (§11), so the tile is often empty: "Nothing open." The tile keeps its fixed height and its entries scroll inside it when more are open than fit.
 4. **Buildings:** one tab per category, in the order of §5 (Civil, Industrial, Agriculture, Military), each
    showing only its own buildings, with no heading rows. A tab is a button in a `tablist` (`role="tab"`,
    `aria-selected`, a `tabpanel` per tab) and its label is the category and how many of its buildings stand
@@ -870,14 +865,14 @@ Buildings); **the village** (Rivals, People, Goals, the Army and the build queue
    training list with a Cancel per recruit, and the line "12 soldiers · 12 armed · 5 armoured". Under that, the
    **Wall line** ("Wall level 2 (+40% defence)", §22) and the **warning line**, an alert: while an invasion is
    announced, the word **Invasion** (never colour alone) and a border round "Bandits arrive in 24 s: about 10, mostly spearmen, some archers." (§22),
-   so the player can train the counter; the countdown is on the line and in the collapsed heading, and it is not a live region (the Chronicle's scout report, §13, is what a screen reader hears, once).
+   so the player can train the counter; the countdown is on the line and in the collapsed heading, and it is not a live region (the Log's scout report, §13, is what a screen reader hears, once).
    With no soldiers a line under it says what is needed: "No army: order a Barracks under Military" with an **Open Military** button that expands the Buildings tile
    if it is collapsed, picks its Military tab and, on a phone, shows the Build tab; once a Barracks stands it reads "No army: train soldiers below" with no button.
    Without an invasion the alert is not shown and takes no room (§14); while one is announced its size (three lines of warning, two of need and a button) is fixed
    (a longer warning is cut there, its full text a tooltip).
 9. **Build queue:** a slot per site (§6), each with its progress, who asked
    for it and Cancel.
-10. **Chronicle** pane (§13).
+10. **Log** tile (§13): the open event cards (§12) on top, at most 2, each an entry as in item 3 (title and years left, one icon button per option, click to expand), then the lines, newest first, with the folded toggles (Event cards, Petitions, Commands, Buildings, Events, Army, Away, Realm) behind the "Show" button.
 
 Every action works by keyboard, and nothing (urgency, mood, a greyed command)
 is shown by colour alone.
@@ -888,8 +883,8 @@ player's pointer or focus.
 
 - The stores bar keeps one height, and its boxes keep their size and the bar keeps its height; apart from a good taking its place in the order when it first shows (line 1, §14), boxes only move when the player moves them (the order is theirs, §14): every box is a fixed width with its lines padded to a set length,
   so a changing number never shifts a neighbour, and the realm cluster's mood line is a fixed two lines, shown in full (and read in full by screen readers).
-- Petition and event entries sit in a fixed-height area and scroll inside it. A collapsed entry is one line high whatever the petition or event. An entry keeps its petition until it closes, and a new
-  petition takes the first free entry, so an event's option buttons never swap
+- Petition entries sit in a fixed-height area and scroll inside it. A collapsed entry is one line high whatever the petition. An entry keeps its petition until it closes, and a new
+  petition takes the first free entry, so no entry swaps
   petitions under the pointer. Expanding an entry grows only that entry downward: the entries above it and its own line stay where they are, and seating (below) is unchanged by expanding. While the pointer or focus is in the list, a
   closed entry in front of an open one keeps its place, empty, and no entry
   leaves the screen; a petition that would show a new entry in front of an entry
@@ -897,14 +892,12 @@ player's pointer or focus.
   Civil entry) waits and is seated once they leave, or after 2 s at most (the
   wait is capped so a touch screen, which keeps hover after a tap, never hides a
   petition: there only focus in the list counts, not hover). Once they leave, the gaps
-  close up. The event cards are one more group in that list, after the petitions, and follow the same rule: a new
-  card takes the first free entry of its group at once, and a new petition never seats in front of an entry on show while
-  the pointer is in the list. The seating rule is `slotPetitions()` in `src/core/petitionSlots.ts`.
+  close up. The event cards in the Log are seated by the same rule as a group of their own (at most 2 places): a card keeps its place until it answers, a new card takes the first free place, and while the pointer or focus is in the cards the gaps stay open until it leaves, so an option button never swaps cards under the pointer. The seating rule is `slotPetitions()` in `src/core/petitionSlots.ts`.
 - Lines cut short on screen keep their full text as a tooltip.
 - The build queue keeps a slot for each of its 5 sites while any site is queued; a free slot says so. With the queue empty it is one line instead (§14).
-- The Petitions and events tile keeps a fixed-height tile whether or not any are open, so
-  Buildings never moves when one opens.
-  On the dashboard the tile keeps its height and expanded entries scroll inside it. Collapsed entries are compact (a line and 2 px of gap), so a tile shows five of them at once at every width. Measured in the page at 1440×900, 1000×700, 390×844 and 320×568 with a realm that had 4 petitions and 2 event cards open: a collapsed entry is 32 px high with a mouse and 46 px on a touch screen (the line itself 30 and 44 px); five entries fit whole in the tile (199 px on the dashboard, 257 px on a phone), where the old cards showed one row of cards or one card; the Petitions, Buildings, Army and Chronicle tiles are exactly the same height as on the build before one-line entries, the page never scrolls on the dashboard, and nothing runs sideways.
+- The Petitions tile keeps a fixed-height tile whether or not any are open, so
+  Buildings never moves when one opens. RF-464 moved the event cards out of it, so it is shorter: 10.4em on the dashboard (from 12.6em) and 15.5em on the medium and phone layouts (from 19em); the freed height goes to Buildings, which is not re-measured in a browser here. The Log tile has a fixed size too: its cards and lines scroll inside it, so a card opening or closing moves nothing outside it.
+  On the dashboard the tile keeps its height and expanded entries scroll inside it. Collapsed entries are compact (a line and 2 px of gap). The numbers that follow were measured before RF-464, when the tile was taller and also held the event cards: a tile showed five entries at once at every width. Measured in the page at 1440×900, 1000×700, 390×844 and 320×568 with a realm that had 4 petitions and 2 event cards open: a collapsed entry is 32 px high with a mouse and 46 px on a touch screen (the line itself 30 and 44 px); five entries fit whole in the tile (199 px on the dashboard, 257 px on a phone), where the old cards showed one row of cards or one card; the Petitions (then 12.6em), Buildings, Army and Log tiles were exactly the same height as on the build before one-line entries, the page never scrolls on the dashboard, and nothing runs sideways.
 - A building's button is short ("Build", "Build 3", "Upgrade") and keeps its size and place; the cost is a line
   of its own that wraps in the row's text, never cut (§14), so a row's height follows its cost line. A locked row
   or one at its max has no cost line (the button says what it needs, or that it is built), so such a row grows by that line
@@ -918,7 +911,7 @@ player's pointer or focus.
 - The Rivals tile keeps its three cards, each with the same lines and buttons whatever is known: an unknown fact says "?", a button that can't be pressed keeps its place and says why, and a conquered rival's card is taken by its replacement at once. On the narrowest dashboard (1000 to 1139 px) the column is about 190 px wide, so the four buttons take a row each, one line high, and a card is taller there (about 330 px against 287 px); each size is steady at its width. It sits at the top of the scrolling column, so it never changes the size of another tile.
 - The Army tile keeps a row for every unit type, a Wall line and the alert line (not shown when no invasion is announced; §14 item 8), and its training list a fixed height of its own that scrolls inside (the list is hidden while nobody is training).
   Its count line wraps in a narrow column and always keeps two lines, so it never changes height. On a short window the tile scrolls
-  inside itself and the Chronicle keeps room for its filters and a few lines (11em).
+  inside itself and the Log keeps room for its filters and a few lines (11em).
 
 ## 15. Art
 
@@ -1092,7 +1085,7 @@ The world is a graph of named places joined by roads, not a tile grid. It's
 drawn as a simple node map: settlements are squares, resource sites are
 circles, ownership is shown by colour, and unexplored places are marked "?".
 Clicking a place shows its details and actions. Everything that happens on the
-map is also written to the Chronicle.
+map is also written to the Log.
 
 #### Places
 
@@ -1223,7 +1216,7 @@ is rolled, and how far out rivals start to hold it.
 | Mythic | gold `#9a5b06` / `#f0b44c` | Golden age | 2,500–4,000 | 600 | 3% | 6 |
 
 A trait's name is shown in its tier colour wherever it appears (trait panel,
-trader, offers, Chronicle), always with the tier name next to it: colour alone
+trader, offers, Log), always with the tier name next to it: colour alone
 isn't enough for colour-blind players. Every colour meets 4.5:1 contrast on its
 theme's background.
 
@@ -1297,7 +1290,7 @@ Slots and the level cap bound the total: at most three traits, each at most
 - **Trader:** opens with fresh stock as soon as the first Market stands, then
   restocks 10 years after each restock. A restock replaces unsold stock.
 - Every gain, offer, pick, purchase, challenge result, slot, swap, upgrade and
-  sale is written to the Chronicle.
+  sale is written to the Log.
 
 #### Goals panel
 
@@ -1362,7 +1355,7 @@ From *Time* and *Away time*:
   as usual, and stop at their level's ceiling (#78).
 - What waited picks up once you're back: a challenge that is due is offered,
   a met one pays out, and the trader restocks if it is due.
-- The "Away" Chronicle line sums up the absence: time away, the change in
+- The "Away" Log line sums up the absence: time away, the change in
   each store, people and soldiers, the good events and trader restocks, and
   that the realm was at peace.
 - **Waits for the player** (skipped, not saved up):
@@ -1381,7 +1374,7 @@ From *Events*:
 | Envoy's gifts | +40 gold |
 | Change of heart | A random rival flips between hostile and at peace |
 
-From *Chronicle*:
+From *Log*:
 
 | Kind      | Lines                                                         |
 | --------- | ------------------------------------------------------------- |
@@ -1562,7 +1555,7 @@ that invasion battles (§22) use.
 - **Recruits** are people: they eat, need housing and count in the population,
   but draw no upkeep and don't fight yet. They are not in any job. A recruit
   who leaves (§4) takes no weapon with him: the weapons go back to the store.
-- Training is not written to the Chronicle (§13); no one counts them in batches.
+- Training is not written to the Log (§13); no one counts them in batches.
 - **Cavalry needs a Stable** (§5) as well as a Barracks, a sword and a horse. The Stable gates the order and
   trains no one itself: a cavalry recruit waits in the shared queue and trains in a Barracks slot like any
   other, and a Barracks that burned stops it (the Train button says "Needs a Barracks"). With neither standing the button names both ("Needs a Barracks, a Stable"), and says "Needs a Stable" until one
@@ -1584,14 +1577,14 @@ that invasion battles (§22) use.
 - **Upkeep:** each soldier draws gold every second (table above); recruits draw none.
 - **Desertion:** with the gold store at 0 and upkeep owed, one soldier deserts every 2 s
   (the unit with the highest upkeep first, then the most numerous, then the first
-  in the table). He becomes idle, and the Chronicle writes it (Army, §13):
+  in the table). He becomes idle, and the Log writes it (Army, §13):
   "A Spearman deserted: no gold for upkeep." As soon as the upkeep is paid again
   the 2 s count starts over.
 - **Away:** no soldier deserts while away (§11); the count waits for the player.
 - **Charged once a Market stands:** the whole upkeep step sits behind one check,
   `upkeepCharged(realm)`, which is true while at least one Market (§5) stands: from then on
   soldiers draw gold and desert without it. With no Market standing (before the first, or after
-  the last is burned or lost) they draw no gold and none desert. The first Market's Chronicle line
+  the last is burned or lost) they draw no gold and none desert. The first Market's Log line
   says so ("The first Market opens: traders pay a tax in gold, and the soldiers must now be paid.", §13).
 - **What a Market pays for:** each Market brings in 1 gold/s (§3), enough for 10 foot soldiers
   (0.1 gold/s each) or 5 cavalry. The income comes before the upkeep within a step, so a realm whose
@@ -1621,7 +1614,7 @@ there is one, by the same rules. Soldiers fight by the counter table and power o
 An invasion arrives every **60 s** of game time: invasion n at n × 60 s. It is announced
 **30 s** before it arrives, by a **scout report**:
 
-- The Chronicle writes it (Army, §13): "Scouts report bandits on the road: about 10, mostly
+- The Log writes it (Army, §13): "Scouts report bandits on the road: about 10, mostly
   spearmen, some archers and swordsmen. They arrive in 30 s."
 - The Army tile shows the **warning line** (§14) with the countdown: "Bandits arrive in 24 s:
   about 10, mostly spearmen, some archers and swordsmen."
@@ -1646,7 +1639,7 @@ announced and fought as usual, not skipped.
 - From **year 30** they come with or without a Barracks, so skipping it doesn't buy peace.
 
 The year is the one at the scout report. An invasion due in the grace period is skipped, not
-saved up: no scout report, no Chronicle line.
+saved up: no scout report, no Log line.
 
 ### Invaders
 
@@ -1718,7 +1711,7 @@ While away, a **lost** defence costs stores only: the loot is taken, but no sold
 no building burns. A **repelled** one costs nothing. So being away never shrinks the population and
 the realm can't fall that way.
 
-### Chronicle
+### Log
 
 Every invasion that is fought, and its result, is written (Army, §13), with the real count and
 mix:
@@ -1814,7 +1807,7 @@ are rolled as above. The supply is endless.
 
 ### Actions
 
-Each is a button on the Rivals tile (§14), a pure function in core and one Chronicle line (below).
+Each is a button on the Rivals tile (§14), a pure function in core and one Log line (below).
 Plunder and Conquer need at least 1 soldier (not recruits). Attacking a rival at peace turns it
 hostile, win or lose.
 
@@ -1872,7 +1865,7 @@ invasion it has announced.
 Rivals grow while away, a year at a time, and never past their ceilings; no player action happens;
 invasions follow §22 *Away*. So being away never makes a rival unbeatable (§11).
 
-### Chronicle
+### Log
 
 Every scout, tribute, plunder, conquest and battle is written (Army, §13), with its result:
 

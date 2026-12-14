@@ -226,13 +226,13 @@ export function everySecond(realm: Realm, away = false): Realm {
  * eventRng(seed, n), before that second's re-sort.
  *
  * Mood (§7): moves toward its target, read at the start of each step; a
- * change of band is written to the Chronicle, and while Angry one person
+ * change of band is written to the Log, and while Angry one person
  * leaves every 8 s. Its band scales growth and every job's work.
  *
  * Construction (§5): the queue gets buildRate() × dt of work, with the builders
  * and shortfall at the start of the step.
  *
- * Fallen (§4): once no one is left, the step ends there, the Chronicle gets
+ * Fallen (§4): once no one is left, the step ends there, the Log gets
  * one "has fallen" line, and every later tick returns the realm unchanged.
  *
  * Invasions (§22): the scout report lands 30 s before each invasion and the invasion itself at n × 60 s, on

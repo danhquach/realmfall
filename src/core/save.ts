@@ -59,7 +59,7 @@ export const SAVE_VERSION = 33;
  * loops over years, levels and people, so none of them may be absurd.
  */
 export const SAVE_LIMITS = {
-  /** Longest save string read, in characters; a full Chronicle is ~25 KB. */
+  /** Longest save string read, in characters; a full Log is ~25 KB. */
   chars: 256 * 1024,
   /** Game seconds, ~31,000 years of play. */
   time: 1e12,
@@ -88,7 +88,7 @@ const RIVAL_LIMITS = {
 
 /** Realm names: "Fenmere", or a numbered one "Fenmere 2". */
 const NAME = /^[A-Z][a-z]+(?: [1-9][0-9]{0,8})?$/;
-/** Chronicle text: printable ASCII only, so no control, bidi, zero-width or look-alike characters. */
+/** Log text: printable ASCII only, so no control, bidi, zero-width or look-alike characters. */
 const TEXT = /^[\x20-\x7e]+$/;
 
 /** Latest time a Date can hold, in ms since the epoch. */

@@ -1,6 +1,6 @@
 import type { MoodBand } from './mood.ts';
 
-/** The realm's shape: its stores, jobs, buildings and Chronicle, as plain data (docs/design.md). */
+/** The realm's shape: its stores, jobs, buildings and Log, as plain data (docs/design.md). */
 /** The goods (docs/design.md §3). */
 export const CORE_GOODS = ['grain', 'flour', 'bread', 'wood', 'ore', 'stone', 'tools'] as const;
 
@@ -154,7 +154,7 @@ export interface Order {
   cost: Cost;
   /** True once work has started and the cost is taken (§6). */
   started: boolean;
-  /** True once the Chronicle has said it waits for its cost, so it says so once (§6). */
+  /** True once the Log has said it waits for its cost, so it says so once (§6). */
   waiting: boolean;
   /** Seconds the petition this order fulfilled had waited toward a strike (§8), given back if the order is cancelled. */
   waited?: number;
@@ -205,7 +205,7 @@ export const GOALS = [
 
 export type Goal = (typeof GOALS)[number];
 
-/** What a Chronicle line is about; the panel filters by it (docs/design.md §13). */
+/** What a Log line is about; the panel filters by it (docs/design.md §13). */
 export const CHRONICLE_KINDS = [
   'petitions',
   'commands',
@@ -218,7 +218,7 @@ export const CHRONICLE_KINDS = [
 
 export type ChronicleKind = (typeof CHRONICLE_KINDS)[number];
 
-/** One Chronicle line, tagged with the year it happened and its kind (docs/design.md §12). */
+/** One Log line, tagged with the year it happened and its kind (docs/design.md §12). */
 export interface ChronicleEntry {
   year: number;
   kind: ChronicleKind;

@@ -130,7 +130,7 @@ describe('the Hop farm (§5)', () => {
     expect(order(r, 'hopFarm').queue[0]).toMatchObject({ building: 'hopFarm', by: 'command' });
   });
 
-  it('is built like any building, and the Chronicle marks the first one', () => {
+  it('is built like any building, and the Log marks the first one', () => {
     let r = village(10, {}, { wood: 200 });
     r = order(r, 'hopFarm', 1);
     for (let i = 0; i < 200 && r.buildings.hopFarm === 0; i++) r = tick(r, 1);

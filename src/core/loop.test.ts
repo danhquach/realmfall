@@ -236,7 +236,7 @@ describe('catchUp', () => {
     expect(away.chronicle.at(-1)!.text).toMatch(/^Away 8h 0m: /);
   });
 
-  it('replays a short absence without a Chronicle line', () => {
+  it('replays a short absence without a Log line', () => {
     const start = createRealm(3);
     const away = catchUp(start, AWAY_SUMMARY_MIN - 1);
     expect(away.time).toBe(AWAY_SUMMARY_MIN - 1);
@@ -279,7 +279,7 @@ describe('catchUp', () => {
     expect(partway.queue[1]).toEqual(start.queue[1]);
   });
 
-  it('keeps the Chronicle at its cap', () => {
+  it('keeps the Log at its cap', () => {
     const full = Array.from({ length: CHRONICLE_MAX }, (_, i) => line(i));
     // An hour and a bit adds an event and the "Away" line, past the cap (the full cap is slow on CI, #199).
     const away = catchUp({ ...busy(9), chronicle: full }, 3600 + 100);
@@ -290,12 +290,12 @@ describe('catchUp', () => {
   });
 });
 
-/** An old Chronicle line. */
+/** An old Log line. */
 function line(i: number): ChronicleEntry {
   return { year: 1, kind: 'events', text: `Old line ${i}.` };
 }
 
-/** The Chronicle lines `after` added to `before`. */
+/** The Log lines `after` added to `before`. */
 function added(before: Realm, after: Realm): ChronicleEntry[] {
   const old = new Set(before.chronicle);
   return after.chronicle.filter((c) => !old.has(c));
@@ -510,7 +510,7 @@ describe('awaySummary', () => {
     const one = awaySummary({ ...before, army: { ...before.army, archer: 1 } }, before, 3600);
     expect(one.chronicle.at(-1)!.text).toContain('(+1 soldier)');
     expect(awaySummary(before, before, 3600).chronicle.at(-1)!.text).not.toContain('soldier');
-    // Everything at its largest: huge stores lost, a huge army gained, a full Chronicle of events.
+    // Everything at its largest: huge stores lost, a huge army gained, a full Log of events.
     const huge = SAVE_LIMITS.amount;
     const lost = {
       ...before,
@@ -537,7 +537,7 @@ describe('awaySummary', () => {
     expect(parse(serialize(realm))).toEqual(realm);
   });
 
-  it('stays short with every store lost and a full Chronicle of events', () => {
+  it('stays short with every store lost and a full Log of events', () => {
     const huge = SAVE_LIMITS.amount;
     const before = {
       ...createRealm(1),

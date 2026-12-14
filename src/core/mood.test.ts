@@ -263,7 +263,7 @@ describe('mood over time (design §7)', () => {
     expect(untimed(village(10, 3, 20), 10).mood).toBeCloseTo(25);
   });
 
-  it('writes a change of band to the Chronicle once', () => {
+  it('writes a change of band to the Log once', () => {
     const falling = untimed(village(15, 3, 51), 10);
     expect(lines(falling).filter((l) => l.startsWith('Mood'))).toEqual(['Mood falls to Unhappy.']);
     expect(falling.chronicle.at(-1)!.kind).toBe('realm');
@@ -363,7 +363,7 @@ describe('mood over time (design §7)', () => {
     expect(untimed(angry, 24)).toMatchObject({ idle: 0, jobs: { farmer: 2 } });
   });
 
-  it('notes in the Chronicle, once per spell of Angry, that people are leaving (§7)', () => {
+  it('notes in the Log, once per spell of Angry, that people are leaving (§7)', () => {
     const angry = village(6, 20, 7);
     const noted = (r: Realm) => r.chronicle.filter((c) => c.text === LEAVING_LINE).length;
     expect(noted(untimed(angry, 7.75))).toBe(0);

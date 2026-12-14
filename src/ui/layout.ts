@@ -9,7 +9,7 @@ export interface Layout {
   speed: HTMLElement;
   /** Notices under the stores bar; empty most of the time. */
   notices: HTMLElement;
-  /** Your decisions, first: the Petitions tile, which also holds the event cards (§12). */
+  /** Your decisions, first: the Petitions tile. */
   petitions: HTMLElement;
   /** Your decisions, then: the Buildings tile, each building with its command. */
   buildings: HTMLElement;
@@ -23,10 +23,12 @@ export interface Layout {
   army: HTMLElement;
   /** The build queue tile. */
   queue: HTMLElement;
-  /** The Chronicle. */
-  chronicle: HTMLElement;
-  /** Shows on the phone tab bar how many petitions and event cards wait, from any tab (§14). */
-  setWaiting(decisions: number): void;
+  /** The Log: event cards and lines (§13). */
+  log: HTMLElement;
+  /** Shows on the phone's Build tab how many petitions wait, from any tab (§14). */
+  setWaiting(petitions: number): void;
+  /** Shows on the phone's Log tab how many event cards wait, from any tab (§14). */
+  setCardsWaiting(cards: number): void;
   /** Shows the phone's Build tab (the Buildings tile); no change to the other layouts. */
   showBuild(): void;
 }
@@ -35,7 +37,7 @@ export interface Layout {
 const TABS = [
   { id: 'build', name: 'Build' },
   { id: 'realm', name: 'Realm' },
-  { id: 'chronicle', name: 'Chronicle' },
+  { id: 'log', name: 'Log' },
 ] as const;
 
 type Tab = (typeof TABS)[number]['id'];
@@ -43,7 +45,7 @@ type Tab = (typeof TABS)[number]['id'];
 /**
  * Builds the screen (docs/design.md §14) inside `root`: the stores bar,
  * notices, the lord's decisions (Petitions, Buildings), the village (Rivals,
- * People, Goals, the Army, the build queue) and the Chronicle. CSS lays them out to fit the
+ * People, Goals, the Army, the build queue) and the Log. CSS lays them out to fit the
  * window: a dashboard of tiles on wide screens, columns on medium ones, and on
  * a phone a tab bar under the stores bar picks the part shown, each with the
  * full height. The page itself doesn't scroll; long lists scroll inside their
@@ -69,14 +71,10 @@ export function mountLayout(root: HTMLElement): Layout {
     tabBar.append(b);
     return b;
   });
-  const badge = el('span', 'badge');
-  badge.hidden = true;
-  const buildTab = tabButtons[0]!;
-  buildTab.append(badge);
 
   // Three areas: the lord's decisions (Petitions, Buildings); the village (Rivals, People, Goals, the Army
-  // and the build queue); and the Chronicle. On a wide screen Rivals, People and Goals scroll as one
-  // column, the Army sits over the Chronicle and the queue under the decisions and the village (§14).
+  // and the build queue); and the Log. On a wide screen Rivals, People and Goals scroll as one
+  // column, the Army sits over the Log and the queue under the decisions and the village (§14).
   const actions = el('div', 'actions');
   const petitions = el('div', 'petitions-area');
   const buildings = el('div', 'buildings-area');
@@ -90,8 +88,8 @@ export function mountLayout(root: HTMLElement): Layout {
   const tiles = el('div', 'village-tiles');
   tiles.append(rivals, people, goals);
   village.append(tiles, army, queue);
-  const chronicle = el('div', 'chronicle-area');
-  root.append(header, notices, tabBar, actions, village, chronicle);
+  const log = el('div', 'log-area');
+  root.append(header, notices, tabBar, actions, village, log);
 
   // The speed control is the stores bar's last row, except on a phone (§14), where the bar is a fixed
   // grid with no room for it: there it sits under the tab bar, in a grid row of its own.
@@ -118,7 +116,7 @@ export function mountLayout(root: HTMLElement): Layout {
     if (!e.matches) return;
     const focused = document.activeElement;
     if (village.contains(focused)) show('realm');
-    else if (chronicle.contains(focused)) show('chronicle');
+    else if (log.contains(focused)) show('log');
     else if (actions.contains(focused)) show('build');
   });
 
@@ -127,20 +125,27 @@ export function mountLayout(root: HTMLElement): Layout {
     root.style.setProperty('--bar-height', `${header.offsetHeight}px`),
   ).observe(header);
 
-  let waiting = -1;
-  function setWaiting(decisions: number): void {
-    if (decisions === waiting) return;
-    waiting = decisions;
-    badge.hidden = decisions === 0;
-    badge.textContent = ` ${decisions}`;
-    buildTab.setAttribute(
-      'aria-label',
-      decisions === 0
-        ? 'Build'
-        : `Build: ${decisions} ${decisions === 1 ? 'decision waits' : 'decisions wait'}`,
-    );
+  // A count on a tab, set from any tab: hidden at 0, and its label says what waits.
+  function waitingBadge(tab: HTMLElement, name: string, one: string, many: string) {
+    const badge = el('span', 'badge');
+    badge.hidden = true;
+    tab.append(badge);
+    let waiting = -1;
+    const set = (count: number): void => {
+      if (count === waiting) return;
+      waiting = count;
+      badge.hidden = count === 0;
+      badge.textContent = ` ${count}`;
+      tab.setAttribute(
+        'aria-label',
+        count === 0 ? name : `${name}: ${count} ${count === 1 ? one : many}`,
+      );
+    };
+    set(0);
+    return set;
   }
-  setWaiting(0);
+  const setWaiting = waitingBadge(tabButtons[0]!, 'Build', 'decision waits', 'decisions wait');
+  const setCardsWaiting = waitingBadge(tabButtons[2]!, 'Log', 'card waits', 'cards wait');
 
   return {
     status,
@@ -154,8 +159,9 @@ export function mountLayout(root: HTMLElement): Layout {
     rivals,
     army,
     queue,
-    chronicle,
+    log,
     setWaiting,
+    setCardsWaiting,
     showBuild: () => show('build'),
   };
 }

@@ -45,7 +45,7 @@ export function advance(
 
 /**
  * Shorter absences (a reload) are replayed exactly as live play and not
- * written to the Chronicle; longer ones are time away (§11).
+ * written to the Log; longer ones are time away (§11).
  */
 export const AWAY_SUMMARY_MIN = 60;
 
@@ -54,7 +54,7 @@ export const AWAY_SUMMARY_MIN = 60;
  * replayed in the same fixed steps as live play, so the economy, caps, growth,
  * hunger and construction behave as they would have online, capped at
  * MAX_CATCHUP. From a minute up it is time away: what needs a decision waits
- * for the player (see tick()), and one Chronicle line sums it up. A negative
+ * for the player (see tick()), and one Log line sums it up. A negative
  * or non-finite `away` (a clock set back, a bad timestamp) replays nothing.
  * No one leaves from hunger or mood while away, so a realm can't fall then (§4).
  */

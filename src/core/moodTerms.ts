@@ -129,12 +129,12 @@ export function moodReasons(realm: Realm): string[] {
     .map((t) => t.reason);
 }
 
-/** The Chronicle line for the first person to leave in anger (§7). */
+/** The Log line for the first person to leave in anger (§7). */
 export const LEAVING_LINE = `People are leaving: the realm is Angry, 1 every ${MOOD.angryLeaveEvery} s.`;
 
 /**
- * Says once per spell of Angry that people are leaving (§7): one line per departure would drown the Chronicle,
- * so the line is written only if none follows the latest "Mood falls to Angry." (read from the Chronicle itself,
+ * Says once per spell of Angry that people are leaving (§7): one line per departure would drown the Log,
+ * so the line is written only if none follows the latest "Mood falls to Angry." (read from the Log itself,
  * so nothing more is saved).
  */
 function noteLeaving(realm: Realm): Realm {
@@ -157,7 +157,7 @@ export function moodLine(realm: Realm): string {
 /**
  * Moves `next`'s mood toward the target read from `before` (the start of a
  * `dt` step) by 0.5 points per second (§7), writes a change of band to the
- * Chronicle ("Mood falls to Unhappy."), and while `before` is Angry sends one
+ * Log ("Mood falls to Unhappy."), and while `before` is Angry sends one
  * person away every 8 s, idle first, then as in starvation (§4).
  *
  * While `away`, mood is held: no change, no band change and no one leaves

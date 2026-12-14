@@ -1,5 +1,5 @@
 import { type Realm } from './core/realm.ts';
-import { mountChronicle } from './ui/chronicle.ts';
+import { mountLog } from './ui/log.ts';
 import { mountLayout } from './ui/layout.ts';
 import { mountNewGame } from './ui/newGame.ts';
 import { mountRealmPanels } from './ui/realmPanels.ts';
@@ -28,16 +28,17 @@ mountSpeedControl(layout, speed, (next) => {
   saveSpeed(next);
 });
 
+// Every change the player makes to the realm, shown at once.
+const act = (change: (realm: Realm) => Realm): void => {
+  game.act(change);
+  render(game.realm);
+};
 // The stores bar's box order is a setting of its own: a new game leaves it alone (§14).
-const renderPanels = mountRealmPanels(
-  layout,
-  (change) => {
-    game.act(change);
-    render(game.realm);
-  },
-  { initial: loadBoxOrder(), save: (order) => saveBoxOrder(order) },
-);
-const renderChronicle = mountChronicle(layout.chronicle);
+const renderPanels = mountRealmPanels(layout, act, {
+  initial: loadBoxOrder(),
+  save: (order) => saveBoxOrder(order),
+});
+const renderLog = mountLog(layout, act);
 const renderNewGame = mountNewGame(layout, () => {
   game.newGame();
   render(game.realm);
@@ -45,7 +46,7 @@ const renderNewGame = mountNewGame(layout, () => {
 
 function render(next: Realm): void {
   renderPanels(next);
-  renderChronicle(next);
+  renderLog(next);
   renderNewGame(next);
 }
 

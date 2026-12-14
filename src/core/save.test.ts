@@ -26,7 +26,7 @@ import { CARD, STRIKE, PETITION, YEAR_SECONDS, openCard } from './realm.ts';
 import { SAVE_LIMITS, SAVE_VERSION, parse, parseSave, serialize } from './save.ts';
 
 /**
- * A realm some way into a run: jobs, buildings, a Chronicle with a goal
+ * A realm some way into a run: jobs, buildings, a Log with a goal
  * line, and a construction queue part-way through its first order.
  */
 function played(): Realm {
@@ -280,7 +280,7 @@ describe('save round trip', () => {
     expect(advance(loaded, 3600).realm).toEqual(advance(realm, 3600).realm);
   });
 
-  it('restores a realm with a full Chronicle', () => {
+  it('restores a realm with a full Log', () => {
     const realm = advance(played(), 8 * 60 * 60).realm;
     expect(realm.chronicle).toHaveLength(CHRONICLE_MAX);
     expect(parse(serialize(realm))).toEqual(realm);
@@ -1313,7 +1313,7 @@ describe('parse against prototype pollution', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('does not copy __proto__ keys from Chronicle entries', () => {
+  it('does not copy __proto__ keys from Log entries', () => {
     const save = saved();
     const realm = save.realm as Record<string, unknown>;
     const chronicle = JSON.stringify(realm.chronicle).replace(
@@ -2436,7 +2436,7 @@ describe('the Bakery and bread in a save (design §3, §5, §8)', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('writes the first-Bakery Chronicle line as plain text that loads back', () => {
+  it('writes the first-Bakery Log line as plain text that loads back', () => {
     const r = played();
     const line = 'The first Bakery opens: bakers turn flour into bread, the best food.';
     const next: Realm = {
@@ -2526,7 +2526,7 @@ describe('the Chapel and the faithful in a save (design §5, §8)', () => {
     expect(JSON.stringify(loaded.factions).length).toBeLessThan(300);
   });
 
-  it('writes the first-Chapel Chronicle line and the faction lines as plain text that loads back', () => {
+  it('writes the first-Chapel Log line and the faction lines as plain text that loads back', () => {
     const r = played();
     const lines = [
       'The first Chapel opens: the people gather there, and the realm is the happier for it.',
@@ -2615,7 +2615,7 @@ describe('the Market in a save (design §3, §5)', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('writes the first-Market Chronicle line as plain text that loads back', () => {
+  it('writes the first-Market Log line as plain text that loads back', () => {
     const r = played();
     const text =
       'The first Market opens: traders pay a tax in gold, and the soldiers must now be paid.';
@@ -2715,7 +2715,7 @@ describe('event cards in a save (§12)', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('rejects a card answer in the Chronicle that hides text with bidi or zero-width characters', () => {
+  it('rejects a card answer in the Log that hides text with bidi or zero-width characters', () => {
     // Right-to-left override, zero-width space, left-to-right isolate and the byte order mark.
     for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
       const realm = carded();
@@ -2944,7 +2944,7 @@ describe('the Quarry and stone in a save (design §3, §5)', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('writes the first-Quarry Chronicle line as plain text that loads back', () => {
+  it('writes the first-Quarry Log line as plain text that loads back', () => {
     const r = played();
     const text = 'The first Quarry opens: quarrymen dig stone, and the Wall is built of it.';
     const next: Realm = {
@@ -2954,7 +2954,7 @@ describe('the Quarry and stone in a save (design §3, §5)', () => {
     expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
   });
 
-  it('rejects a Chronicle line that hides text with bidi or zero-width characters', () => {
+  it('rejects a Log line that hides text with bidi or zero-width characters', () => {
     for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
       const r = played();
       const text = 'The first Quarry opens: quarrymen dig stone' + String.fromCodePoint(code) + '.';
@@ -3089,7 +3089,7 @@ describe('the Hop farm and hops in a save (design §3, §5)', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('writes the first-Hop-farm Chronicle line as plain text that loads back', () => {
+  it('writes the first-Hop-farm Log line as plain text that loads back', () => {
     const r = played();
     const text = 'The first Hop farm opens: hoppers grow hops, which the Brewery brews into ale.';
     const next: Realm = {
@@ -3099,7 +3099,7 @@ describe('the Hop farm and hops in a save (design §3, §5)', () => {
     expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
   });
 
-  it('rejects a Chronicle line that hides text with bidi or zero-width characters', () => {
+  it('rejects a Log line that hides text with bidi or zero-width characters', () => {
     for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
       const r = played();
       const text = 'The first Hop farm opens: hoppers grow hops' + String.fromCodePoint(code) + '.';
@@ -3234,7 +3234,7 @@ describe('the Horse pasture and horses in a save (design §3, §5)', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('writes the first-Horse-pasture Chronicle line as plain text that loads back', () => {
+  it('writes the first-Horse-pasture Log line as plain text that loads back', () => {
     const r = played();
     const text = 'The first Horse pasture opens: herders raise horses, which the cavalry ride.';
     const next: Realm = {
@@ -3244,7 +3244,7 @@ describe('the Horse pasture and horses in a save (design §3, §5)', () => {
     expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
   });
 
-  it('rejects a Chronicle line that hides text with bidi or zero-width characters', () => {
+  it('rejects a Log line that hides text with bidi or zero-width characters', () => {
     for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
       const r = played();
       const text =
@@ -3328,7 +3328,7 @@ describe('the Stable in a save (design §5, §21)', () => {
     }
   });
 
-  it('writes the first-Stable Chronicle line as plain text that loads back', () => {
+  it('writes the first-Stable Log line as plain text that loads back', () => {
     const r = played();
     const text =
       'The first Stable opens: the Barracks can now train cavalry from a horse and a sword.';
@@ -3339,7 +3339,7 @@ describe('the Stable in a save (design §5, §21)', () => {
     expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
   });
 
-  it('rejects a Chronicle line that hides text with bidi or zero-width characters', () => {
+  it('rejects a Log line that hides text with bidi or zero-width characters', () => {
     for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
       const r = played();
       const text = 'The first Stable opens' + String.fromCodePoint(code) + '.';
@@ -3468,7 +3468,7 @@ describe('the Brewery and ale in a save (design §3, §5, §7)', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('writes the first-Brewery Chronicle line as plain text that loads back', () => {
+  it('writes the first-Brewery Log line as plain text that loads back', () => {
     const r = played();
     const text = 'The first Brewery opens: brewers turn hops into ale, and the Taverns serve it.';
     const next: Realm = {
@@ -3478,7 +3478,7 @@ describe('the Brewery and ale in a save (design §3, §5, §7)', () => {
     expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
   });
 
-  it('rejects a Chronicle line that hides text with bidi or zero-width characters', () => {
+  it('rejects a Log line that hides text with bidi or zero-width characters', () => {
     for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
       const r = played();
       const text =
@@ -3623,7 +3623,7 @@ describe('the Apple orchard and apples in a save (design §3, §5)', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('writes the first-orchard Chronicle line as plain text that loads back', () => {
+  it('writes the first-orchard Log line as plain text that loads back', () => {
     const r = played();
     const text =
       'The first Apple orchard opens: orchardists pick apples, a second food, and a varied table lifts the mood.';
@@ -3634,7 +3634,7 @@ describe('the Apple orchard and apples in a save (design §3, §5)', () => {
     expect(parse(serialize(next))?.chronicle.at(-1)?.text).toBe(text);
   });
 
-  it('rejects a Chronicle line that hides text with bidi or zero-width characters', () => {
+  it('rejects a Log line that hides text with bidi or zero-width characters', () => {
     for (const code of [0x202e, 0x200b, 0x2066, 0xfeff]) {
       const r = played();
       const text =

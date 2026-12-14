@@ -36,14 +36,14 @@ export function moodBand(mood: number): MoodBand {
   return MOOD_BANDS.find((b) => mood >= BAND_INFO[b].from) ?? 'angry';
 }
 
-/** The Chronicle line for mood moving from band `was` to band `now` (§7): "Mood falls to Unhappy." */
+/** The Log line for mood moving from band `was` to band `now` (§7): "Mood falls to Unhappy." */
 export function bandLine(was: MoodBand, now: MoodBand): string {
   const verb = MOOD_BANDS.indexOf(now) > MOOD_BANDS.indexOf(was) ? 'falls' : 'rises';
   return `Mood ${verb} to ${BAND_INFO[now].name}.`;
 }
 
 /**
- * Moves mood by `delta` at once, kept within its range, and writes a change of band to the Chronicle as the
+ * Moves mood by `delta` at once, kept within its range, and writes a change of band to the Log as the
  * per-step drift does (§7). Returns the realm and the change actually made, which a clamp at 0 or 100 can make
  * smaller than `delta`.
  */

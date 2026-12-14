@@ -133,7 +133,7 @@ describe('the Horse pasture (§5)', () => {
     });
   });
 
-  it('is built like any building, and the Chronicle marks the first one', () => {
+  it('is built like any building, and the Log marks the first one', () => {
     let r = village(10, {}, { wood: 200 });
     r = order(r, 'horsePasture', 1);
     for (let i = 0; i < 200 && r.buildings.horsePasture === 0; i++) r = tick(r, 1);

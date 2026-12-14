@@ -56,7 +56,7 @@ export function strikeFactor(realm: Realm): number {
 
 /**
  * A strike in progress runs down one second (§8), in play and away alike (§11): being away never
- * keeps the realm slowed, and the Chronicle says when a faction goes back to work.
+ * keeps the realm slowed, and the Log says when a faction goes back to work.
  */
 export function strikesEverySecond(realm: Realm): Realm {
   let next = realm;
