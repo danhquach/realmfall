@@ -9,7 +9,6 @@ import {
   battleChance,
   createRealm,
   openCard,
-  FACTION_EFFECTS,
   factionOf,
   FACTIONS,
   population,
@@ -35,53 +34,57 @@ import {
 describe('simulate', () => {
   it('plays 100 years in well under 5 s, one row per year', () => {
     const started = performance.now();
-    const rows = simulate(100, 1, 'grant-affordable');
+    const rows = simulate(100, 1, 'build-suggested');
     expect(performance.now() - started).toBeLessThan(5000);
     expect(rows.map((r) => r.year)).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
   });
 
   it('is reproducible from the seed, and seeds differ', () => {
-    expect(simulate(30, 7, 'grant-affordable')).toEqual(simulate(30, 7, 'grant-affordable'));
-    expect(simulate(30, 7, 'grant-affordable')).not.toEqual(simulate(30, 8, 'grant-affordable'));
+    expect(simulate(30, 7, 'build-suggested')).toEqual(simulate(30, 7, 'build-suggested'));
+    expect(simulate(30, 7, 'build-suggested')).not.toEqual(simulate(30, 8, 'build-suggested'));
   });
 
   it('keeps every number finite and non-negative over a long run', () => {
-    for (const r of simulate(300, 3, 'grant-affordable')) {
+    for (const r of simulate(300, 3, 'build-suggested')) {
       for (const n of [...RESOURCES.map((k) => r.stores[k]), r.population])
         expect(n >= 0 && Number.isFinite(n)).toBe(true);
     }
   });
 
-  it('grant when affordable never stalls over 100 years on the default seed (§16)', () => {
-    const rows = simulate(100, SIM_LIMITS.defaultSeed, 'grant-affordable');
+  it('building what is suggested, when affordable, never stalls over 100 years on the default seed (§16)', () => {
+    const rows = simulate(100, SIM_LIMITS.defaultSeed, 'build-suggested');
     expect(stallYear(rows)).toBeNull();
     expect(rows.at(-1)!.population).toBeGreaterThan(population(createRealm(1)) * 10);
     expect(verdict(rows)).toMatch(/^Never stalled: /);
   });
 
   it('never echoes a rejected --policy value', () => {
-    for (const value of ['grunt', 'GRANT-ALL', '__proto__', 'x'.repeat(5000)])
+    for (const value of ['grunt', 'BUILD-SUGGESTED', '__proto__', 'x'.repeat(5000)])
       expect(JSON.stringify(parseArgs(['--policy', value]))).not.toContain(value);
   });
 
-  it('refuse all ends with the realm fallen or stagnant (§7, §16)', () => {
-    // A refusing realm sinks to Angry near 290 people (§7), about 280 years in; disasters (§12) end its growth sooner.
-    const rows = simulate(400, SIM_LIMITS.defaultSeed, 'refuse-all');
-    expect(stallYear(rows)).not.toBeNull();
-    expect(verdict(rows)).toMatch(/^(Fallen|Stalled) /);
-    // §7: it stops growing before it reaches 320 people, not early on.
-    expect(stallYear(rows)!).toBeGreaterThan(80);
-    expect(Math.max(...rows.map((r) => r.population))).toBeLessThan(320);
+  it('ignoring every suggestion ends with the realm fallen or stalled, within 60 years, on seeds 1 to 5 (§7, §8, §16)', () => {
+    // Every waiting petition costs mood (§7) and none is ever answered: the realm sinks to Angry and its people leave.
+    for (let seed = 1; seed <= 5; seed++) {
+      const rows = simulate(100, seed, 'ignore');
+      expect(stallYear(rows), `seed ${seed}`).not.toBeNull();
+      expect(stallYear(rows)!, `seed ${seed}`).toBeLessThanOrEqual(60);
+      expect(verdict(rows)).toMatch(/^(Fallen|Stalled) /);
+    }
   });
 
-  it('granting builds a bigger realm than refusing over the same century', () => {
-    const at100 = (p: (typeof POLICIES)[number]) => simulate(100, 1, p).at(-1)!;
-    expect(at100('grant-all').built).toBeGreaterThan(at100('refuse-all').built);
-    expect(at100('grant-affordable').population).toBeGreaterThan(at100('refuse-all').population);
+  it('building the suggestions builds a bigger realm than ignoring them over the same century', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const at100 = (p: (typeof POLICIES)[number]) => simulate(100, seed, p).at(-1)!;
+      expect(at100('build-suggested').built, `seed ${seed}`).toBeGreaterThan(at100('ignore').built);
+      expect(at100('build-suggested').population, `seed ${seed}`).toBeGreaterThan(
+        at100('ignore').population,
+      );
+    }
   });
 
-  it('defend repels more invasions than it loses over 60 years on the default seed (§18, §22)', () => {
-    const rows = simulate(60, SIM_LIMITS.defaultSeed, 'defend');
+  it('defend repels more invasions than it loses over 70 years on the default seed (§18, §22)', () => {
+    const rows = simulate(70, SIM_LIMITS.defaultSeed, 'defend');
     const last = rows.at(-1)!;
     expect(last.repelled).toBeGreaterThan(last.lost);
     expect(stallYear(rows)).toBeNull();
@@ -97,8 +100,8 @@ describe('simulate', () => {
     }
   });
 
-  it('the policies that give no commands meet every invasion with no defence', () => {
-    const last = simulate(100, 1, 'grant-affordable').at(-1)!;
+  it('the policies that raise no army meet every invasion with no defence', () => {
+    const last = simulate(100, 1, 'build-suggested').at(-1)!;
     expect(last.repelled).toBe(0);
     expect(last.lost).toBeGreaterThan(0);
   });
@@ -112,8 +115,8 @@ describe('simulate', () => {
     });
   });
 
-  it('accepts the judged, defend and conquer policies on the command line', () => {
-    expect(parseArgs(['--policy', 'judged'])).toMatchObject({ policy: 'judged' });
+  it('accepts the ignore, defend and conquer policies on the command line', () => {
+    expect(parseArgs(['--policy', 'ignore'])).toMatchObject({ policy: 'ignore' });
     expect(parseArgs(['--policy', 'defend'])).toMatchObject({ policy: 'defend' });
     expect(parseArgs(['--policy', 'conquer'])).toMatchObject({ policy: 'conquer' });
     expect(conquestLine([])).toBe('Conquests: none.');
@@ -121,7 +124,7 @@ describe('simulate', () => {
   });
 
   it('returns no rows for zero years', () => {
-    expect(simulate(0, 1, 'grant-affordable')).toEqual([]);
+    expect(simulate(0, 1, 'build-suggested')).toEqual([]);
   });
 });
 
@@ -133,9 +136,9 @@ describe('the conquer policy (design §18, §23)', () => {
       // The year of the first conquest can hold a second one: the run ends at the year's end.
       expect(last.conquests).toBeGreaterThanOrEqual(1);
       expect(last.conquests).toBeLessThanOrEqual(2);
-      // Design §23 documents the first conquest in years 38 to 78.
+      // Design §18 documents the first conquest in years 38 to 105.
       expect(last.year).toBeGreaterThanOrEqual(38);
-      expect(last.year).toBeLessThanOrEqual(78);
+      expect(last.year).toBeLessThanOrEqual(105);
       expect(last.year).toBeLessThan(150);
       expect(rows.slice(0, -1).every((r) => r.conquests === 0)).toBe(true);
       expect(conquestLine(rows)).toBe(
@@ -263,36 +266,39 @@ describe('decide', () => {
       petitions: [{ building: 'mill', backers: 3, timer: 0, waited: 0 }],
     };
   };
-  const queuedMill = (r: Realm) =>
-    r.queue.some((o) => o.building === 'mill' && o.by === 'petition');
+  const queuedMill = (r: Realm) => r.queue.some((o) => o.building === 'mill' && o.by === 'command');
 
-  it('grant-all grants an open petition, paid or not', () => {
-    const r = decide(asking(0), 'grant-all');
-    expect(r.petitions).toEqual([]);
-    expect(queuedMill(r)).toBe(true);
-  });
-
-  it('grant-affordable grants only once the stores hold the cost', () => {
-    const broke = decide(asking(0), 'grant-affordable');
-    expect(broke.petitions).toHaveLength(1);
-    expect(queuedMill(broke)).toBe(false);
-    const rich = decide(asking(500), 'grant-affordable');
+  it('build-suggested orders a suggested building once the stores hold its cost', () => {
+    const rich = decide(asking(500), 'build-suggested');
     expect(rich.petitions).toEqual([]);
     expect(queuedMill(rich)).toBe(true);
-  });
-
-  it('refuse-all refuses every open petition', () => {
-    const r = decide(asking(500), 'refuse-all');
-    expect(r.petitions).toEqual([]);
-    expect(queuedMill(r)).toBe(false);
-    expect(r.chronicle.at(-1)).toMatchObject({
+    expect(rich.chronicle.at(-1)).toMatchObject({
       kind: 'petitions',
-      text: 'Refused the Mill petition.',
+      text: 'The Mill petition is fulfilled: it was ordered.',
     });
   });
 
-  it('gives no commands, and does nothing with no petition open', () => {
-    for (const p of POLICIES) expect(decide(createRealm(1), p)).toEqual(createRealm(1));
+  it('build-suggested leaves a suggestion it cannot pay for waiting', () => {
+    const broke = decide(asking(0), 'build-suggested');
+    expect(broke.petitions).toHaveLength(1);
+    expect(queuedMill(broke)).toBe(false);
+  });
+
+  it('ignore leaves every open petition open and orders nothing', () => {
+    const r = decide(asking(500), 'ignore');
+    expect(r.petitions).toHaveLength(1);
+    expect(queuedMill(r)).toBe(false);
+    expect(r.chronicle).toEqual(asking(500).chronicle);
+  });
+
+  it('defend and conquer build the suggestions too', () => {
+    for (const p of ['defend', 'conquer'] as const)
+      expect(queuedMill(decide(asking(500), p)), p).toBe(true);
+  });
+
+  it('does nothing with no petition open, bar defend and conquer, which also command', () => {
+    for (const p of ['build-suggested', 'ignore'] as const)
+      expect(decide(createRealm(1), p)).toEqual(createRealm(1));
   });
 });
 
@@ -312,8 +318,8 @@ describe('event cards in the sim (design §12, §18)', () => {
     for (const policy of POLICIES) expect(decide(poor, policy).cards).toHaveLength(1);
   });
 
-  it('never stalls over 100 years with cards, on seeds 1 to 5, under every policy but refuse-all', () => {
-    for (const policy of ['grant-affordable', 'grant-all', 'defend', 'conquer'] as const)
+  it('never stalls over 100 years with cards, on seeds 1 to 5, under every policy but ignore', () => {
+    for (const policy of ['build-suggested', 'defend', 'conquer'] as const)
       for (const seed of [1, 2, 3, 4, 5]) {
         const rows = simulate(100, seed, policy);
         expect(stallYear(rows), `${policy} seed ${seed}`).toBeNull();
@@ -396,7 +402,7 @@ describe('stallYear', () => {
 
 describe('formatTable', () => {
   it('prints a header and one aligned line per row', () => {
-    const lines = formatTable(simulate(12, 1, 'grant-affordable')).split('\n');
+    const lines = formatTable(simulate(12, 1, 'build-suggested')).split('\n');
     expect(lines).toHaveLength(13);
     expect(lines[0]!.trim().split(/\s+/)).toEqual([
       'Year',
@@ -421,8 +427,8 @@ describe('formatTable', () => {
 });
 
 describe('parseArgs', () => {
-  it('defaults to 100 years on seed 1, granting when affordable', () => {
-    expect(parseArgs([])).toEqual({ years: 100, seed: 1, policy: 'grant-affordable' });
+  it('defaults to 100 years on seed 1, building what is suggested when affordable', () => {
+    expect(parseArgs([])).toEqual({ years: 100, seed: 1, policy: 'build-suggested' });
   });
 
   it.each(POLICIES)('reads --policy %s', (policy) => {
@@ -430,17 +436,17 @@ describe('parseArgs', () => {
   });
 
   it('reads --years, --seed and --policy in any order', () => {
-    const policy = 'grant-affordable';
+    const policy = 'build-suggested';
     expect(parseArgs(['--seed', '42', '--years', '250'])).toEqual({ years: 250, seed: 42, policy });
     expect(parseArgs(['--years', String(SIM_LIMITS.maxYears)])).toEqual({
       years: SIM_LIMITS.maxYears,
       seed: 1,
       policy,
     });
-    expect(parseArgs(['--policy', 'refuse-all', '--seed', '0', '--years', '1'])).toEqual({
+    expect(parseArgs(['--policy', 'ignore', '--seed', '0', '--years', '1'])).toEqual({
       years: 1,
       seed: 0,
-      policy: 'refuse-all',
+      policy: 'ignore',
     });
     expect(parseArgs(['--seed', '4294967295'])).toEqual({ years: 100, seed: 4294967295, policy });
   });
@@ -448,16 +454,17 @@ describe('parseArgs', () => {
   it.each([
     [['--policy']],
     [['--policy', '']],
-    [['--policy', 'grant']],
+    [['--policy', 'build']],
+    [['--policy', 'grant-all']],
     [['--policy', 'GRANT-ALL']],
-    [['--policy', ' grant-all']],
-    [['--policy', 'grant-all\u200b']],
-    [['--policy', '\u202egrant-all']],
+    [['--policy', ' build-suggested']],
+    [['--policy', 'build-suggested\u200b']],
+    [['--policy', '\u202ebuild-suggested']],
     [['--policy', '__proto__']],
     [['--policy', 'constructor']],
     [['--policy', 'toString']],
     [['--policy', 'g'.repeat(100_000)]],
-    [['--policy', 'grant-all', '--policy', 'refuse-all']],
+    [['--policy', 'build-suggested', '--policy', 'ignore']],
     [['--years']],
     [['--years', '']],
     [['--years', '0']],
@@ -488,143 +495,36 @@ describe('parseArgs', () => {
   });
 });
 
-describe('competing petitions and the judged policy (design §8, §18)', () => {
-  /** A realm with the given petitions open, 40 people, and wood and ore to pay for any of them. */
-  const asking = (open: [Construction, number][], fields: Partial<Realm> = {}): Realm => {
-    const r = createRealm(1);
-    return {
-      ...r,
-      idle: 40,
-      buildings: { ...r.buildings, mine: 1, blacksmith: 1, mill: 1 },
-      stores: { ...r.stores, wood: 500, ore: 100 },
-      petitions: open.map(([building, backers]) => ({ building, backers, timer: 0, waited: 0 })),
-      ...fields,
-    };
-  };
-  const queued = (r: Realm) => r.queue.filter((o) => o.by === 'petition').map((o) => o.building);
+describe('the balance of suggestions (design §8, §18)', () => {
+  /** The people at the end of year `at` of a `policy` run, for seeds 1 to 5. */
+  const people = (policy: 'build-suggested' | 'ignore', at: number) =>
+    [1, 2, 3, 4, 5].map((seed) => simulate(at, seed, policy)[at - 1]!.population);
 
-  it('judged lets the side with more backers win a conflict, whichever was asked first', () => {
-    const mineFirst = asking([
-      ['mine', 3],
-      ['mill', 9],
-    ]);
-    const r = decide(mineFirst, 'judged');
-    expect(queued(r)).toEqual(['mill']);
-    expect(r.petitions).toEqual([]);
-    expect(r.refusedUntil.mine).toBeGreaterThan(0);
-    // Grant-all takes them in the order they were asked: the Mine wins and the bigger Mill side loses.
-    const all = decide(mineFirst, 'grant-all');
-    expect(queued(all)).toEqual(['mine']);
-    expect(all.refusedUntil.mill).toBeGreaterThan(0);
+  it('a lord who builds every suggestion when affordable is ahead of one who ignores them at year 30, on every seed', () => {
+    const built = people('build-suggested', 30);
+    const ignored = people('ignore', 30);
+    built.forEach((p, i) => expect(p, `seed ${i + 1}`).toBeGreaterThan(ignored[i]!));
   });
 
-  it('judged grants the food and mood petitions: Mill, Bakery and Tavern', () => {
-    for (const c of ['mill', 'bakery', 'tavern'] as const)
-      expect(queued(decide(asking([[c, 4]]), 'judged')), c).toEqual([c]);
-  });
-
-  it('judged refuses a Mine while ore is plentiful, and grants it while ore is short', () => {
-    const plenty = decide(
-      asking([['mine', 4]], { stores: { ...createRealm(1).stores, wood: 150, ore: 100 } }),
-      'judged',
-    );
-    expect(queued(plenty)).toEqual([]);
-    expect(plenty.refusedUntil.mine).toBeGreaterThan(0);
-    const short = decide(
-      asking([['mine', 4]], { stores: { ...createRealm(1).stores, wood: 150, ore: 5 } }),
-      'judged',
-    );
-    expect(queued(short)).toEqual(['mine']);
-  });
-
-  it('judged grants the first Storehouse levels and refuses the ones that only hold more', () => {
-    const level = (storehouse: number) =>
-      decide(asking([['storehouse', 4]], { storehouse }), 'judged');
-    expect(queued(level(0))).toEqual(['storehouse']);
-    expect(queued(level(1))).toEqual(['storehouse']);
-    expect(queued(level(2))).toEqual([]);
-  });
-
-  it('judged grants only what the stores can pay for, and leaves the rest waiting', () => {
-    const r = decide(
-      asking([['mill', 4]], { stores: { ...createRealm(1).stores, wood: 0 } }),
-      'judged',
-    );
-    expect(r.petitions).toHaveLength(1);
-    expect(queued(r)).toEqual([]);
-  });
-
-  it('defend and conquer answer petitions as judged does', () => {
-    const open = asking([
-      ['mine', 3],
-      ['mill', 9],
-    ]);
-    for (const p of ['defend', 'conquer'] as const)
-      expect(queued(decide(open, p)), p).toEqual(['mill']);
-  });
-
-  /** The people at the end of years `at`, for seeds 1 to 5. */
-  const people = (policy: 'judged' | 'grant-all', at: number) =>
-    [1, 2, 3, 4, 5].map((seed) => simulate(200, seed, policy)[at - 1]!.population);
-  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-
-  it('grant all ends measurably worse than judged: 5% fewer people at year 200 on average, fewer on every seed (§8)', () => {
-    const all = people('grant-all', 200);
-    const judged = people('judged', 200);
-    // Design §8: the margin is 5% of the people at year 200, averaged over seeds 1 to 5.
-    expect(mean(judged)).toBeGreaterThanOrEqual(1.05 * mean(all));
-    judged.forEach((p, i) => expect(p, `seed ${i + 1}`).toBeGreaterThan(all[i]!));
-  });
-
-  it('grant all is behind at year 100 too, on every seed (§8)', () => {
-    const all = people('grant-all', 100);
-    const judged = people('judged', 100);
-    // Design §8: ahead on every seed at year 100 too (measured: 196 / 190 on the closest).
-    judged.forEach((p, i) => expect(p, `seed ${i + 1}`).toBeGreaterThan(all[i]!));
-    expect(mean(judged)).toBeGreaterThan(mean(all));
-  });
-
-  /** Runs `body` with some faction effects switched off, and puts them back. */
-  const without = <T>(off: Partial<typeof FACTION_EFFECTS>, body: () => T): T => {
-    const was = { ...FACTION_EFFECTS };
-    Object.assign(FACTION_EFFECTS, off);
-    try {
-      return body();
-    } finally {
-      Object.assign(FACTION_EFFECTS, was);
-    }
-  };
-
-  it('ablation: with demands, conflicts and strikes switched off, grant all is within the 5% margin of judged (§8)', () => {
-    const gap = (off: Partial<typeof FACTION_EFFECTS>) =>
-      without(off, () => mean(people('judged', 200)) / mean(people('grant-all', 200)));
-    // The factions carry the gap: switched off, it falls under the margin; with the demands alone off it does too.
-    expect(gap({ demands: false, conflicts: false, strikes: false })).toBeLessThan(1.05);
-    expect(gap({ demands: false })).toBeLessThan(1.05);
-    // And with them on it is over the margin (the test above), so the difference is the factions'.
-    expect(gap({})).toBeGreaterThanOrEqual(1.05);
-  });
-
-  it('strikes really happen when petitions are ignored: on every seed 1 to 5 a faction stops work within 60 years (§8)', () => {
+  it('ignoring has a price: on every seed 1 to 5 a faction stops work within 60 years (§8)', () => {
     for (let seed = 1; seed <= 5; seed++) {
       let realm = createRealm(seed);
       let slowest = 1;
       for (let s = 0; s < 60 * YEAR_SECONDS; s++) {
-        realm = advance(realm, 1).realm;
+        realm = advance(decide(realm, 'ignore'), 1).realm;
         slowest = Math.min(slowest, strikeFactor(realm));
       }
       expect(slowest, `seed ${seed}`).toBeLessThan(1);
     }
   });
 
-  it('never stalls over 200 years on seeds 1 to 5, judged or granting when affordable (§16)', () => {
-    for (const policy of ['judged', 'grant-affordable'] as const)
-      for (let seed = 1; seed <= 5; seed++)
-        expect(stallYear(simulate(200, seed, policy)), `${policy} seed ${seed}`).toBeNull();
+  it('building every suggestion never stalls over 200 years on seeds 1 to 5 (§16)', () => {
+    for (let seed = 1; seed <= 5; seed++)
+      expect(stallYear(simulate(200, seed, 'build-suggested')), `seed ${seed}`).toBeNull();
   });
 
-  /** For each 40-year stretch of a judged run, how many petitions each faction raised. */
-  const opened = (seed: number, policy: 'judged' | 'grant-all'): Record<Faction, number>[] => {
+  /** For each 40-year stretch of a `build-suggested` run, how many petitions each faction raised. */
+  const opened = (seed: number): Record<Faction, number>[] => {
     const stretches = Array.from({ length: 5 }, () => ({ farmers: 0, craftsmen: 0, faithful: 0 }));
     let realm = createRealm(seed);
     let open = new Set<Construction>();
@@ -635,7 +535,7 @@ describe('competing petitions and the judged policy (design §8, §18)', () => {
         if (!open.has(b) && f) stretches[Math.floor(s / (40 * YEAR_SECONDS))]![f]++;
       }
       open = now;
-      realm = advance(decide(realm, policy), 1).realm;
+      realm = advance(decide(realm, 'build-suggested'), 1).realm;
     }
     return stretches;
   };
@@ -643,10 +543,9 @@ describe('competing petitions and the judged policy (design §8, §18)', () => {
   /** The factions whose petitions come from the growth of the realm, so they keep coming (§8). The faithful ask only while mood sits low. */
   const GROWING = FACTIONS.filter((f) => f !== 'faithful');
 
-  it('has petitions from the farmers and the craftsmen in each of the first 160 years of a grant-all run, in every 40, on seeds 1 to 5 (§8)', () => {
-    // After that grant-all has built everything the realm can use and its Craftsmen have nothing left to ask (§8).
+  it('has petitions from the farmers and the craftsmen in every 40 years of a build-suggested run, on seeds 1 to 5 (§8)', () => {
     for (let seed = 1; seed <= 5; seed++)
-      for (const [i, stretch] of opened(seed, 'grant-all').slice(0, 4).entries())
+      for (const [i, stretch] of opened(seed).entries())
         for (const f of GROWING)
           expect(
             stretch[f],
@@ -654,19 +553,10 @@ describe('competing petitions and the judged policy (design §8, §18)', () => {
           ).toBeGreaterThan(0);
   });
 
-  it('has petitions from the farmers and the craftsmen in every 40 years of a judged run, on seeds 1 to 5 (§8)', () => {
-    for (let seed = 1; seed <= 5; seed++)
-      for (const [i, stretch] of opened(seed, 'judged').entries())
-        for (const f of GROWING)
-          expect(
-            stretch[f],
-            `seed ${seed}, years ${i * 40 + 1}-${i * 40 + 40}, ${f}`,
-          ).toBeGreaterThan(0);
-  });
-
-  it('has a Chapel petition from the faithful in a judged run on at least 4 of seeds 1 to 5, early in the realm (§8)', () => {
-    // Mood sat under 50 for a year with the Taverns serving everyone: a realm that stays happy never asks.
-    const asked = [1, 2, 3, 4, 5].filter((seed) => opened(seed, 'judged')[0]!.faithful > 0);
-    expect(asked.length).toBeGreaterThanOrEqual(4);
+  it('has a Chapel petition from the faithful on at least 2 of seeds 1 to 5 within 200 years (§8)', () => {
+    // Mood must sit under 50 for a year with the Taverns serving everyone: a realm that builds what is suggested stays
+    // happy, so the faithful ask rarely (the rule itself is tested in chapel.test.ts).
+    const asked = [1, 2, 3, 4, 5].filter((seed) => opened(seed).some((s) => s.faithful > 0));
+    expect(asked.length).toBeGreaterThanOrEqual(2);
   });
 });

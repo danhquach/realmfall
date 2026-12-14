@@ -162,7 +162,7 @@ describe('mood target (design §7)', () => {
 
   it('takes 1 per 10 people past the first 30, at most 30', () => {
     expect(moodTarget(village(39, 100))).toBe(50);
-    // A realm that never grants flour or Taverns sinks to Unhappy from 40 people.
+    // A realm that never builds Mills, Bakeries or Taverns sinks to Unhappy from 40 people.
     expect(moodTarget(village(40, 100))).toBe(49);
     expect(moodBand(moodTarget(village(40, 100)))).toBe('unhappy');
     expect(moodTarget(village(330, 100))).toBe(20);
@@ -228,25 +228,13 @@ describe('mood target (design §7)', () => {
 });
 
 describe('waiting petitions rank as one reason (design §7)', () => {
-  const waiting = (
-    buildings: ('mill' | 'bakery' | 'mine' | 'tavern' | 'blacksmith')[],
-    demand = 0,
-  ): Realm => {
-    const base = village(100, 100);
-    return {
-      ...base,
-      petitions: buildings.map((building) => ({ building, backers: 12, timer: 0, waited: 0 })),
-      factions: {
-        ...base.factions,
-        craftsmen: { ...base.factions.craftsmen, demand },
-      },
-    };
-  };
+  const waiting = (buildings: ('mill' | 'bakery' | 'mine' | 'tavern' | 'blacksmith')[]): Realm => ({
+    ...village(100, 100),
+    petitions: buildings.map((building) => ({ building, backers: 12, timer: 0, waited: 0 })),
+  });
 
-  it('puts 5 petitions at a share of 0.12 ahead of a smaller demand term', () => {
-    const realm = waiting(['mill', 'bakery', 'mine', 'tavern', 'blacksmith'], 3);
-    const terms = moodTerms(realm);
-    expect(terms.map((t) => t.reason)).toContain('Craftsmen demand more');
+  it('puts 5 petitions at a share of 0.12 first among the reasons', () => {
+    const realm = waiting(['mill', 'bakery', 'mine', 'tavern', 'blacksmith']);
     expect(moodReasons(realm)).toEqual(['5 petitions waiting', 'a large realm']);
     expect(moodLine({ ...realm, mood: 46 })).toBe(
       'Mood 46, Unhappy: 5 petitions waiting, a large realm',
@@ -254,10 +242,10 @@ describe('waiting petitions rank as one reason (design §7)', () => {
   });
 
   it('sums the terms, so the target is the same as with the terms apart', () => {
-    const realm = waiting(['mill', 'bakery', 'mine', 'tavern', 'blacksmith'], 3);
+    const realm = waiting(['mill', 'bakery', 'mine', 'tavern', 'blacksmith']);
     const apart = moodTerms(realm).reduce((s, t) => s + t.value, 50);
     expect(moodTarget(realm)).toBeCloseTo(apart);
-    expect(apart).toBeCloseTo(50 - 12 - 7 - 3, 5);
+    expect(apart).toBeCloseTo(50 - 12 - 7, 5);
   });
 
   it('names the building for one petition, and counts two or more', () => {

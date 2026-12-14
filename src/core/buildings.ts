@@ -27,8 +27,6 @@ import {
 } from './people.ts';
 import { equippedFor, strength } from './tools.ts';
 import { WALL, wallPercent } from './wall.ts';
-import { conflictsWith } from './factions.ts';
-import { acceptPetition, backerShare, refuseCost } from './refusal.ts';
 import {
   addStore,
   canAfford,
@@ -458,17 +456,6 @@ export function nextLabel(realm: Realm, c: Construction): string {
 }
 
 /**
- * Where a granted petition's site goes (§6): behind the last command and the
- * petitions granted before it, ahead of the people's own sites, and never in
- * front of a site already started.
- */
-export function petitionSlot(realm: Realm): number {
-  const lastAsked = realm.queue.findLastIndex((o) => o.by !== 'people');
-  const started = realm.queue.findIndex((o) => o.started);
-  return Math.max(lastAsked, started) + 1;
-}
-
-/**
  * Where a command's site goes (§6, §9): the very front, so the newest command comes first, but
  * behind a site already started, and for a level behind every lower level of it still queued
  * (a level can't be built before the one below it, and its cost and label count the levels ahead).
@@ -481,11 +468,8 @@ export function commandSlot(realm: Realm, c: Construction): number {
   return Math.max(started, lower) + 1;
 }
 
-/** Who asked for a site, and for a granted petition what its grant did to mood (§6, §8). */
-export type Asked = Pick<Order, 'by' | 'share' | 'lift'>;
-
-/** The `by` of a site the lord orders, or the people start: no petition behind it. */
-const NO_PETITION = { share: 0, lift: 0 } as const;
+/** Who asked for a site (§6). */
+export type Asked = Pick<Order, 'by'>;
 
 /**
  * Adds a site of `count` × `c` to the queue at index `at` (the back by default), cost and
@@ -518,57 +502,30 @@ export function addSite(
 }
 
 /**
- * Refuses every open petition that conflicts with `c`'s (§8): each closes, its backers' mood drops
- * and its faction asks for less, with a Chronicle line that says why. Used whenever `c`'s petition is
- * granted, by a grant or by an order.
- */
-export function refuseConflicting(realm: Realm, c: Construction): Realm {
-  const lost = conflictsWith(
-    realm.petitions.map((q) => q.building),
-    c,
-  );
-  let next = realm;
-  for (const b of lost) {
-    const q = realm.petitions.find((x) => x.building === b)!;
-    next = refuseCost(
-      { ...next, petitions: next.petitions.filter((x) => x.building !== b) },
-      b,
-      backerShare(realm, q.backers),
-      0,
-    );
-    next = chronicle(
-      next,
-      'petitions',
-      `The ${CONSTRUCTION_INFO[b].name} petition is refused: the ${CONSTRUCTION_INFO[c].name} was granted and both need the same stock.`,
-    );
-  }
-  return next;
-}
-
-/**
  * Orders `count` × `c` as one site at the front of the queue, behind a site already started
  * (§6, §9); the order is written to the Chronicle as a command. Its cost is taken when work
  * starts. A level is always one. Nothing changes if canOrder() is false.
  *
- * An order with no petition behind it has no mood effect. Ordering a building that has an open
- * petition counts as granting it (§8, §9): the petition closes with the grant's mood lift, and the
- * site is a granted petition's (so cancelling it refuses the petition) placed at the front like a
- * command. Its Chronicle line is the command's ("Ordered …"), and a Petitions line says the
- * petition was granted by the order.
+ * Ordering a building that has an open petition fulfils it (§8, §9): the petition closes and the
+ * Chronicle says so. The order is a command like any other and has no mood effect. If the order is
+ * cancelled the petition opens again with the wait it had (cancelOrder).
  */
 export function order(realm: Realm, c: Construction, count = 1): Realm {
   if (!canOrder(realm, c, count)) return realm;
   const n = orderCount(realm, c, count);
   const at = commandSlot(realm, c);
   const say = (label: string) => ({ kind: 'commands' as const, text: `Ordered ${label}.` });
-  const petition = realm.petitions.find((p) => p.building === c);
-  if (!petition) return addSite(realm, c, n, { by: 'command', ...NO_PETITION }, say, at);
-  const { realm: closed, share, lift } = acceptPetition(refuseConflicting(realm, c), petition);
-  const next = addSite(closed, c, n, { by: 'petition', share, lift }, say, at);
+  const next = addSite(realm, c, n, { by: 'command' }, say, at);
+  const open = next.petitions.find((p) => p.building === c);
+  if (!open) return next;
+  // The wait toward a strike goes with the order, so ordering and cancelling does not dodge it (§8).
+  const queue = next.queue.map((o, i) =>
+    i === at && open.waited > 0 ? { ...o, waited: open.waited } : o,
+  );
   return chronicle(
-    next,
+    { ...next, queue, petitions: next.petitions.filter((p) => p.building !== c) },
     'petitions',
-    `Granted the ${CONSTRUCTION_INFO[c].name} petition: it was ordered.`,
+    `The ${CONSTRUCTION_INFO[c].name} petition is fulfilled: it was ordered.`,
   );
 }
 
@@ -610,7 +567,7 @@ export function peopleBuild(realm: Realm): Realm {
   let next = realm;
   for (const c of BASIC) {
     if (next.queue.length >= QUEUE_MAX || queued(next, c) > 0 || !basicNeeded(next, c)) continue;
-    next = addSite(next, c, 1, { by: 'people', ...NO_PETITION }, (label) => ({
+    next = addSite(next, c, 1, { by: 'people' }, (label) => ({
       kind: 'buildings',
       text: `People plan ${label}.`,
     }));
@@ -621,9 +578,7 @@ export function peopleBuild(realm: Realm): Realm {
 /**
  * Cancels queue order `index` (§6), written to the Chronicle as a command (§13), and gives back what work on it had taken;
  * any refund past a store's cap is lost. Cancelling a level also cancels every higher
- * level of the same building queued after it. Cancelling a granted petition's
- * site counts as refusing it (§6): the grant's mood lift is taken back and the
- * refusal's drop and cool-off apply. Nothing changes if there is no such order or the realm has fallen.
+ * level of the same building queued after it. Nothing changes if there is no such order or the realm has fallen.
  */
 export function cancelOrder(realm: Realm, index: number): Realm {
   const target = realm.queue[index];
@@ -642,14 +597,16 @@ export function cancelOrder(realm: Realm, index: number): Realm {
     if (o.started) for (const k of RESOURCES) stores[k] = addStore(next, k, o.cost[k] ?? 0);
     const label = orderLabel(c, n, o.count);
     next = chronicle({ ...next, stores }, 'commands', `Cancelled ${label}.`);
-    // Cancelling a granted petition's site counts as refusing it (§6, §8).
-    if (o.by === 'petition') {
-      next = refuseCost(next, c, o.share, o.lift);
-      const { name } = CONSTRUCTION_INFO[c];
+    // A fulfilled petition that had waited opens again with that wait, so cancelling does not reset its strike clock (§8).
+    if (o.waited && !next.petitions.some((p) => p.building === c)) {
+      const petitions = [
+        ...next.petitions,
+        { building: c, backers: 1, timer: 0, waited: o.waited },
+      ];
       next = chronicle(
-        next,
+        { ...next, petitions },
         'petitions',
-        `The ${name} petition counts as refused: its site was cancelled.`,
+        `The ${CONSTRUCTION_INFO[c].name} petition is open again: the order was cancelled.`,
       );
     }
   });
@@ -762,7 +719,7 @@ export function siteWaits(realm: Realm): Realm {
 export interface OrderView {
   /** "House", "3 Houses" or "Storehouse level 2". */
   label: string;
-  /** Who asked for it (§6): the lord's command, a granted petition or the people. */
+  /** Who asked for it (§6): the lord's command or the people. */
   by: Requester;
   done: number;
   work: number;

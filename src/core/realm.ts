@@ -20,7 +20,6 @@ export * from './people.ts';
 export * from './fallen.ts';
 export * from './mood.ts';
 export * from './moodTerms.ts';
-export * from './refusal.ts';
 export * from './petitions.ts';
 export * from './factions.ts';
 
@@ -147,33 +146,9 @@ export function createRealm(seed: number): Realm {
     cards: [],
     timed: [],
     factions: {
-      farmers: { demand: 0, calm: 0, strike: 0 },
-      craftsmen: { demand: 0, calm: 0, strike: 0 },
-      faithful: { demand: 0, calm: 0, strike: 0 },
-    },
-    refusedUntil: {
-      house: 0,
-      wheatFarm: 0,
-      orchard: 0,
-      hopFarm: 0,
-      horsePasture: 0,
-      camp: 0,
-      mill: 0,
-      bakery: 0,
-      mine: 0,
-      blacksmith: 0,
-      quarry: 0,
-      brewery: 0,
-      tavern: 0,
-      chapel: 0,
-      market: 0,
-      well: 0,
-      barracks: 0,
-      fletcher: 0,
-      armory: 0,
-      stable: 0,
-      storehouse: 0,
-      wall: 0,
+      farmers: { strike: 0 },
+      craftsmen: { strike: 0 },
+      faithful: { strike: 0 },
     },
     atCap: {
       grain: 0,

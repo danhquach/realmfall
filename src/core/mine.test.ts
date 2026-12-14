@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONSTRUCTION_INFO,
-  CONSTRUCTIONS,
   PETITION,
   PETITION_RULES,
   QUEUE_MAX,
@@ -16,7 +15,6 @@ import {
   equip,
   everySecond,
   farmersNeeded,
-  grant,
   grinding,
   loseOne,
   millerOutput,
@@ -34,7 +32,6 @@ import {
   population,
   possibleEvents,
   rates,
-  refuse,
   smithing,
   sortJobs,
   tick,
@@ -64,10 +61,6 @@ const NOBODY = {
   fletcher: 0,
   armourer: 0,
 };
-const ALL_REFUSED = Object.fromEntries(
-  CONSTRUCTIONS.map((c) => [c, Infinity]),
-) as Realm['refusedUntil'];
-
 /** A full queue of sites no store can pay for, so people plan nothing and nothing is spent. */
 const stuck = (r: Realm): Realm['queue'] =>
   Array.from({ length: QUEUE_MAX }, () => ({
@@ -137,11 +130,11 @@ function works(
       armory: 0,
       ...built,
     },
-    refusedUntil: ALL_REFUSED,
     chronicle: [],
     ...fields,
   };
-  return everySecond({ ...realm, queue: stuck(realm) });
+  // No petition is open to begin with: each test opens the one it is about.
+  return { ...everySecond({ ...realm, queue: stuck(realm) }), petitions: [] };
 }
 
 /** `realm` with its jobs set by hand, the rest idle. */
@@ -260,18 +253,18 @@ describe('the Mine and the Blacksmith (§5)', () => {
     expect(canOrder(mined, 'storehouse')).toBe(true);
   });
 
-  it('a Storehouse petition for level 2 does not open without a Mine, and a granted one needs it too', () => {
+  it('a Storehouse petition for level 2 does not open without a Mine, and an ordered one needs it too', () => {
     const base = createRealm(1);
     const capped: Realm = {
       ...base,
       storehouse: 1,
       stores: { ...base.stores, wood: STOREHOUSE[1]!.caps.wood, ore: 50 },
       atCap: { ...base.atCap, wood: YEAR_SECONDS },
-      refusedUntil: { ...ALL_REFUSED, storehouse: 0 },
     };
-    expect(petitionsEverySecond(capped).petitions).toEqual([]);
+    const asked = (r: Realm) => petitionsEverySecond(r).petitions.map((p) => p.building);
+    expect(asked(capped)).not.toContain('storehouse');
     const mined = { ...capped, buildings: { ...capped.buildings, mine: 1 } };
-    expect(petitionsEverySecond(mined).petitions.map((p) => p.building)).toEqual(['storehouse']);
+    expect(asked(mined)).toContain('storehouse');
   });
 });
 
@@ -279,10 +272,13 @@ describe('the Mine petition (§8)', () => {
   /** `people` idle people, a Mine only if asked, 0 ore and wood well below its cap. */
   const hamlet = (people: number, fields: Partial<Realm> = {}): Realm => ({
     ...works(people),
-    refusedUntil: { ...ALL_REFUSED, mine: 0 },
     ...fields,
   });
-  const opened = (r: Realm) => petitionsEverySecond(r).petitions.map((p) => p.building);
+  /** The Mine petitions open after one check (other buildings' petitions are not the test's business). */
+  const opened = (r: Realm) =>
+    petitionsEverySecond(r)
+      .petitions.map((p) => p.building)
+      .filter((b) => b === 'mine');
 
   it('opens at 30 people, with ore under 20 and no Mine', () => {
     expect(opened(hamlet(29))).toEqual([]);
@@ -305,13 +301,15 @@ describe('the Mine petition (§8)', () => {
 
   it('opens with ⌈10%⌉ of the people as backers and says what it gives', () => {
     const r = petitionsEverySecond(hamlet(31));
-    expect(r.petitions[0]).toMatchObject({ building: 'mine', backers: 4 });
-    expect(petitionView(r)[0]).toMatchObject({
+    expect(r.petitions.find((p) => p.building === 'mine')).toMatchObject({ backers: 4 });
+    expect(petitionView(r).find((v) => v.building === 'mine')).toMatchObject({
       name: 'Mine',
       cost: { wood: 80 },
       gives: 'Miners dig ore (3 miner places)',
     });
-    expect(r.chronicle.at(-1)!.text).toBe('People petition for Mine: 4 of 31 ask for it.');
+    expect(r.chronicle.map((e) => e.text)).toContain(
+      'People petition for Mine: 4 of 31 ask for it.',
+    );
   });
 
   it('does not open while ore is 20 or more, and opens just below', () => {
@@ -342,24 +340,6 @@ describe('the Mine petition (§8)', () => {
     expect(opened(staffed(grown(130, 2), { miner: 5 }))).toEqual([]);
   });
 
-  it('asks sooner the more the Craftsmen have been granted: 10 fewer people per Mine for each level of demand', () => {
-    const grownAt = (people: number, demand: number) => {
-      const h = hamlet(people);
-      const r = {
-        ...h,
-        stores: { ...h.stores, ore: 500 },
-        buildings: { ...h.buildings, mine: 1 },
-        factions: { ...h.factions, craftsmen: { demand, calm: 0, strike: 0 } },
-      };
-      return staffed(r, { miner: 3 });
-    };
-    expect(opened(grownAt(69, 0))).toEqual([]);
-    expect(opened(grownAt(59, 1))).toEqual([]);
-    expect(opened(grownAt(60, 1))).toEqual(['mine']);
-    expect(opened(grownAt(40, 3))).toEqual(['mine']);
-    expect(opened(grownAt(39, 3))).toEqual([]);
-  });
-
   it('needs every mine place filled: a Mine with an empty place asks for no second one', () => {
     const mined = { ...hamlet(40), buildings: { ...hamlet(40).buildings, mine: 1 } };
     expect(opened(staffed(mined, { miner: 2 }))).toEqual([]);
@@ -368,30 +348,24 @@ describe('the Mine petition (§8)', () => {
     expect(opened(staffed(hamlet(40), { farmer: 3 }))).toEqual(['mine']);
   });
 
-  it('does not open during the 5-year cool-off after a refusal, then may open again', () => {
-    const r = petitionsEverySecond(hamlet(30));
-    const refused = refuse(r, 'mine');
-    expect(refused.refusedUntil.mine).toBe(refused.time + PETITION.coolOff);
-    expect(opened({ ...refused, time: refused.time + PETITION.coolOff - 1 })).toEqual([]);
-    expect(opened({ ...refused, time: refused.time + PETITION.coolOff })).toEqual(['mine']);
-  });
-
-  it('does not open while a Mine is queued, and grants into a Mine site', () => {
+  it('does not open while a Mine is queued, and ordering it fulfils the petition', () => {
     const r = petitionsEverySecond({ ...hamlet(30), stores: { ...hamlet(30).stores, wood: 100 } });
-    const granted = grant({ ...r, queue: [] }, 'mine');
-    expect(granted.queue.map((o) => [o.building, o.by])).toEqual([['mine', 'petition']]);
-    expect(granted.petitions).toEqual([]);
-    expect(opened(granted)).toEqual([]);
+    const ordered = order({ ...r, queue: [] }, 'mine');
+    expect(ordered.queue.map((o) => [o.building, o.by])).toEqual([['mine', 'command']]);
+    expect(ordered.petitions.map((p) => p.building)).not.toContain('mine');
+    expect(opened(ordered)).toEqual([]);
   });
 
   it('withdraws once the shortage ends (ore reaches 20)', () => {
     let r = petitionsEverySecond(hamlet(30));
-    expect(r.petitions).toHaveLength(1);
+    expect(r.petitions.map((p) => p.building)).toContain('mine');
     r = { ...r, stores: { ...r.stores, ore: 25 } };
     for (let i = 0; i < PETITION.backerEvery * 4; i++)
       r = petitionsEverySecond({ ...r, time: r.time + 1 });
-    expect(r.petitions).toEqual([]);
-    expect(r.chronicle.at(-1)!.text).toBe('The Mine petition is withdrawn: no one backs it now.');
+    expect(r.petitions.map((p) => p.building)).not.toContain('mine');
+    expect(r.chronicle.map((e) => e.text)).toContain(
+      'The Mine petition is withdrawn: no one backs it now.',
+    );
   });
 });
 
@@ -401,12 +375,14 @@ describe('the Blacksmith petition (§8)', () => {
     staffed(
       {
         ...works(14, { mine: 1, ...built }, { ore: 30 }),
-        refusedUntil: { ...ALL_REFUSED, blacksmith: 0 },
         ...fields,
       },
       { farmer: 4, woodcutter: 2, miner: 3, builder: 3 },
     );
-  const opened = (r: Realm) => petitionsEverySecond(r).petitions.map((p) => p.building);
+  const opened = (r: Realm) =>
+    petitionsEverySecond(r)
+      .petitions.map((p) => p.building)
+      .filter((b) => b === 'blacksmith');
 
   it('opens once a Mine stands, 10 workers have no tool, tools are under 5 and every smith place is filled', () => {
     expect(workers(lacking())).toBe(12);
@@ -451,7 +427,7 @@ describe('the Blacksmith petition (§8)', () => {
     expect(opened(staffed(base, { ...base.jobs, smith: 1 }))).toEqual(['blacksmith']);
   });
 
-  it('is granted into a Blacksmith site that costs 60 wood and 20 ore', () => {
+  it('shows why, and ordering it fulfils the petition: a Blacksmith site that costs 60 wood and 20 ore', () => {
     const r = {
       ...petitionsEverySecond(lacking({ stores: { ...works(1).stores, ore: 30, wood: 100 } })),
       queue: [],
@@ -461,10 +437,11 @@ describe('the Blacksmith petition (§8)', () => {
       name: 'Blacksmith',
       cost: { wood: 60, ore: 20 },
       gives: 'Smiths make tools from ore and wood (1 smith place)',
-      blocked: null,
+      why: 'Workers are going without tools and the smiths have none in store.',
     });
-    const granted = grant(r, 'blacksmith');
-    expect(granted.queue.map((o) => o.building)).toEqual(['blacksmith']);
+    const ordered = order(r, 'blacksmith');
+    expect(ordered.queue.map((o) => o.building)).toEqual(['blacksmith']);
+    expect(ordered.petitions.map((p) => p.building)).not.toContain('blacksmith');
     expect(PETITION_RULES.blacksmith).toBeDefined();
   });
 });
@@ -841,7 +818,7 @@ describe('Rich vein needs a Mine (§12)', () => {
     // stands; without one the same roll must pick another event, never a vein. (One seed, not a
     // sweep of both: each run replays an hour, and CI runners are slow, #199.)
     const events = (seed: number, mine: number) => {
-      const r: Realm = { ...createRealm(seed), refusedUntil: ALL_REFUSED };
+      const r: Realm = createRealm(seed);
       const next = tick({ ...r, buildings: { ...r.buildings, mine } }, 3700, awayFrom(r));
       return next.chronicle.filter((c) => c.kind === 'events').map((c) => c.text);
     };

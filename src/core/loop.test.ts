@@ -41,15 +41,9 @@ describe('advance', () => {
   });
 
   it('caps a single catch-up and drops the surplus', () => {
-    // Every petition refused for good, so no waiting petition sours the mood; replayed as time away, so no
-    // one leaves and the realm lasts all day (§11).
+    // Replayed as time away, so no petition opens and no one leaves: the realm lasts all day (§11).
     const first = createRealm(1);
-    const refused = { ...first.refusedUntil, mill: Infinity, mine: Infinity, storehouse: Infinity };
-    const { realm, pending } = advance(
-      { ...first, refusedUntil: refused },
-      MAX_CATCHUP * 3,
-      awayFrom(first),
-    );
+    const { realm, pending } = advance(first, MAX_CATCHUP * 3, awayFrom(first));
     expect(realm.time).toBe(MAX_CATCHUP);
     expect(pending).toBe(0);
   });
@@ -72,8 +66,6 @@ const neverStarts = {
   started: false,
   waiting: false,
   by: 'command' as const,
-  share: 0,
-  lift: 0,
 };
 
 /**

@@ -136,7 +136,7 @@ export const CONSTRUCTIONS = [...BUILDINGS, 'storehouse', 'wall'] as const;
 export type Construction = (typeof CONSTRUCTIONS)[number];
 
 /** Who can ask for a building site (§6); the queue places each kind in its own part. */
-export const REQUESTERS = ['command', 'petition', 'people'] as const;
+export const REQUESTERS = ['command', 'people'] as const;
 
 export type Requester = (typeof REQUESTERS)[number];
 
@@ -146,12 +146,8 @@ export type Requester = (typeof REQUESTERS)[number];
  */
 export interface Order {
   building: Construction;
-  /** Who asked for the site (§6): the lord's command, a granted petition (§8) or the people themselves. */
+  /** Who asked for the site (§6): the lord's command or the people themselves. */
   by: Requester;
-  /** For a granted petition: its backer share when granted, so a cancel can refuse it by the same share (§6); 0 otherwise. */
-  share: number;
-  /** For a granted petition: the mood the grant lifted, taken back if the site is cancelled (§6); 0 otherwise. */
-  lift: number;
   /** How many it builds: 1 to BUILD_MAX of a building, 1 for a Storehouse level. */
   count: number;
   /** What it costs, taken when work starts and refunded (up to the caps) on cancel. */
@@ -160,6 +156,8 @@ export interface Order {
   started: boolean;
   /** True once the Chronicle has said it waits for its cost, so it says so once (§6). */
   waiting: boolean;
+  /** Seconds the petition this order fulfilled had waited toward a strike (§8), given back if the order is cancelled. */
+  waited?: number;
   /** Build work needed, in builder-seconds. */
   work: number;
   /** Build work done so far. */
@@ -187,10 +185,6 @@ export type Faction = (typeof FACTIONS)[number];
 
 /** One faction's mood toward the lord (§8). */
 export interface FactionState {
-  /** How much it asks of the lord, 0 to 3: each petition granted adds 1, each refusal and each calm stretch takes 1 off. */
-  demand: number;
-  /** Whole seconds since its demand last rose or fell, up to 10 years; at 10 years demand falls by 1 (§8). */
-  calm: number;
   /** Seconds of strike left, 0 when it works (§8). */
   strike: number;
 }
@@ -371,15 +365,13 @@ export interface Realm {
   cards: OpenCard[];
   /** Disasters still running (§12), at most one of each kind. */
   timed: TimedEffect[];
-  /** Game time until which each building's refused petition can't return (§8); 0 or past for none. */
-  refusedUntil: Record<Construction, number>;
   /** Whole seconds each store has sat at its cap, up to a year, 0 below it (§8). */
   atCap: Record<Resource, number>;
   /** Taverns supplied with flour and with grain for this second, and the supplied Taverns that also serve ale, decided once a second (§7); at most the Taverns with a keeper. */
   tavernSupply: { flour: number; grain: number; ale: number };
   /** Whole seconds mood has been under 50, up to a year, 0 at 50 or more; it waits while away (§8, §11). */
   lowMood: number;
-  /** Each faction's demand and strike (§8). */
+  /** Each faction's strike (§8). */
   factions: Record<Faction, FactionState>;
   /** Goals already reached, in the order reached (§10). */
   goals: Goal[];

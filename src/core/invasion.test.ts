@@ -799,7 +799,7 @@ describe('burning (design §22)', () => {
     // The lord answers petitions once a second, as the runner's lord does (§18), so unanswered
     // petitions don't sour the mood and empty the realm: only the invasions are on trial.
     for (let i = 0; i < 40 * 60; i++) {
-      r = advance(decide(r, 'grant-affordable'), 1).realm;
+      r = advance(decide(r, 'build-suggested'), 1).realm;
       expect(isFallen(r)).toBe(false);
     }
     expect(r.invasions.lost).toBeGreaterThanOrEqual(35);

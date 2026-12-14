@@ -6,34 +6,20 @@ import type { PetitionView } from '../core/petitions.ts';
  * icon buttons' full names and the expanded details. Pure, so it is unit-tested.
  */
 
-/** A petition's collapsed line: "Mill · Farmers · 90 of 763 back it", then "· refuses Mine" when a grant would refuse another. */
+/** A petition's collapsed line: "Mill · Farmers · 90 of 763 back it · Too few Mills to grind flour for everyone." */
 export function petitionLine(p: PetitionView): string {
-  const line = `${p.label} · ${p.faction} · ${p.backers} of ${p.people} back it`;
-  return p.blocks.length > 0 ? `${line} · refuses ${p.blocks.join(', ')}` : line;
+  return `${p.label} · ${p.faction} · ${p.backers} of ${p.people} back it · ${p.why}`;
 }
 
-/** A petition's expanded details, one per line: faction, cost, gives, what a grant refuses, can it be granted. */
+/** A petition's expanded details, one per line: faction, urgency, why, cost, gives. A petition is a suggestion: the lord orders the building from the Buildings tile to fulfil it. */
 export function petitionDetails(p: PetitionView, category: string, cost: string): string {
   const lines = [
     `${p.faction} · ${category} · ${p.backers} of ${p.people} · urgency ${Math.round(p.share * 100)}% of the people`,
+    `Why: ${p.why}`,
     `Costs ${cost}.`,
   ];
   if (p.gives) lines.push(`Gives: ${p.gives}.`);
-  if (p.blocks.length > 0) lines.push(`A grant would refuse: ${p.blocks.join(', ')}.`);
-  lines.push(p.blocked === null ? 'Can be granted now.' : `Can't grant: ${p.blocked}.`);
   return lines.join('\n');
-}
-
-/** The Grant icon's tooltip and accessible name; a greyed one says why, a conflicting one says what it refuses. */
-export function grantName(p: PetitionView): string {
-  const base =
-    p.blocked === null ? `Grant ${p.label}` : `Grant ${p.label}: can't grant, ${p.blocked}`;
-  if (p.blocks.length === 0) return base;
-  return `${base}${p.blocked === null ? ':' : ';'} also refuses ${p.blocks.join(', ')}`;
-}
-
-export function refuseName(p: PetitionView): string {
-  return `Refuse ${p.label}`;
 }
 
 /** An event's collapsed line: its title and the years it has left. */

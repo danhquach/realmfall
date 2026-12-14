@@ -32,7 +32,6 @@ import {
   population,
   queued,
   rates,
-  refuse,
   shortfall,
   sortJobs,
   storeCaps,
@@ -228,7 +227,7 @@ describe('orchardists (§4)', () => {
     expect([...counts]).toHaveLength(1);
   });
 
-  // The grant-affordable run with its orchards ordered whenever affordable, up to `cap`: the number of times the
+  // The build-suggested run with its orchards ordered whenever affordable, up to `cap`: the number of times the
   // orchardists turn round within 5 s while no building, queue, population or whole tool in store changes.
   const turns = (seed: number, cap: number): number => {
     let r = createRealm(seed);
@@ -238,8 +237,7 @@ describe('orchardists (§4)', () => {
     let before = 0;
     let lastSig = '';
     for (let s = 0; s < 150 * YEAR_SECONDS; s++) {
-      r = r.petitions.some((p) => p.building === 'orchard') ? refuse(r, 'orchard') : r;
-      r = decide(r, 'grant-affordable');
+      r = decide(r, 'build-suggested');
       if (
         r.buildings.orchard + queued(r, 'orchard') < cap &&
         canAfford(r, orderCost(r, 'orchard')) &&
@@ -649,13 +647,13 @@ describe('a realm with Apple orchards feeds more people per farmer (§3, §4)', 
     },
   );
 
-  /** 100 years of `grant-affordable`, with `orchards` Apple orchards ordered as soon as they can be paid for; the mean over the years of people per farmer. */
+  /** 100 years of `build-suggested`, with `orchards` Apple orchards ordered as soon as they can be paid for; the mean over the years of people per farmer. */
   function play(seed: number, orchards: number) {
     let r = createRealm(seed);
     let sum = 0;
     let years = 0;
     for (let s = 0; s < 100 * YEAR_SECONDS; s++) {
-      let next = decide(r, 'grant-affordable');
+      let next = decide(r, 'build-suggested');
       const have =
         next.buildings.orchard + next.queue.filter((o) => o.building === 'orchard').length;
       if (

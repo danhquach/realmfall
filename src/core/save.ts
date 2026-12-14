@@ -41,7 +41,7 @@ import {
   type Order,
   type Petition,
   type FactionState,
-  DEMAND,
+  STRIKE,
   FACTIONS,
   type Facts,
   type Realm,
@@ -52,7 +52,7 @@ import {
 } from './realm.ts';
 
 /** Bump when the saved shape changes; a save of any other version starts a new game. */
-export const SAVE_VERSION = 31;
+export const SAVE_VERSION = 32;
 
 /**
  * Bounds that keep a hand-edited save from freezing the page: the simulation
@@ -187,27 +187,18 @@ function order(v: unknown): Order {
   const waiting = bool(own(o, 'waiting'));
   // A site not started has taken nothing and has no work done; only a site not started waits (§6).
   if ((!started && done !== 0) || (started && waiting)) fail();
-  const by = oneOf(own(o, 'by'), REQUESTERS);
-  // Only a granted petition carries its backer share and mood lift, and a grant lifts by at most 10 × share (§8).
-  const share = num(own(o, 'share'), 0, 1);
-  const lift = num(own(o, 'lift'), 0, PETITION.grantLift);
-  if (
-    by !== 'petition'
-      ? share !== 0 || lift !== 0
-      : !(share > 0) || lift > PETITION.grantLift * share
-  )
-    fail();
+  // The wait of the petition the order fulfilled (§8), if it had waited; under a strike's start (§8).
+  const waited = own(o, 'waited');
   return {
     building,
-    by,
-    share,
-    lift,
+    by: oneOf(own(o, 'by'), REQUESTERS),
     count: int(own(o, 'count'), 1, most),
     cost,
     work,
     done,
     started,
     waiting,
+    ...(waited === undefined ? {} : { waited: int(waited, 1, STRIKE.after - 1) }),
   };
 }
 
@@ -220,7 +211,7 @@ function petition(v: unknown): Petition {
     // Play never banks a whole step: each 4 s moves a backer (§8).
     timer: int(own(o, 'timer'), 0, PETITION.backerEvery - 1),
     // A count reaching a strike starts over, so it stays under the strike's wait (§8).
-    waited: int(own(o, 'waited'), 0, DEMAND.strikeAfter - 1),
+    waited: int(own(o, 'waited'), 0, STRIKE.after - 1),
   };
 }
 
@@ -270,13 +261,10 @@ function timed(v: unknown): TimedEffect[] {
   return list;
 }
 
-/** A faction's demand 0 to 3, the calm seconds under 10 years (0 with no demand) and the strike seconds left (§8). */
+/** A faction's strike seconds left, no more than a full strike (§8). */
 function faction(v: unknown): FactionState {
   const o = obj(v);
-  const demand = int(own(o, 'demand'), 0, DEMAND.max);
-  const calm = int(own(o, 'calm'), 0, DEMAND.calm - 1);
-  if (demand === 0 && calm !== 0) fail();
-  return { demand, calm, strike: int(own(o, 'strike'), 0, DEMAND.strike) };
+  return { strike: int(own(o, 'strike'), 0, STRIKE.lasts) };
 }
 
 /** A recruit in training (§21): a unit type from the list and its time left, no more than a full training. */
@@ -449,10 +437,6 @@ function realm(v: unknown): Realm {
     petitions,
     cards: cards(own(o, 'cards')),
     timed: timed(own(o, 'timed')),
-    // A refusal's cool-off ends at most 5 years from now (§8).
-    refusedUntil: record(own(o, 'refusedUntil'), CONSTRUCTIONS, (x) =>
-      num(x, 0, time + PETITION.coolOff),
-    ),
     atCap: record(own(o, 'atCap'), RESOURCES, (x) => int(x, 0, YEAR_SECONDS)),
     // Whole seconds under 50, counted up to a year (§8).
     lowMood: int(own(o, 'lowMood'), 0, YEAR_SECONDS),

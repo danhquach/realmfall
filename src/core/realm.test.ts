@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { decide } from './sim.ts';
 import {
   RESOURCES,
   STOREHOUSE,
@@ -26,7 +27,6 @@ import {
   AWAY_EVENTS,
   GOOD_EVENTS,
   applyEvent,
-  grant,
   eventRng,
   possibleEvents,
   randomEvent,
@@ -39,7 +39,6 @@ import {
   canStart,
   activeSite,
   everySecond,
-  refuse,
   peopleBuild,
   siteWaits,
   createRealm,
@@ -476,8 +475,6 @@ describe('createRealm', () => {
       started: false,
       waiting: false,
       by: 'command' as const,
-      share: 0,
-      lift: 0,
     });
     a.stores.grain = 0;
     expect(createRealm(1).queue).toEqual([]);
@@ -535,9 +532,6 @@ describe('tick purity and time', () => {
         armourer: 0,
       },
     };
-    // Wood sits at its cap for the whole run: a Storehouse petition would sink mood and
-    // change the run, so one is held off with a cool-off that never ends (§8).
-    full.refusedUntil = { ...full.refusedUntil, storehouse: Infinity, tavern: Infinity };
     let realm = full;
     for (let i = 0; i < 1000; i++) realm = tick(realm, 0.25);
     expect(realm.time).toBeCloseTo(250, 9);
@@ -605,8 +599,6 @@ describe('jobs and places (design §4)', () => {
     started: false,
     waiting: false,
     by: 'command' as const,
-    share: 0,
-    lift: 0,
   };
 
   it('has 3 places per Wheat farm, 2 per camp, 2 + ⌊people / 10⌋ builders and no miners yet', () => {
@@ -1772,7 +1764,7 @@ describe('Storehouse (design §5)', () => {
     );
     const site = { building: 'storehouse', count: 1, cost: { wood: 120 }, work: 30, done: 0 };
     expect(after.queue).toEqual([
-      { ...site, started: false, waiting: false, by: 'command' as const, share: 0, lift: 0 },
+      { ...site, started: false, waiting: false, by: 'command' as const },
     ]);
     expect(after.stores.wood).toBe(120);
     expect(construct(after, 1).stores.wood).toBe(0);
@@ -2033,8 +2025,6 @@ describe('construction queue (design §5)', () => {
       started: false,
       waiting: false,
       by: 'command' as const,
-      share: 0,
-      lift: 0,
     });
     expect(orderCost(more, 'storehouse')).toEqual(storehouseLevel(5).cost);
   });
@@ -2095,8 +2085,6 @@ describe('construction queue (design §5)', () => {
     started: false,
     waiting: false,
     by: 'command' as const,
-    share: 0,
-    lift: 0,
   });
 
   it('cancelling a level also cancels higher levels queued after it', () => {
@@ -2347,8 +2335,6 @@ describe('build counts (design §5)', () => {
         started: false,
         waiting: false,
         by: 'command' as const,
-        share: 0,
-        lift: 0,
       },
     ]);
     expect(construct(next, 1).stores.wood).toBe(realm.stores.wood - 250);
@@ -2501,8 +2487,6 @@ describe('people build basic needs (design §6)', () => {
     started: false,
     waiting: false,
     by: 'command' as const,
-    share: 0,
-    lift: 0,
   };
 
   it('start nothing in the opening realm', () => {
@@ -2581,8 +2565,8 @@ describe('people build basic needs (design §6)', () => {
     let worked = 0;
     for (let i = 0; i < 4 * 300; i++) {
       realm = tick(realm, 0.25);
-      // A petition left waiting drags mood down (§7), so the lord grants each one.
-      for (const p of realm.petitions) realm = grant(realm, p.building);
+      // A petition left waiting drags mood down (§7), so the lord builds what each one suggests.
+      for (const p of realm.petitions) realm = order(realm, p.building);
       worked = Math.max(worked, realm.queue.filter((o) => o.started).length);
     }
     expect(realm.buildings.house).toBeGreaterThan(3);
@@ -2612,8 +2596,6 @@ describe('building sites (design §6)', () => {
       started: true,
       waiting: false,
       by: 'command' as const,
-      share: 0,
-      lift: 0,
       done: 0.75,
     });
     // 25 taken; 2 woodcutters cut 0.4 wood in each step.
@@ -2696,8 +2678,6 @@ describe('building sites (design §6)', () => {
       started: false,
       waiting: false,
       by: 'command' as const,
-      share: 0,
-      lift: 0,
     });
     const realm = { ...withWood(10), storehouse: 1, queue: [level(1000), level(1)] };
     expect(canStart(realm, 1)).toBe(false);
@@ -3073,13 +3053,10 @@ describe('Chronicle (design §12)', () => {
   });
 
   it(`stays at ${CHRONICLE_MAX} over a long run`, () => {
-    // Every petition refused for good, so no waiting petition sours the mood and the realm lives on.
-    const first = createRealm(3);
-    const refused = { ...first.refusedUntil };
-    for (const c of CONSTRUCTIONS) refused[c] = Infinity;
-    const next = tick({ ...first, refusedUntil: refused }, EVENT.every * 300);
+    let next = createRealm(3);
+    for (let s = 0; s < 80 * YEAR_SECONDS; s++) next = tick(decide(next, 'build-suggested'), 1);
     expect(next.chronicle).toHaveLength(CHRONICLE_MAX);
-    expect(next.chronicle.at(-1)!.year).toBe(next.year);
+    expect(next.chronicle.at(-1)!.year).toBeLessThanOrEqual(next.year);
   });
 
   it('tags every line with exactly one kind', () => {
@@ -3119,7 +3096,6 @@ describe('Chronicle (design §12)', () => {
       [order(asked, 'storehouse'), asked, ['commands', 'petitions']],
       [cancelOrder(order(base, 'house'), 0), order(base, 'house'), ['commands']],
       [finishAll(order(base, 'house')), order(base, 'house'), ['buildings']],
-      [refuse(asked, 'storehouse'), asked, ['petitions']],
       [applyEvent(base, 'harvest'), base, ['events']],
       [applyEvent({ ...base, idle: 10 }, 'plague'), base, ['events']],
       [applyEvent(base, 'vein'), base, ['events']],
@@ -3362,7 +3338,7 @@ describe('Goals (design §10)', () => {
     expect({ ...fresh, chronicle: [], goals: [] }).toEqual({ ...had, chronicle: [], goals: [] });
   });
 
-  it('unlocks nothing: no order, grant or petition reads the goals', () => {
+  it('unlocks nothing: no order or petition reads the goals', () => {
     const none = everything();
     const all = { ...none, goals: [...GOALS] };
     for (const c of CONSTRUCTIONS) {

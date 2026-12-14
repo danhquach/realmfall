@@ -7,7 +7,6 @@ import {
   conquerRival,
   createRealm,
   everySecond,
-  grant,
   isFallen,
   moodTarget,
   order,
@@ -23,7 +22,7 @@ import {
   train,
   type Realm,
 } from './realm.ts';
-import { CARD, DEMAND, PETITION, YEAR_SECONDS, openCard } from './realm.ts';
+import { CARD, STRIKE, PETITION, YEAR_SECONDS, openCard } from './realm.ts';
 import { SAVE_LIMITS, SAVE_VERSION, parse, parseSave, serialize } from './save.ts';
 
 /**
@@ -165,8 +164,6 @@ describe('save round trip', () => {
       started: true,
       waiting: false,
       by: 'command',
-      share: 0,
-      lift: 0,
     });
     expect(realm.queue[0]!.done).toBeGreaterThan(0);
     expect(realm.queue[1]).toMatchObject({ started: false, done: 0 });
@@ -208,7 +205,7 @@ describe('save round trip', () => {
     };
     const stores = { ...(old.realm.stores as object), gold: 40, weapons: 0 };
     const v4 = { ...old, version: 4, realm: { ...old.realm, ...parked, stores } };
-    expect(SAVE_VERSION).toBe(31);
+    expect(SAVE_VERSION).toBe(32);
     expect(parse(JSON.stringify(v4))).toBeNull();
   });
 
@@ -552,8 +549,6 @@ describe('parse rejects bad saves', () => {
           started: true,
           waiting: false,
           by: 'command',
-          share: 0,
-          lift: 0,
         },
       ],
     ],
@@ -569,8 +564,6 @@ describe('parse rejects bad saves', () => {
           started: true,
           waiting: false,
           by: 'command',
-          share: 0,
-          lift: 0,
         },
       ],
     ],
@@ -586,8 +579,6 @@ describe('parse rejects bad saves', () => {
           started: true,
           waiting: false,
           by: 'command',
-          share: 0,
-          lift: 0,
         },
       ],
     ],
@@ -603,8 +594,6 @@ describe('parse rejects bad saves', () => {
           started: true,
           waiting: false,
           by: 'command',
-          share: 0,
-          lift: 0,
         },
       ],
     ],
@@ -620,8 +609,6 @@ describe('parse rejects bad saves', () => {
           started: true,
           waiting: false,
           by: 'command',
-          share: 0,
-          lift: 0,
         },
       ],
     ],
@@ -637,8 +624,6 @@ describe('parse rejects bad saves', () => {
           started: true,
           waiting: false,
           by: 'command',
-          share: 0,
-          lift: 0,
         },
       ],
     ],
@@ -654,8 +639,6 @@ describe('parse rejects bad saves', () => {
           started: true,
           waiting: false,
           by: 'command',
-          share: 0,
-          lift: 0,
         },
       ],
     ],
@@ -671,8 +654,6 @@ describe('parse rejects bad saves', () => {
           started: true,
           waiting: false,
           by: 'command',
-          share: 0,
-          lift: 0,
         },
       ],
     ], // Infinity reads back as null
@@ -688,8 +669,6 @@ describe('parse rejects bad saves', () => {
           started: true,
           waiting: false,
           by: 'command',
-          share: 0,
-          lift: 0,
         },
       ],
     ],
@@ -705,8 +684,6 @@ describe('parse rejects bad saves', () => {
           started: true,
           waiting: false,
           by: 'command',
-          share: 0,
-          lift: 0,
         },
       ],
     ],
@@ -722,8 +699,6 @@ describe('parse rejects bad saves', () => {
           started: true,
           waiting: false,
           by: 'command',
-          share: 0,
-          lift: 0,
         },
       ],
     ], // more done than needed
@@ -798,8 +773,6 @@ describe('building sites in a save (§6)', () => {
       done: 0,
       waiting: false,
       by: 'command',
-      share: 0,
-      lift: 0,
     };
     const save = saved();
     save.realm.queue = [
@@ -817,13 +790,11 @@ describe('building sites in a save (§6)', () => {
   it('keeps a waiting site waiting, so its line is not written twice', () => {
     const save = saved();
     const queue = save.realm.queue as Record<string, unknown>[];
-    queue[1] = { ...queue[1], waiting: true, by: 'command', share: 0, lift: 0 };
+    queue[1] = { ...queue[1], waiting: true, by: 'command' };
     expect(parse(JSON.stringify(save))!.queue[1]).toMatchObject({
       started: false,
       waiting: true,
       by: 'command',
-      share: 0,
-      lift: 0,
     });
   });
 });
@@ -998,7 +969,7 @@ describe('millers and Mills in a save (§4, §5)', () => {
     expect(parse(JSON.stringify({ ...v17, version: SAVE_VERSION }))).toBeNull();
   });
 
-  it('refuses a queued site or a cool-off under the old "farm" id', () => {
+  it('refuses a queued site under the old "farm" id', () => {
     const save = saved();
     const site = {
       building: 'farm',
@@ -1009,12 +980,8 @@ describe('millers and Mills in a save (§4, §5)', () => {
       started: false,
       waiting: false,
       by: 'command',
-      share: 0,
-      lift: 0,
     };
     expect(parse(JSON.stringify({ ...save, realm: { ...save.realm, queue: [site] } }))).toBeNull();
-    const refusedUntil = { ...(save.realm.refusedUntil as object), farm: 0 };
-    expect(parse(JSON.stringify({ ...save, realm: { ...save.realm, refusedUntil } }))).toBeNull();
   });
 
   it('round-trips the goals reached, in the order reached', () => {
@@ -1038,8 +1005,6 @@ describe('construction queue in a save', () => {
     started: true,
     waiting: false,
     by: 'command',
-    share: 0,
-    lift: 0,
   };
 
   it('keeps Storehouse level plus queued levels within the save limit', () => {
@@ -1059,8 +1024,6 @@ describe('construction queue in a save', () => {
       started: true,
       waiting: false,
       by: 'command',
-      share: 0,
-      lift: 0,
     };
     expect(parse(withQueue({ queue: [free] }))!.queue).toEqual([free]);
   });
@@ -1069,7 +1032,7 @@ describe('construction queue in a save', () => {
     const order = JSON.parse(
       '{"__proto__":{"polluted":true},"extra":1,"building":"house","count":1,' +
         '"cost":{"__proto__":{"polluted":true},"wood":25,"iron":3},"work":20,"done":5,"started":true,"waiting":false,' +
-        '"by":"command","share":0,"lift":0}',
+        '"by":"command"}',
     );
     const loaded = parse(withQueue({ queue: [order] }))!;
     expect(loaded.queue).toEqual([
@@ -1082,8 +1045,6 @@ describe('construction queue in a save', () => {
         started: true,
         waiting: false,
         by: 'command',
-        share: 0,
-        lift: 0,
       },
     ]);
     expect(Object.getPrototypeOf(loaded.queue[0])).toBe(Object.prototype);
@@ -1101,8 +1062,6 @@ describe('construction queue in a save', () => {
       started: true,
       waiting: false,
       by: 'command',
-      share: 0,
-      lift: 0,
     };
     const realm = parse(withQueue({ queue: [huge] }))!;
     const cancelled = cancelOrder(realm, 0);
@@ -1120,8 +1079,6 @@ describe('construction queue in a save', () => {
       started: true,
       waiting: false,
       by: 'command',
-      share: 0,
-      lift: 0,
     };
     const realm = parse(withQueue({ queue: [tiny] }))!;
     expect(realm.queue).toEqual([tiny]);
@@ -1138,8 +1095,6 @@ describe('construction queue in a save', () => {
       started: false,
       waiting: false,
       by: 'command',
-      share: 0,
-      lift: 0,
     };
     const realm = parse(withQueue({ queue: Array(QUEUE_MAX).fill(big) }))!;
     const view = queueView({ ...realm, jobs: { ...realm.jobs, builder: 1 } });
@@ -1157,8 +1112,6 @@ describe('construction queue in a save', () => {
       started: false,
       waiting: false,
       by: 'command',
-      share: 0,
-      lift: 0,
     };
     const save = saved();
     Object.assign(save.realm, {
@@ -1232,8 +1185,6 @@ describe('levels and build counts in a save', () => {
     started: true,
     waiting: false,
     by: 'command',
-    share: 0,
-    lift: 0,
     ...fields,
   });
   const withQueue = (queue: unknown[], buildings: Record<string, unknown> = {}) => {
@@ -1258,8 +1209,6 @@ describe('levels and build counts in a save', () => {
           started: true,
           waiting: false,
           by: 'command',
-          share: 0,
-          lift: 0,
         },
       ],
     };
@@ -1517,7 +1466,7 @@ describe('late game', () => {
 });
 
 describe('petitions in a save (§8)', () => {
-  /** A played realm with one open petition, a granted petition's site in the queue, a cool-off and a store at its cap. */
+  /** A played realm with one open petition, an ordered site in the queue and a store at its cap. */
   function petitioned(): Realm {
     const base = played();
     const asked = { building: 'storehouse' as const, backers: 3, timer: 2, waited: 0 };
@@ -1529,13 +1478,8 @@ describe('petitions in a save (§8)', () => {
       stores: { ...base.stores, wood: 150 },
       atCap: { ...base.atCap, wood: 5 },
     };
-    // A site from a granted petition sits in the queue; the open petition is another one asked later.
-    const sited = grant(open, 'storehouse');
-    return {
-      ...sited,
-      petitions: [asked],
-      refusedUntil: { ...sited.refusedUntil, house: sited.time + 17.5 },
-    };
+    // A site the lord ordered sits in the queue; the open petition is another one asked later.
+    return { ...order(open, 'storehouse'), petitions: [asked] };
   }
 
   /** The save of petitioned() with `fields` of its realm replaced. */
@@ -1548,11 +1492,10 @@ describe('petitions in a save (§8)', () => {
   const open = { building: 'storehouse', backers: 3, timer: 2, waited: 0 };
   const site = () => saved(petitioned()).realm.queue as Record<string, unknown>[];
 
-  it("restores petitions, the cool-offs, the at-cap counts and a granted petition's site exactly", () => {
+  it("restores petitions, the at-cap counts and an ordered petition's site exactly", () => {
     const realm = petitioned();
     expect(realm.petitions).toHaveLength(1);
-    expect(realm.queue.some((o) => o.by === 'petition' && o.lift > 0 && o.share > 0)).toBe(true);
-    expect(realm.refusedUntil.house).toBeGreaterThan(0);
+    expect(realm.queue.some((o) => o.building === 'storehouse' && o.by === 'command')).toBe(true);
     expect(parse(serialize(realm))).toEqual(realm);
   });
 
@@ -1563,14 +1506,7 @@ describe('petitions in a save (§8)', () => {
 
   it.each([
     [['petitions']],
-    [['refusedUntil']],
     [['atCap']],
-    [['refusedUntil', 'house']],
-    [['refusedUntil', 'storehouse']],
-    [['refusedUntil', 'mill']],
-    [['refusedUntil', 'mine']],
-    [['refusedUntil', 'blacksmith']],
-    [['refusedUntil', 'tavern']],
     [['lowMood']],
     [['jobs', 'keeper']],
     [['buildings', 'tavern']],
@@ -1587,9 +1523,9 @@ describe('petitions in a save (§8)', () => {
     expect(parse(JSON.stringify(save))).toBeNull();
   });
 
-  it.each(['by', 'share', 'lift'])('rejects a site without its %s', (key) => {
+  it('rejects a site without its requester', () => {
     const save = saved(petitioned());
-    delete (save.realm.queue as Record<string, unknown>[])[0]![key];
+    delete (save.realm.queue as Record<string, unknown>[])[0]!.by;
     expect(parse(JSON.stringify(save))).toBeNull();
   });
 
@@ -1620,7 +1556,7 @@ describe('petitions in a save (§8)', () => {
     ['a fractional wait', [{ ...open, waited: 0.5 }]],
     ['a string wait', [{ ...open, waited: '1' }]],
     ['NaN for a wait (saved as null)', [{ ...open, waited: null }]],
-    ['a wait that has reached a strike', [{ ...open, waited: DEMAND.strikeAfter }]],
+    ['a wait that has reached a strike', [{ ...open, waited: STRIKE.after }]],
     ['an absurd wait', [{ ...open, waited: 1e301 }]],
     ['a flood of petitions', Array.from({ length: 10_000 }, () => open)],
   ])('rejects petitions that are %s', (_, petitions) => {
@@ -1647,59 +1583,42 @@ describe('petitions in a save (§8)', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  /** Every building a cool-off is kept for: the petitionable ones and the Storehouse, and the ones no petition asks for yet. */
-  const COOL_OFFS = [
-    'house',
-    'wheatFarm',
-    'camp',
-    'mill',
-    'mine',
-    'blacksmith',
-    'storehouse',
-  ] as const;
-
-  const until = (key: string, value: unknown) => {
+  it('does not copy the removed fields of the old model: no cool-offs, shares, lifts or demands reach the realm', () => {
     const save = saved(petitioned());
-    (save.realm.refusedUntil as Record<string, unknown>)[key] = value;
-    return JSON.stringify(save);
-  };
-
-  it.each([
-    ['negative', -1],
-    ['a string', '5'],
-    ['null', null],
-    ['an object', {}],
-    ['more than 5 years from now', 1e6],
-    ['past any real time', 1e300],
-  ])('rejects a cool-off that is %s', (_, value) => {
-    for (const key of COOL_OFFS) expect(parse(until(key, value))).toBeNull();
+    const r = save.realm as Record<string, unknown>;
+    r.refusedUntil = { house: 5 };
+    (r.queue as Record<string, unknown>[])[0]!.share = 0.5;
+    (r.queue as Record<string, unknown>[])[0]!.lift = 3;
+    const factions = r.factions as Record<string, Record<string, unknown>>;
+    factions.farmers!.demand = 3;
+    factions.farmers!.calm = 9;
+    const loaded = parse(JSON.stringify(save))!;
+    expect(loaded).not.toBeNull();
+    expect(loaded).not.toHaveProperty('refusedUntil');
+    expect(loaded.queue[0]).not.toHaveProperty('share');
+    expect(loaded.queue[0]).not.toHaveProperty('lift');
+    expect(loaded.factions.farmers).toEqual({ strike: 0 });
   });
 
-  it.each(COOL_OFFS)('rejects a %s cool-off that JSON reads as Infinity', (key) => {
-    const save = until(key, 12345.5).replace('12345.5', '1e999');
-    expect(JSON.parse(save).realm.refusedUntil[key]).toBe(Infinity);
-    expect(parse(save)).toBeNull();
-  });
-
-  it.each(COOL_OFFS)('accepts a %s cool-off ending exactly 5 years from now, and none', (key) => {
-    const realm = petitioned();
-    const end = realm.time + PETITION.coolOff;
-    expect(parse(until(key, end))!.refusedUntil[key]).toBe(end);
-    expect(parse(until(key, 0))!.refusedUntil[key]).toBe(0);
-  });
-
-  it('rejects an unknown or __proto__ key in the cool-offs', () => {
-    for (const key of ['castle', 'constructor']) {
-      const save = saved(petitioned());
-      (save.realm.refusedUntil as Record<string, unknown>)[key] = 0;
-      expect(parse(JSON.stringify(save))).toBeNull();
+  it('keeps the wait an order carries from its fulfilled petition, and rejects a hostile one', () => {
+    const ok = saved(petitioned());
+    (ok.realm.queue as Record<string, unknown>[])[0]!.waited = 100;
+    expect(parse(JSON.stringify(ok))!.queue[0]!.waited).toBe(100);
+    for (const bad of [
+      0,
+      -1,
+      1.5,
+      '5',
+      null,
+      1e300,
+      20 * YEAR_SECONDS,
+      JSON.parse('{"__proto__":{"x":1}}'),
+    ]) {
+      const s = saved(petitioned());
+      (s.realm.queue as Record<string, unknown>[])[0]!.waited = bad;
+      expect(parse(JSON.stringify(s)), String(bad)).toBeNull();
     }
-    const raw = serialize(petitioned()).replace(
-      '"refusedUntil":{',
-      '"refusedUntil":{"__proto__":{"polluted":true},',
-    );
-    expect(parse(raw)).toBeNull();
-    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
   });
 
   const counted = (key: string, value: unknown) => {
@@ -1732,10 +1651,10 @@ describe('petitions in a save (§8)', () => {
 
   const siteWith = (fields: Record<string, unknown>) => {
     const save = saved(petitioned());
-    // The site a grant queued, which sits behind the commands.
+    // The site the order queued.
     const queue = save.realm.queue as Record<string, unknown>[];
     Object.assign(
-      queue.find((o) => o.by === 'petition')!,
+      queue.find((o) => o.building === 'storehouse')!,
       fields,
     );
     return JSON.stringify(save);
@@ -1743,43 +1662,28 @@ describe('petitions in a save (§8)', () => {
 
   it.each([
     ['an unknown requester', { by: 'lord' }],
+    ['the old granted-petition requester', { by: 'petition' }],
     ['__proto__ as requester', { by: '__proto__' }],
     ['a number as requester', { by: 1 }],
     ['null as requester', { by: null }],
-    ['a share below 0', { share: -0.1 }],
-    ['a share above 1', { share: 1.1 }],
-    ['a string share', { share: '0.2' }],
-    ['a null share', { share: null }],
-    ['a negative lift', { lift: -1 }],
-    ['a lift above 10', { lift: 10.5 }],
-    ['a string lift', { lift: '1' }],
-    ['a lift over 10 × its share', { share: 0.1, lift: 2 }],
-    ['a petition site with no share', { share: 0, lift: 0 }],
-  ])('rejects a petition site with %s', (_, fields) => {
+  ])('rejects a site with %s', (_, fields) => {
     expect(parse(siteWith(fields))).toBeNull();
   });
 
   it.each([
     ['a command', 'command'],
     ['a site the people planned', 'people'],
-  ])('rejects %s that carries a share or a lift', (_, by) => {
-    expect(parse(siteWith({ by, share: 0.2, lift: 0 }))).toBeNull();
-    expect(parse(siteWith({ by, share: 0, lift: 1 }))).toBeNull();
-    expect(parse(siteWith({ by, share: 0, lift: 0 }))).not.toBeNull();
+  ])('accepts %s as the requester', (_, by) => {
+    expect(parse(siteWith({ by }))).not.toBeNull();
   });
 
-  it('accepts a petition site whose lift was cut short by mood at 100', () => {
-    expect(parse(siteWith({ by: 'petition', share: 0.5, lift: 0 }))).not.toBeNull();
-    expect(parse(siteWith({ by: 'petition', share: 0.5, lift: 5 }))).not.toBeNull();
-  });
-
-  it("keeps a granted site's share and lift through a load", () => {
+  it("keeps an ordered petition's site through a load", () => {
     const realm = petitioned();
     const loaded = parse(serialize(realm))!;
-    expect(loaded.queue.find((o) => o.by === 'petition')).toEqual(
-      realm.queue.find((o) => o.by === 'petition'),
+    expect(loaded.queue.find((o) => o.building === 'storehouse')).toEqual(
+      realm.queue.find((o) => o.building === 'storehouse'),
     );
-    expect(site().some((o) => o.by === 'petition')).toBe(true);
+    expect(site().some((o) => o.building === 'storehouse' && o.by === 'command')).toBe(true);
   });
 
   it('rejects a save of the version before petitions', () => {
@@ -1825,15 +1729,10 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
     expect(parse(corrupt(['jobs', 'keeper'], value))).toBeNull();
   });
 
-  it('loads a Tavern petition and a Tavern site, and the Tavern cool-off', () => {
+  it('loads a Tavern petition and a Tavern site', () => {
     const base = parse(withTaverns(1, 1))!;
     const petitions = [{ building: 'tavern' as const, backers: 4, timer: 2, waited: 0 }];
-    const loaded: Realm = {
-      ...base,
-      petitions,
-      lowMood: 5,
-      refusedUntil: { ...base.refusedUntil, tavern: base.time + PETITION.coolOff },
-    };
+    const loaded: Realm = { ...base, petitions, lowMood: 5 };
     expect(parse(serialize(loaded))).toEqual(loaded);
     const queued = order({ ...base, stores: { ...base.stores, wood: 500 } }, 'tavern');
     expect(queued.queue.map((o) => o.building)).toContain('tavern');
@@ -1858,15 +1757,8 @@ describe('Tavern keepers, the Tavern and the low-mood count in a save (§4, §5,
     expect(parse(corrupt(['lowMood'], YEAR_SECONDS))!.lowMood).toBe(YEAR_SECONDS);
   });
 
-  it('rejects a Tavern cool-off that is negative, non-finite or past 5 years from now', () => {
-    const time = saved().realm.time as number;
-    for (const bad of [-1, null, '5', {}, time + PETITION.coolOff + 1, 1e300])
-      expect(parse(corrupt(['refusedUntil', 'tavern'], bad))).toBeNull();
-    expect(parse(corrupt(['refusedUntil', 'tavern'], time + PETITION.coolOff))).not.toBeNull();
-  });
-
   it('does not copy __proto__ or unknown keys beside the Tavern fields', () => {
-    for (const field of ['buildings', 'jobs', 'refusedUntil']) {
+    for (const field of ['buildings', 'jobs']) {
       const save = saved();
       const realm = save.realm as Record<string, unknown>;
       const json = JSON.stringify(realm[field]).replace('{', '{"__proto__":{"polluted":true},');
@@ -2040,11 +1932,16 @@ describe('the army in a save (design §21)', () => {
     expect(parse(serialize(createRealm(3)))).toEqual(createRealm(3));
   });
 
-  it('is version 31: a save from before the job sort held its band starts a new game', () => {
-    expect(SAVE_VERSION).toBe(31);
+  it('is version 32: a save from before petitions became suggestions starts a new game', () => {
+    expect(SAVE_VERSION).toBe(32);
     const old = saved(garrisoned());
-    old.version = 30;
+    old.version = 31;
     expect(parse(JSON.stringify(old))).toBeNull();
+    // The same realm in the old shape (a granted-petition site, demands, cool-offs) is refused under the old version too.
+    const shaped = saved(garrisoned());
+    Object.assign(shaped.realm, { refusedUntil: { house: 0 } });
+    shaped.version = 31;
+    expect(parse(JSON.stringify(shaped))).toBeNull();
   });
 
   it.each(['army', 'training', 'unpaid'])('rejects a save with no %s', (key) => {
@@ -2170,7 +2067,6 @@ describe('the army in a save (design §21)', () => {
     expect(parse(without(['buildings', 'fletcher']))).toBeNull();
     expect(parse(without(['buildings', 'armory']))).toBeNull();
     expect(parse(without(['jobs', 'fletcher']))).toBeNull();
-    expect(parse(without(['refusedUntil', 'barracks']))).toBeNull();
     expect(parse(corrupt(['stores', 'spears'], -1))).toBeNull();
     expect(parse(without(['stores', 'gold']))).toBeNull();
   });
@@ -2477,11 +2373,10 @@ describe('the Bakery and bread in a save (design §3, §5, §8)', () => {
     expect(createRealm(1).buildings.bakery).toBe(0);
   });
 
-  it('needs every new key: the bread store, the baker job, the Bakery and its cool-off and cap counts', () => {
+  it('needs every new key: the bread store, the baker job, the Bakery and its cap count', () => {
     expect(parse(without(['stores', 'bread']))).toBeNull();
     expect(parse(without(['jobs', 'baker']))).toBeNull();
     expect(parse(without(['buildings', 'bakery']))).toBeNull();
-    expect(parse(without(['refusedUntil', 'bakery']))).toBeNull();
     expect(parse(without(['atCap', 'bread']))).toBeNull();
   });
 
@@ -2567,16 +2462,15 @@ describe('the Chapel and the faithful in a save (design §5, §8)', () => {
     const praying: Realm = {
       ...r,
       buildings: { ...r.buildings, chapel: 3 },
-      factions: { ...r.factions, faithful: { demand: 2, calm: 9, strike: 4 } },
+      factions: { ...r.factions, faithful: { strike: 4 } },
     };
     expect(parse(serialize(praying))).toEqual(praying);
     expect(createRealm(1).buildings.chapel).toBe(0);
-    expect(createRealm(1).factions.faithful).toEqual({ demand: 0, calm: 0, strike: 0 });
+    expect(createRealm(1).factions.faithful).toEqual({ strike: 0 });
   });
 
-  it('needs every new key: the Chapel count, its cool-off and the faithful faction', () => {
+  it('needs every new key: the Chapel count and the faithful faction', () => {
     expect(parse(without(['buildings', 'chapel']))).toBeNull();
-    expect(parse(without(['refusedUntil', 'chapel']))).toBeNull();
     expect(parse(without(['factions', 'faithful']))).toBeNull();
   });
 
@@ -2611,28 +2505,21 @@ describe('the Chapel and the faithful in a save (design §5, §8)', () => {
   });
 
   it.each([
-    ['demand', -1],
-    ['demand', DEMAND.max + 1],
-    ['demand', 1e301],
-    ['calm', DEMAND.calm],
-    ['calm', null],
-    ['strike', DEMAND.strike + 1],
+    ['strike', -1],
+    ['strike', STRIKE.lasts + 1],
+    ['strike', 1e301],
     ['strike', '4'],
     ['strike', null],
   ])('rejects a faithful faction whose %s is %s', (key, value) => {
-    expect(
-      parse(corrupt(['factions', 'faithful'], { demand: 1, calm: 5, strike: 0, [key]: value })),
-    ).toBeNull();
+    expect(parse(corrupt(['factions', 'faithful'], { strike: 0, [key]: value }))).toBeNull();
   });
 
   it('does not copy prototype keys or oversized text from the faithful', () => {
     const entry = JSON.parse(
-      '{"__proto__":{"polluted":true},"demand":1,"calm":5,"strike":0,"note":"' +
-        'x'.repeat(100_000) +
-        '"}',
+      '{"__proto__":{"polluted":true},"strike":0,"note":"' + 'x'.repeat(100_000) + '"}',
     );
     const loaded = parse(corrupt(['factions', 'faithful'], entry))!;
-    expect(loaded.factions.faithful).toEqual({ demand: 1, calm: 5, strike: 0 });
+    expect(loaded.factions.faithful).toEqual({ strike: 0 });
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     expect(JSON.stringify(loaded.factions).length).toBeLessThan(300);
   });
@@ -2675,12 +2562,10 @@ describe('the Market in a save (design §3, §5)', () => {
     };
     expect(parse(serialize(trading))).toEqual(trading);
     expect(createRealm(1).buildings.market).toBe(0);
-    expect(createRealm(1).refusedUntil.market).toBe(0);
   });
 
-  it('needs every new key: the Market count and its cool-off', () => {
+  it('needs every new key: the Market count', () => {
     expect(parse(without(['buildings', 'market']))).toBeNull();
-    expect(parse(without(['refusedUntil', 'market']))).toBeNull();
   });
 
   it.each([
@@ -2847,15 +2732,15 @@ describe('event cards in a save (§12)', () => {
 });
 
 describe('factions in a save (design §8)', () => {
-  /** A realm with a demanding faction, a striking one and a petition that has waited. */
+  /** A realm with a striking faction. */
   const worked = (): Realm => {
     const r = createRealm(3);
     return {
       ...r,
       factions: {
-        farmers: { demand: 2, calm: 17, strike: 0 },
-        craftsmen: { demand: 3, calm: 4, strike: 9 },
-        faithful: { demand: 1, calm: 6, strike: 0 },
+        farmers: { strike: 0 },
+        craftsmen: { strike: 9 },
+        faithful: { strike: 0 },
       },
     };
   };
@@ -2864,7 +2749,7 @@ describe('factions in a save (design §8)', () => {
     save.realm.factions = factions;
     return JSON.stringify(save);
   };
-  const ok = { demand: 1, calm: 5, strike: 0 };
+  const ok = { strike: 0 };
 
   it('restores every faction exactly and plays on the same', () => {
     const realm = worked();
@@ -2903,20 +2788,8 @@ describe('factions in a save (design §8)', () => {
   });
 
   it.each([
-    ['demand', 'a negative demand', -1],
-    ['demand', 'a demand past the top level', DEMAND.max + 1],
-    ['demand', 'a fractional demand', 1.5],
-    ['demand', 'a string demand', '2'],
-    ['demand', 'NaN for a demand (saved as null)', null],
-    ['demand', 'an absurd demand', 1e301],
-    ['calm', 'a negative calm count', -1],
-    ['calm', 'a calm count that has reached a level', DEMAND.calm],
-    ['calm', 'a fractional calm count', 0.5],
-    ['calm', 'NaN for a calm count (saved as null)', null],
-    ['calm', 'a string calm count', '5'],
-    ['calm', 'an absurd calm count', 1e301],
     ['strike', 'a negative strike', -1],
-    ['strike', 'a strike longer than a strike lasts', DEMAND.strike + 1],
+    ['strike', 'a strike longer than a strike lasts', STRIKE.lasts + 1],
     ['strike', 'a fractional strike', 0.5],
     ['strike', 'a string strike', '5'],
     ['strike', 'NaN for a strike (saved as null)', null],
@@ -2927,28 +2800,27 @@ describe('factions in a save (design §8)', () => {
     ).toBeNull();
   });
 
-  it('rejects calm seconds counted for a faction that asks for nothing', () => {
-    expect(
-      parse(withFactions({ farmers: { ...ok, demand: 0 }, craftsmen: ok, faithful: ok })),
-    ).toBeNull();
+  it('accepts the extremes: no strike and the longest strike', () => {
+    const loaded = parse(
+      withFactions({ farmers: { strike: STRIKE.lasts }, craftsmen: { strike: 0 }, faithful: ok }),
+    )!;
+    expect(loaded.factions.farmers.strike).toBe(STRIKE.lasts);
+    expect(loaded.factions.craftsmen.strike).toBe(0);
   });
 
-  it('accepts the extremes: no demand, the top demand, the longest strike and a nearly full calm count', () => {
+  it('ignores the removed demand and calm fields of the old model', () => {
     const loaded = parse(
       withFactions({
-        farmers: { demand: 0, calm: 0, strike: DEMAND.strike },
-        craftsmen: { demand: DEMAND.max, calm: DEMAND.calm - 1, strike: 0 },
+        farmers: { demand: 3, calm: 9, strike: 0 },
+        craftsmen: ok,
         faithful: ok,
       }),
     )!;
-    expect(loaded.factions.farmers.strike).toBe(DEMAND.strike);
-    expect(loaded.factions.craftsmen.calm).toBe(DEMAND.calm - 1);
+    expect(loaded.factions.farmers).toEqual({ strike: 0 });
   });
 
   it('does not copy __proto__ or unknown keys from a faction', () => {
-    const entry = JSON.parse(
-      '{"__proto__":{"polluted":true},"extra":1,"demand":1,"calm":5,"strike":0}',
-    );
+    const entry = JSON.parse('{"__proto__":{"polluted":true},"extra":1,"strike":0}');
     const loaded = parse(withFactions({ farmers: entry, craftsmen: ok, faithful: ok }))!;
     expect(loaded.factions.farmers).toEqual(ok);
     expect(Object.getPrototypeOf(loaded.factions.farmers)).toBe(Object.prototype);
@@ -2991,11 +2863,10 @@ describe('the Quarry and stone in a save (design §3, §5)', () => {
     expect(createRealm(1).buildings.quarry).toBe(0);
   });
 
-  it('needs every new key: the stone store, the quarryman job, the Quarry, its cool-off and its cap count', () => {
+  it('needs every new key: the stone store, the quarryman job, the Quarry and its cap count', () => {
     expect(parse(without(['stores', 'stone']))).toBeNull();
     expect(parse(without(['jobs', 'quarryman']))).toBeNull();
     expect(parse(without(['buildings', 'quarry']))).toBeNull();
-    expect(parse(without(['refusedUntil', 'quarry']))).toBeNull();
     expect(parse(without(['atCap', 'stone']))).toBeNull();
   });
 
@@ -3137,11 +3008,10 @@ describe('the Hop farm and hops in a save (design §3, §5)', () => {
     expect(createRealm(1).buildings.hopFarm).toBe(0);
   });
 
-  it('needs every new key: the hops store, the hopper job, the Hop farm, its cool-off and its cap count', () => {
+  it('needs every new key: the hops store, the hopper job, the Hop farm and its cap count', () => {
     expect(parse(without(['stores', 'hops']))).toBeNull();
     expect(parse(without(['jobs', 'hopper']))).toBeNull();
     expect(parse(without(['buildings', 'hopFarm']))).toBeNull();
-    expect(parse(without(['refusedUntil', 'hopFarm']))).toBeNull();
     expect(parse(without(['atCap', 'hops']))).toBeNull();
   });
 
@@ -3283,11 +3153,10 @@ describe('the Horse pasture and horses in a save (design §3, §5)', () => {
     expect(createRealm(1).buildings.horsePasture).toBe(0);
   });
 
-  it('needs every new key: the horses store, the herder job, the Horse pasture, its cool-off and its cap count', () => {
+  it('needs every new key: the horses store, the herder job, the Horse pasture and its cap count', () => {
     expect(parse(without(['stores', 'horses']))).toBeNull();
     expect(parse(without(['jobs', 'herder']))).toBeNull();
     expect(parse(without(['buildings', 'horsePasture']))).toBeNull();
-    expect(parse(without(['refusedUntil', 'horsePasture']))).toBeNull();
     expect(parse(without(['atCap', 'horses']))).toBeNull();
   });
 
@@ -3417,9 +3286,8 @@ describe('the Stable in a save (design §5, §21)', () => {
     expect(createRealm(1).buildings.stable).toBe(0);
   });
 
-  it('needs the Stable key in the buildings and its cool-off', () => {
+  it('needs the Stable key in the buildings', () => {
     expect(parse(without(['buildings', 'stable']))).toBeNull();
-    expect(parse(without(['refusedUntil', 'stable']))).toBeNull();
   });
 
   it.each([
@@ -3516,11 +3384,10 @@ describe('the Brewery and ale in a save (design §3, §5, §7)', () => {
     expect(createRealm(1).tavernSupply.ale).toBe(0);
   });
 
-  it('needs every new key: the ale store, the brewer job, the Brewery, its cool-off, its cap count and the ale supply', () => {
+  it('needs every new key: the ale store, the brewer job, the Brewery, its cap count and the ale supply', () => {
     expect(parse(without(['stores', 'ale']))).toBeNull();
     expect(parse(without(['jobs', 'brewer']))).toBeNull();
     expect(parse(without(['buildings', 'brewery']))).toBeNull();
-    expect(parse(without(['refusedUntil', 'brewery']))).toBeNull();
     expect(parse(without(['atCap', 'ale']))).toBeNull();
     expect(parse(without(['tavernSupply', 'ale']))).toBeNull();
   });
@@ -3675,11 +3542,10 @@ describe('the Apple orchard and apples in a save (design §3, §5)', () => {
     expect(createRealm(1).buildings.orchard).toBe(0);
   });
 
-  it('needs every new key: the apples store, the orchardist job, the orchard, its cool-off and its cap count', () => {
+  it('needs every new key: the apples store, the orchardist job, the orchard and its cap count', () => {
     expect(parse(without(['stores', 'apples']))).toBeNull();
     expect(parse(without(['jobs', 'orchardist']))).toBeNull();
     expect(parse(without(['buildings', 'orchard']))).toBeNull();
-    expect(parse(without(['refusedUntil', 'orchard']))).toBeNull();
     expect(parse(without(['atCap', 'apples']))).toBeNull();
   });
 

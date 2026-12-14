@@ -25,7 +25,6 @@ import {
   built,
   orderBlock,
   cancelOrder,
-  grant,
   armyBox,
   bandAnnouncement,
   GOOD_LINES,
@@ -53,7 +52,6 @@ import {
   queueView,
   petitionView,
   queued,
-  refuse,
   slotPetitions,
   unmetNeeds,
   type CardId,
@@ -67,16 +65,9 @@ import { mountBoxOrder } from './boxDrag.ts';
 import type { BoxId, BoxOrder } from './boxOrder.ts';
 import { makeCollapsible } from './collapsible.ts';
 import { button, el, fullText, keepFocus, panel, setEnabled, setLabel, setText } from './dom.ts';
-import { makeEntry, paintEntry, setIcon, type Entry as EntryParts } from './entry.ts';
+import { makeEntry, paintEntry, type Entry as EntryParts } from './entry.ts';
 import { eventKey, makeEventCards, paintEventCard } from './eventCards.ts';
-import {
-  grantName,
-  petitionDetails,
-  petitionLine,
-  repaintExpanded,
-  refuseName,
-  toggleExpanded,
-} from './entryText.ts';
+import { petitionDetails, petitionLine, repaintExpanded, toggleExpanded } from './entryText.ts';
 import { mountGoalsPanel } from './goalsPanel.ts';
 import { mountRivalsPanel } from './rivalsPanel.ts';
 import type { Layout } from './layout.ts';
@@ -101,11 +92,9 @@ function formatCost(cost: Cost): string {
   return parts.length > 0 ? parts.join(', ') : 'free';
 }
 
-/** One petition entry: the building whose petition it shows now, its line and its icon buttons (§14). */
+/** One petition entry: the building whose petition it shows now and its line (§14). */
 interface PetitionCard extends EntryParts {
   building: Construction | null;
-  grant: HTMLButtonElement;
-  refuse: HTMLButtonElement;
 }
 
 const petitionKey = (c: Construction): string => `petition:${c}`;
@@ -113,7 +102,6 @@ const petitionKey = (c: Construction): string => `petition:${c}`;
 /** Who asked for a site, as the queue shows it (§14). */
 const ASKED_BY: Record<Requester, string> = {
   command: 'your command',
-  petition: 'a granted petition',
   people: 'the people',
 };
 
@@ -430,10 +418,10 @@ export function mountRealmPanels(
   layout.army.append(armyPanel);
 
   // Open petitions, highest backers first (§8, §14): a card each. One card per building that can
-  // be petitioned for, made once and reused, so a focused Grant or Refuse button keeps focus; a
+  // be petitioned for, made once and reused, so an expanded entry keeps its place; a
   // card answers for the petition it shows.
   const petitionStatus = el('p', 'note', 'Nothing open.');
-  // Focus lands here when the petition whose Grant or Refuse had it closes.
+  // Focus lands here when the petition whose entry had it closes.
   petitionStatus.tabIndex = -1;
   const petitionList = el('ul', 'cards petitions');
   petitionList.setAttribute('role', 'list');
@@ -463,10 +451,7 @@ export function mountRealmPanels(
     const card: PetitionCard = {
       ...entry,
       building: null,
-      grant: button('', () => card.building && act((r) => grant(r, card.building!))),
-      refuse: button('', () => card.building && act((r) => refuse(r, card.building!))),
     };
-    card.controls.append(card.grant, card.refuse);
     petitionList.append(card.li);
     return card;
   }
@@ -535,10 +520,6 @@ export function mountRealmPanels(
           petitionDetails(p, CATEGORY_NAMES[category], formatCost(p.cost)),
           repaintExpanded(openEntries, live, petitionKey(p.building)),
         );
-        card.line.classList.toggle('refuses', p.blocks.length > 0);
-        setIcon(card.grant, '✓', grantName(p));
-        setIcon(card.refuse, '✕', refuseName(p));
-        setEnabled(card.grant, p.blocked === null);
       });
     });
 

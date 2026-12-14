@@ -278,12 +278,12 @@ describe('the hops box (§14)', () => {
 });
 
 describe('a realm with Hop farms (§16 Hop balance)', () => {
-  /** 100 years of `grant-affordable`, with two Hop farms ordered as soon as they can be paid for. */
+  /** 100 years of `build-suggested`, with two Hop farms ordered as soon as they can be paid for. */
   function play(seed: number, farms: number) {
     let r = createRealm(seed);
     let most = 0;
     for (let s = 0; s < 100 * YEAR_SECONDS; s++) {
-      let next = decide(r, 'grant-affordable');
+      let next = decide(r, 'build-suggested');
       const have =
         next.buildings.hopFarm + next.queue.filter((o) => o.building === 'hopFarm').length;
       if (have < farms && canOrder(next, 'hopFarm') && canAfford(next, orderCost(next, 'hopFarm')))
@@ -303,7 +303,7 @@ describe('a realm with Hop farms (§16 Hop balance)', () => {
       const withFarms = play(seed, 2);
       expect(without.most).toBe(0);
       expect(withFarms.r.buildings.hopFarm).toBe(2);
-      // Hops pile up to the 30 that open the Brewery petition (§8), which `grant-affordable` grants and brews from.
+      // Hops pile up to the 30 that open the Brewery petition (§8), which `build-suggested` builds and brews from.
       expect(withFarms.most).toBeGreaterThanOrEqual(30);
       // The hoppers are people who would otherwise be idle, so the realm still grows as before.
       expect(population(withFarms.r)).toBeGreaterThanOrEqual(0.9 * population(without.r));

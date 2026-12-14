@@ -23,7 +23,7 @@ import {
 } from './model.ts';
 import { loseOne, population } from './people.ts';
 import { timedOf } from './timed.ts';
-import { shiftMood } from './refusal.ts';
+import { shiftMood } from './mood.ts';
 import { addStore, canAfford, pay } from './stores.ts';
 
 /** Event card numbers (§12). */

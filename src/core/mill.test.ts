@@ -9,7 +9,6 @@ import {
   FLOUR_STOCK,
   FLOUR_SURPLUS,
   farmersNeeded,
-  grant,
   grinding,
   loseOne,
   MILL_COVERS,
@@ -188,9 +187,9 @@ describe('the Mill petition (§8)', () => {
 
   it('can come back when people outgrow the Mills', () => {
     let r = petitionsEverySecond(village(20, 0));
-    r = grant(r, 'mill');
+    r = order(r, 'mill');
     expect(r.petitions).toEqual([]);
-    expect(r.queue.map((o) => [o.building, o.by])).toContainEqual(['mill', 'petition']);
+    expect(r.queue.map((o) => [o.building, o.by])).toContainEqual(['mill', 'command']);
     // The Mill is built: 20 people are covered, no petition opens.
     r = { ...r, queue: [], buildings: { ...r.buildings, mill: 1 }, time: 100 };
     expect(petitionsEverySecond(r).petitions).toEqual([]);
